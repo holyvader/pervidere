@@ -51,6 +51,8 @@ import { UsageButton } from "./UsageButton.tsx";
 import { FitPath } from "./FitPath.tsx";
 import { SlashList } from "./SlashList.tsx";
 import { applySkill, slashQuery } from "../../lib/slashSkills.ts";
+import { suggestionShown } from "../../lib/suggestion.ts";
+import { suggestionMenu } from "./composerMenus.tsx";
 import { commandOf, goesAlone, runsAtOnce, slashItems, slashName, type SlashItem } from "../../lib/slashCommands.ts";
 import { runAppCommand } from "../../lib/slashRun.ts";
 import { useLibrary } from "../../lib/agentLibrary.ts";
@@ -959,7 +961,19 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   };
   const offered = modesOffered(allowBypass, mode, engine);
   const cycleMode = () => setMode(offered[(offered.indexOf(mode) + 1) % offered.length]!);
-  const placeholder = lite?.small ? `Ask ${ai}` : question
+  const next = useAgent((s) => suggestionShown(s, { text, engine, taken: busy || !!question || !!decides || (revising && mode === "plan"), attached: refs.length > 0 || files.length > 0, small: !!lite?.small }));
+  /** The suggestion becomes what's written: to change, or to send. */
+  const takeNext = () => {
+    if (!next) return;
+    setText(next);
+    setCaret(next.length);
+    requestAnimationFrame(() => {
+      box.current?.focus();
+      box.current?.setSelectionRange(next.length, next.length);
+    });
+  };
+  const leaveNext = () => useAgent.setState({ suggestion: undefined });
+  const placeholder = next ? next : lite?.small ? `Ask ${ai}` : question
     ? "Answer in your own words…"
     : decides
     ? "What should change?"
@@ -1064,7 +1078,15 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
                 return;
               }
             }
-            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+            if (next && e.key === "Tab" && !e.shiftKey && !e.altKey && !e.ctrlKey && !e.metaKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              takeNext();
+            } else if (next && e.key === "Escape") {
+              // (Tab then leaves the box again)
+              e.preventDefault();
+              e.stopPropagation();
+              leaveNext();
+            } else if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault();
               submit();
             } else if (e.key === "." && (e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey) {
@@ -1074,6 +1096,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           }}
           placeholder={placeholder}
           aria-label={`Message to ${ai}`}
+          aria-description={next ? `Suggested: ${next}. Tab writes it here, Escape dismisses it.` : undefined}
           data-ai-box=""
           rows={1}
           flex="1"
@@ -1093,6 +1116,11 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
           // grows with what's written, up to maxH
           css={{ fieldSizing: "content" }}
         />
+        {next && (
+          <button type="button" className="pv-next" data-menu="" aria-label="Use the suggestion (Tab)" title={`${next}\nTab writes it here, Esc dismisses it`} onMouseDown={(e) => e.preventDefault()} onClick={takeNext} onContextMenu={(e) => openMenu(e, () => suggestionMenu(next, takeNext, leaveNext), next)}>
+            Tab
+          </button>
+        )}
         {busy && ready && <ActionIconButton label={background ? "Send (Enter)" : "Add to the queue (Enter)"} icon={<IconArrowUp />} {...BOX_BUTTON} variant="subtle" onClick={() => submit()} />}
         {busy ? (
           <ActionIconButton label={looping ? "Stop flow" : background ? "Stop the background command" : "Stop"} icon={<IconStop />} {...BOX_BUTTON} variant="solid" bg="fg" color="bg.panel" onClick={() => void (looping ? stopLoop() : stop())} />

@@ -183,3 +183,5 @@ IDE-92 a panel shows only data the app reads itself; the assistant that writes i
   tags: panels, security
 IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test or a script
   tags: panels, menus
+IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
+  tags: assistants

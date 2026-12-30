@@ -2,8 +2,9 @@ import { createHash, randomUUID } from "node:crypto";
 import { isAbsolute, relative } from "node:path";
 import type { Options, SDKMessage } from "@anthropic-ai/claude-agent-sdk";
 import type { AgentMode, AgentQuestion } from "@pervidere/schema";
-import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice, type TurnUsage } from "./engines.ts";
+import { appendedPrompt, engineEnv, type EngineTurn, inFolder, readPrompt, SdkVoice, suggests, type TurnUsage } from "./engines.ts";
 import { Feed, RpcProcess } from "./jsonRpc.ts";
+import { SUGGEST_PROMPT } from "./suggestion.ts";
 
 /*
  * One turn of Codex, through `codex app-server` (its editor extensions' own protocol; the shapes used
@@ -109,6 +110,8 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   let turnId = "";
   let lastText = "";
   let over = false;
+  /** It has answered, and is only asked what may come next. */
+  let asking = false;
   /** Finished items still being noted: the turn's end waits for them. */
   const noting: Promise<void>[] = [];
   const usage: TurnUsage = { input_tokens: 0, output_tokens: 0, cache_read_input_tokens: 0, cache_creation_input_tokens: 0 };
@@ -160,7 +163,24 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
     if (shown.has(id)) feed.push(voice.toolResult(id, failed));
   };
 
+  /** The question what the user may write next, in a copy of the conversation that isn't kept. */
+  let aside: { threadId: string; text: string; ended: () => void } | undefined;
+  const suggest = async () => {
+    const fork = await rpc.request("thread/fork", { threadId, ephemeral: true, excludeTurns: true, cwd, approvalPolicy: "never", sandbox: "read-only" });
+    await new Promise<void>((ended, fail) => {
+      aside = { threadId: str(obj(fork.thread).id), text: "", ended };
+      rpc.request("turn/start", { threadId: aside.threadId, effort: "low", input: [{ type: "text", text: SUGGEST_PROMPT, text_elements: [] }] }).catch(fail);
+    });
+    if (aside?.text) feed.push(voice.suggestion(aside.text));
+  };
+
   const onNotification = (method: string, p: Obj) => {
+    if (aside && p.threadId === aside.threadId) {
+      const item = obj(p.item);
+      if (method === "item/completed" && item.type === "agentMessage") aside.text = str(item.text);
+      else if (method === "turn/completed") aside.ended();
+      return;
+    }
     // a helper agent's own thread: its commands and words aren't this conversation's
     if (over || (typeof p.threadId === "string" && threadId && p.threadId !== threadId)) return;
     activity();
@@ -212,6 +232,10 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
         } else if (t.status === "completed") {
           if (mode === "plan" && lastText) await voice.plan(lastText);
           feed.push(voice.result(lastText, usage));
+          if (suggests(o, mode)) {
+            asking = true;
+            await suggest().catch((e: Error) => turn.log(`codex: no suggestion: ${e.message}`));
+          }
         }
         feed.end();
       })().catch((e: Error) => feed.fail(e));
@@ -220,6 +244,8 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
 
   const decide = (yes: boolean) => ({ decision: yes ? "accept" : "decline" });
   const handle = async (method: string, p: Obj, request: AbortSignal): Promise<unknown> => {
+    // nobody is asked anything for a suggestion
+    if (asking) throw new Error("Not now");
     const readOnly = mode === "ask" || mode === "plan";
     const itemId = str(p.itemId);
     const id = str(p.approvalId) || itemId || randomUUID();
@@ -313,7 +339,7 @@ export async function* codexQuery(prompt: string | AsyncIterable<unknown>, o: Op
   });
   let force: ReturnType<typeof setTimeout> | undefined;
   const onAbort = () => {
-    if (over) return;
+    if (over) return asking ? feed.end() : undefined;
     if (!turnId) return rpc.close(), feed.end();
     void rpc.request("turn/interrupt", { threadId, turnId }).catch(() => {});
     force = setTimeout(() => feed.end(), 2000);

@@ -165,3 +165,5 @@ tickets: #267
 A recipe can't say what a click does, so it can't be made to do something else: the app opens a row by its kind, with the same menu that kind has in its own view (IDE-2, IDE-3).
 tickets: #267
 
+## IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
+Bart (2026-12-30): Claude and other assistants put a suggestion of what's next in the input, and Tab fills it in; he wants it here. Claude Code makes its own (nearly free, from the second answer on, never for a plan). Codex 0.180 names a call for it but answers "not implemented yet", and Gemini has none, so both are asked aside: Codex in a copy of the conversation that isn't kept, Gemini in a session of its own with its smallest model. That counts as their usage, so it can be turned off. The turn doesn't wait for it: a held turn would keep Stop in the box and put your next message in the queue

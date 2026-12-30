@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.135
+- New: The message box suggests what to write next
+  After an answer the empty box shows a likely next message in gray. Press Tab (or click Tab) to put it there, then change it or send it; Esc dismisses it.
+  Works with Claude, Codex and Gemini, from the second answer in a chat. For Codex and Gemini it takes a small extra request.
+  Turn it off in Settings › Assistants › Suggest the next message.
+
 ## 0.8.134
 - New: Ask an assistant for a panel of your own, such as "my open merge requests and what waits for my review"
   Agents & flows has Panels: say what you want and Claude, Codex or Gemini writes it; it becomes a side view you can move left, right or below.

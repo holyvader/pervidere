@@ -51,6 +51,9 @@ await page.waitForTimeout(1500);
 
 const menu = page.locator("[role=menu]").last();
 /** Right-clicks `target` and checks the menu that opens holds `items` (by their text). */
+/** After a start the code editor takes the focus once it has loaded, which closes a menu that is already open. */
+const editorReady = () => page.waitForFunction(() => document.activeElement?.matches(".cm-content"), null, { timeout: 4000 }).catch(() => {});
+
 async function expectMenu(what: string, target: Locator, items: (string | RegExp)[], opts: { inDialog?: boolean; position?: { x: number; y: number } } = {}) {
   if (await menu.isVisible()) await page.keyboard.press("Escape");
   try {
@@ -225,10 +228,9 @@ await page.evaluate(() => {
 });
 await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+await editorReady();
 await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
 await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
-// (after a start the code editor takes the focus once it has loaded, which closes a menu that is already open)
-await page.waitForFunction(() => document.activeElement?.matches(".cm-content"), null, { timeout: 8000 }).catch(() => {});
 await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Logins", "Copy", "Clear cookies and storage"]);
 await expectMenu("live preview: saved logins key", page.getByRole("button", { name: "Save a login for this address" }), ["Save a login…"]);
 await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);
@@ -356,6 +358,7 @@ await page.keyboard.press("Escape");
   await page.route(/\/api\/app-update/, (route) => route.fulfill({ json: { supported: true, phase: "available", version: "0.8.0", release, checkedAt: Date.now() } }));
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
   const chip = page.locator('[data-testid="update-chip"]');
   await chip.waitFor({ timeout: 10000 }).catch(() => fail("update: no status bar chip"));
   await expectMenu("status bar: update chip", chip, ["Show the update", "Check again", "Open release page", "Update settings…", "Skip this version"]);
@@ -371,6 +374,7 @@ await page.keyboard.press("Escape");
   await page.unroute(/\/api\/app-update/);
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
 }
 
 // Settings › Updates, the What changed chip and dialog
@@ -414,6 +418,7 @@ await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, 
   );
   await page.reload();
   await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
+  await editorReady();
   const chip = page.locator('[data-testid="sync-chip"]');
   await chip.waitFor({ timeout: 15000 }).catch(() => fail("What changed: no status bar chip for the kept sync"));
   await expectMenu("status bar: What changed chip", chip, ["Show what changed", "Show all 2 on diagram", "Open in Git log", "Dismiss"]);

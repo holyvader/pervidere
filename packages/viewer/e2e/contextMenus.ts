@@ -63,8 +63,6 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
   } catch {
     return fail(`${what}: no menu opened`);
   }
-  // (its entries come a moment after its frame: one that stays empty still fails below)
-  await menu.getByRole("menuitem").first().waitFor({ state: "visible", timeout: 3000 }).catch(() => {});
   const text = (await menu.innerText()).replace(/\s+/g, " ");
   const missing = items.filter((i) => (typeof i === "string" ? !text.includes(i) : !i.test(text)));
   if (missing.length) return (await page.keyboard.press("Escape"), fail(`${what}: menu lacks ${missing.join(", ")} (has: ${text.slice(0, 200)})`));
@@ -229,6 +227,8 @@ await page.reload();
 await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 15000 });
 await page.evaluate(() => (window as any).__pv.getState().setViewMode("preview"));
 await page.locator(".pv-addr").waitFor({ timeout: 5000 }).catch(() => {});
+// (after a start the code editor takes the focus once it has loaded, which closes a menu that is already open)
+await page.waitForFunction(() => document.activeElement?.matches(".cm-content"), null, { timeout: 8000 }).catch(() => {});
 await expectMenu("live preview: address field", page.locator(".pv-addr__show"), ["Reload", "Hard reload", "Switch to", "Edit address", "Edit “PL”…", "Size", "Logins", "Copy", "Clear cookies and storage"]);
 await expectMenu("live preview: saved logins key", page.getByRole("button", { name: "Save a login for this address" }), ["Save a login…"]);
 await expectMenu("live preview: address chip", page.locator(".pv-addr > .pv-addr__chip"), ["Edit…", "Duplicate", "New address…", "Copy", "Delete"]);

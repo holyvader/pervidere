@@ -50,3 +50,16 @@ export function focusOrigin(): HTMLElement | null {
   if (a && a !== document.body && !a.closest("[role=menu]")) return a;
   return menuOrigin?.isConnected ? menuOrigin : null;
 }
+
+/** The menu or list open on screen (not one fading out): the focus taken from it closes it. */
+export const openPopup = (): Element | null => document.querySelector('[role=menu][data-state="open"], [role=listbox][data-state="open"]');
+
+/**
+ * Runs `focus` unless a menu is open: something that takes the focus once it has loaded must not
+ * close a menu opened meanwhile. The entry just picked in a menu may be what asked for the focus, and
+ * its menu closes a moment later: looked at again then (`focus` checks that it still applies).
+ */
+export function focusUnlessMenu(focus: () => void) {
+  if (!openPopup()) return focus();
+  setTimeout(() => openPopup() || focus(), 60);
+}

@@ -1,8 +1,8 @@
 /**
- * What you set is there again at the app's next start (contract IDE-130): the desktop app's server
+ * What you set is there again at the app's next start (contract IDE-150): the desktop app's server
  * listens on a new port each launch, so the page starts with an empty localStorage and takes the
  * server's copy before anything reads a setting. And a built-in plugin whose files an update changed
- * goes on (IDE-131).
+ * goes on (IDE-151).
  *
  *   PW_CHROMIUM_PATH=… bun packages/viewer/e2e/settingsKept.ts   (VDIST=<dir> reuses a viewer build)
  *

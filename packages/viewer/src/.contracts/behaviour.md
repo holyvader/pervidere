@@ -211,7 +211,11 @@ IDE-121 the project button in the top bar opens the Projects list itself, reposi
   tags: projects
 IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
   tags: your project's files
-IDE-130 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
+IDE-130 What changed lists what others brought to the target branch: a commit made in this checkout is never announced to you, pushed from that branch or not
+  tags: git
+IDE-131 a menu open on screen stays open until you pick or leave it: a file that finishes loading in Code doesn't take the focus from it
+  tags: menus
+IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
   tags: saving, plugins
-IDE-131 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
+IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
   tags: plugins

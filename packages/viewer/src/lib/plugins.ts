@@ -273,7 +273,7 @@ function apply() {
 
 /**
  * A built-in plugin is the app's own code, so the new files an app update brings stay allowed while they
- * ask for nothing more (contract IDE-131). A plugin you added still waits for a review (IDE-8).
+ * ask for nothing more (contract IDE-151). A plugin you added still waits for a review (IDE-8).
  */
 function carryBuiltins() {
   const { consents } = get();

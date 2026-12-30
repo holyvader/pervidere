@@ -8,10 +8,11 @@ import { usePanel } from "./panel.ts";
 import { isSplit, isViewShown, useViewLayout, whereIs } from "./viewContainers.ts";
 
 /*
- * Claude's lite mode: the panel is put away and only the message box floats over the main area
+ * Claude's dock mode: the panel is put away and only the message box floats over the main area
  * (components/agent/ClaudeLite.tsx). What would open the panel focuses that box instead (Ask Claude,
  * ⌃⌘I…); what only the panel has (History, New thread) goes back to it.
- * Never both: the panel brought out by its container (its tab, the rail, a split, a move) ends lite mode.
+ * Never both: the panel brought out by its container (its tab, the rail, a split, a move) ends dock mode.
+ * It was called Lite until 2026-12-30: the code and the kept setting still say so, so whoever had it on keeps it.
  */
 
 const LITE_KEY = "pervidere.claudeLite";
@@ -22,17 +23,17 @@ interface LiteState {
 
 export const useLite = create<LiteState>(() => ({ on: readSetting(LITE_KEY, false) }));
 
-/** Marks the floating box (focus in it is "Claude is open" in lite mode). */
+/** Marks the floating box (focus in it is "Claude is open" in dock mode). */
 export const LITE_ATTR = "data-claude-lite";
 const inBox = () => !!document.activeElement?.closest(`[${LITE_ATTR}]`);
 
 const panelHooks = { ...agentHooks };
 
-/** Lite mode on: the panel goes (the right sidebar folds when it showed only Claude) and the box takes the focus. */
+/** Dock mode on: the panel goes (the right sidebar folds when it showed only Claude) and the box takes the focus. */
 export function openLite() {
   if (useLite.getState().on || !useAssistants.getState().on.length) return;
   const alone = whereIs("claude") === "right" && panelHooks.shown() && !isSplit();
-  // the panel first: one still on screen would end lite mode again
+  // the panel first: one still on screen would end dock mode again
   panelHooks.hide();
   if (alone) useExplorer.getState().setDetailsOpen(false);
   writeSetting(LITE_KEY, true);
@@ -67,9 +68,9 @@ agentHooks.instead = () => {
 
 agentHooks.classic = leaveLite;
 
-// the panel on screen: that's where the conversation is (lite mode with it left the Lite button and Esc doing nothing)
+// the panel on screen: that's where the conversation is (dock mode with it left the Dock button and Esc doing nothing)
 const panelIsBack = () => void (useLite.getState().on && isViewShown("claude") && leaveLite());
-// lite mode kept from the last time: the panel's own "open" is its default, not something you asked for
+// dock mode kept from the last time: the panel's own "open" is its default, not something you asked for
 if (useLite.getState().on) useAgent.setState({ open: false });
 panelIsBack();
 useViewLayout.subscribe(panelIsBack);

@@ -6,7 +6,7 @@ import { FLOW_FENCE } from "./flowDraft.ts";
 import { type Block, parseBlocks } from "./markdown.ts";
 
 /*
- * Claude's lite mode (Bart, 2026-12-22): which bubbles float over the editor. What is said appears as it
+ * Claude's dock mode (Bart, 2026-12-22): which bubbles float over the editor. What is said appears as it
  * is added to the conversation and goes by itself after a moment; Claude's last message stays until it's
  * closed or the conversation goes on (you write, or Claude says something new); at most three at once. Keyed by the conversation and the item's place in it, so a bubble is
  * never drawn again as another one. Pure; tested in test/liteBubbles.test.ts.

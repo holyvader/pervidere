@@ -4,7 +4,7 @@ import { liteBubbleMenu, liteMenu } from "../src/components/agent/liteMenu.tsx";
 import { type AgentItem, type Lane, useAgent } from "../src/lib/agent.ts";
 import { bubbleLife, feedBubbles, type LiteFeed, openQuestion, shortAnswer, trimBubbles } from "../src/lib/liteBubbles.ts";
 
-/* Claude's lite mode: which bubbles float over the editor, what they say, and their menus. */
+/* Claude's dock mode: which bubbles float over the editor, what they say, and their menus. */
 
 const you = (text: string): AgentItem => ({ kind: "user", text });
 const says = (text: string): AgentItem => ({ kind: "text", text });

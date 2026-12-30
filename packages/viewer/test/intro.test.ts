@@ -153,7 +153,7 @@ describe("where the card goes", () => {
     // above the bottom panel, and lower than it is tall when there's little room
     expect(at({ panelH: 260 })).toMatchObject({ spot: "corner", bottom: 272, maxHeight: 440 });
     expect(at({ panelH: 260, column: col(680, 640) })).toMatchObject({ bottom: 272, maxHeight: 356 });
-    // the lite message box: beside it when the column is wide, else at the top
+    // the dock message box: beside it when the column is wide, else at the top
     expect(at({ lite: true, column: col(1320, 838) })!.spot).toBe("corner");
     expect(at({ lite: true, column: col(1319, 838) })).toMatchObject({ spot: "top", maxHeight: 440 });
     expect(at({ lite: true, column: col(1080, 500) })).toMatchObject({ spot: "top", maxHeight: 338 });

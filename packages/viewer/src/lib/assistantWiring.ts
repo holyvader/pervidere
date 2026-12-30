@@ -30,7 +30,7 @@ useAssistants.subscribe((s, prev) => {
   follow();
   if (s.on === prev.on) return;
   if (!s.on.length && useAgent.getState().open) useAgent.getState().setOpen(false);
-  // the first one turned on: there on the right (in lite mode its box is)
+  // the first one turned on: there on the right (in dock mode its box is)
   if (s.on.length && !prev.on.length && !agentHooks.instead()) useAgent.getState().setOpen(true);
   // a tool turned on just now: is it installed?
   if (s.on.length && useAgent.getState().status) void useAgent.getState().checkStatus();

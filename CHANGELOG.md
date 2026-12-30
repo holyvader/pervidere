@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.145
+- Fixed: The Live preview moves to its own window again in the desktop app
+  "Move to a New Window" did nothing since 0.8.98.
+
 ## 0.8.143
 - New: Paste a link in Compare, and a calmer top bar (#270)
   Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.

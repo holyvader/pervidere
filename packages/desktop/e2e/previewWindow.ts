@@ -80,8 +80,12 @@ async function start(): Promise<Page> {
   page.on("pageerror", (e) => errors.push(`${e.message}\n${e.stack}`));
   await until("the window reaches the sidecar", async () => page.url().startsWith("http://127.0.0.1:"), 20000);
   await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 });
-  await page.getByRole("button", { name: "Trust project", exact: true }).click();
-  await page.getByRole("button", { name: "Trusted", exact: true }).waitFor();
+  // asked the first time only: a project stays trusted through a restart (SEC-4)
+  const ask = page.getByRole("button", { name: "Trust project", exact: true });
+  const trusted = page.getByRole("button", { name: "Trusted", exact: true });
+  await ask.or(trusted).first().waitFor();
+  if (await ask.isVisible()) await ask.click();
+  await trusted.waitFor();
   return page;
 }
 const frameIn = async (p: Page) => (await (await p.waitForSelector("iframe.pv-preview__frame", { timeout: 20000 })).contentFrame())!;

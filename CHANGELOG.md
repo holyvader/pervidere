@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.144
-- Better: Lite mode is now called Dock, with no box around "+ Include"
+- Better: Lite mode is now called Dock, with no box around "+ Include" (#274)
   The button in the assistant's panel and the command in ⌘P say Dock. If you had Lite on, it stays on.
   What goes along with your message (the file you point at, attachments) sits straight over the editor.
 

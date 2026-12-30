@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.139
+- New: Paste a link in Compare, and a calmer top bar
+  Paste the link of a pull request, a merge request or a branch of the open project: it is compared at once with the latest main or master from origin.
+  Search and Compare are icons, and each opens right under its icon. ⌘P opens the search in the same place.
+  Fixed on the way: reading a branch's newest commit no longer moves your origin/ branches.
+
 ## 0.8.136
 - New: One filter row in every panel, bars of one height, and Comfortable or Compact (#266)
   A panel's filters are in the Filter button inside its search field. It names the filter that is on, or counts them, and × puts them off.

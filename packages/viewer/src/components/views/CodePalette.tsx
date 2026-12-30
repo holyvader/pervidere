@@ -1,5 +1,5 @@
 import type { GraphNode } from "@pervidere/schema";
-import { type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
+import { type CSSProperties, type MouseEvent as ReactMouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { type CodePos, openCode, openPalette, useCodeEditor } from "../../lib/codeEditor.ts";
 import { openLinked } from "../../lib/follow.ts";
 import { fuzzyMatches, fuzzyScore, symbolScore, wordMatches, WORDS, wordScore } from "../../lib/fuzzy.ts";
@@ -37,6 +37,12 @@ function reachLine(pos: CodePos) {
   openCode(pos);
 }
 
+/** Where the picker goes: under the Search icon, as a dropdown of it. */
+function underSearch(): CSSProperties | undefined {
+  const r = document.querySelector("[data-search-button]")?.getBoundingClientRect();
+  return r && { top: r.bottom + 6, right: document.documentElement.clientWidth - r.right };
+}
+
 interface Item {
   key: string;
   label: string;
@@ -55,8 +61,8 @@ interface Item {
 }
 
 /**
- * Quick open, in every view (VS Code's): under the title bar's middle, opened by the title bar's
- * command center or the keys (QuickOpen.tsx): ⌘P a file (by name, its path too; the open tabs first
+ * Quick open, in every view (VS Code's): under the title bar's Search
+ * icon, opened by it or the keys (QuickOpen.tsx): ⌘P a file (by name, its path too; the open tabs first
  * while empty; `client.ts:398` or a whole path with its line opens it there; `#` a symbol in the project, `@` in the file shown, `:` a line), ⌘T a symbol in
  * the project, ⌃G a line (`42` or `42:7`), ⇧⌘O a symbol of the file shown (in source order).
  * ↑ ↓ Enter, Esc closes. What's picked is shown in the view you're in (`reach`): the Code view opens
@@ -83,6 +89,8 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
   // (a route is typed with its slash: `/blog`)
   const query = prefix === "routes" ? typed : prefix ? typed.slice(1) : typed;
   const [at, setAt] = useState(0);
+  // right under the title bar's Search icon, its right edge on the icon's
+  const [under] = useState(underSearch);
   const list = useRef<HTMLDivElement>(null);
 
   const languages = useLanguagesVersion();
@@ -230,7 +238,7 @@ function Picker({ file, palette: opened, initial, onEscape }: { file: string | u
   const pick = Math.min(at, Math.max(items.length - 1, 0));
   const placeholder = opened === "files" ? "Go to file or file:line…  (# symbol, @ in this file, : line, / route, > command)" : opened === "recent" ? "Recent files…" : palette === "symbols" ? "Go to symbol in this file…" : palette === "project" ? "Go to symbol in the project…" : "Line number (or line:column)…";
   return (
-    <div className="pv-codev__palette pv-quickopen" role="dialog" aria-label={placeholder}>
+    <div className="pv-codev__palette pv-quickopen" style={under} role="dialog" aria-label={placeholder}>
       <input
         // eslint-disable-next-line jsx-a11y/no-autofocus -- a picker opened by a key: typing goes there
         autoFocus

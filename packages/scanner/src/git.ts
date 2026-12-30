@@ -274,6 +274,8 @@ export async function listRequests(root: string, remote = "origin"): Promise<Req
   return list.sort((a, b) => b.number - a.number);
 }
 
+/** An empty map: git would also move `refs/remotes/origin/*` along with the ref we fetch into. */
+const OWN_REF_ONLY = "--refmap=";
 let fetchCount = 0;
 let fetchHeadFlag: Promise<string[]> | undefined;
 /**
@@ -299,7 +301,7 @@ export async function fetchRequest(root: string, request: Pick<RequestRef, "ref"
   if (!/^refs\/(pull|merge-requests)\/\d+\/head$/.test(request.ref)) throw new GitError(`Not a request ref: ${request.ref}`);
   const into = `refs/pervidere/fetch/${process.pid}-${++fetchCount}`;
   try {
-    await git(root, ["fetch", "--quiet", "--no-tags", ...(await keepFetchHead(root)), remote, `+${request.ref}:${into}`]);
+    await git(root, ["fetch", "--quiet", "--no-tags", OWN_REF_ONLY, ...(await keepFetchHead(root)), remote, `+${request.ref}:${into}`]);
     return (await git(root, ["rev-parse", `${into}^{commit}`])).trim();
   } finally {
     await git(root, ["update-ref", "-d", into]).catch(() => {});
@@ -329,7 +331,7 @@ export async function fetchBranch(root: string, branch: string, remote = "origin
   if (!isBranchName(branch)) throw new GitError(`Not a branch name: ${branch}`);
   const into = `refs/pervidere/fetch/${process.pid}-${++fetchCount}`;
   try {
-    await git(root, ["fetch", "--quiet", "--no-tags", ...(await keepFetchHead(root)), remote, `+refs/heads/${branch}:${into}`], undefined, 60_000).catch((e: Error) => {
+    await git(root, ["fetch", "--quiet", "--no-tags", OWN_REF_ONLY, ...(await keepFetchHead(root)), remote, `+refs/heads/${branch}:${into}`], undefined, 60_000).catch((e: Error) => {
       throw new GitError(`Couldn't fetch ${branch} from ${remote}: ${e.message.trim().split("\n").pop()}`);
     });
     return (await git(root, ["rev-parse", `${into}^{commit}`])).trim();

@@ -155,10 +155,10 @@
 .pv-codev__rename-title { display: flex; align-items: center; gap: 8px; padding: 8px 12px 0; font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--fg-muted); }
 .pv-codev__rename-title code { font-family: var(--chakra-fonts-mono); color: var(--fg); }
 .pv-codev__rename .pv-codev__palette-item { cursor: default; }
-/* quick open (QuickOpen.tsx): the window's, under the title bar's command center, in every view */
+/* quick open (QuickOpen.tsx): the window's, under the title bar's Search icon, in every view */
 /* it renders at the app's root (App.tsx), outside .pv-view, so the token shorthands the palette rules use
    (--fg, --fg-subtle, --sel) are set here; without them the file's folder path was as bright as its name */
-.pv-codev__palette.pv-quickopen { --fg: var(--chakra-colors-fg); --fg-muted: var(--chakra-colors-fg-muted); --fg-subtle: var(--chakra-colors-fg-subtle); --sel: var(--chakra-colors-selection-solid); color: var(--fg); position: fixed; z-index: 1400; top: 40px; animation: pv-quickopen-in var(--pv-dur-popover) var(--pv-ease); }
+.pv-codev__palette.pv-quickopen { --fg: var(--chakra-colors-fg); --fg-muted: var(--chakra-colors-fg-muted); --fg-subtle: var(--chakra-colors-fg-subtle); --sel: var(--chakra-colors-selection-solid); color: var(--fg); position: fixed; z-index: 1400; top: 40px; right: 8px; left: auto; transform: none; animation: pv-quickopen-in var(--pv-dur-popover) var(--pv-ease); }
 @keyframes pv-quickopen-in { from { opacity: 0; translate: 0 -4px; } }
 .pv-codev__empty-area { position: relative; flex: 1; min-height: 0; }
 .pv-codev__palette-label b { color: var(--chakra-colors-selection-fg, var(--sel)); font-weight: 700; }

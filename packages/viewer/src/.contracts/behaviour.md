@@ -185,3 +185,5 @@ IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge
   tags: panels, menus
 IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants
+IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
+  tags: git

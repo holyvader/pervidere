@@ -11,6 +11,34 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.154
+- New: A panel you ask an assistant for can list your Jira and Linear tickets, for example the ones in review
+  Turn Jira or Linear on in Settings › Plugins, then ask for the panel by your own status, project or "mine".
+  A ticket opens in the app; the plugin only gives rows, which the app checks and draws itself.
+  The assistant is told the names of your statuses and projects, never a ticket.
+
+## 0.8.153
+- Better: New and deleted files have no change marks beside the scrollbar (#279)
+  Everything in them changed, so the marks said nothing. Files you modified keep theirs, in Code, Call tree and Render tree.
+
+## 0.8.152
+- Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
+  Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
+  The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
+  Details start short: closed lists say in one line what is in them, and the ones you open stay open. Show in is one icon beside Copy.
+
+## 0.8.151
+- Better: Switching projects keeps the view you are in, and the top bar lists worktrees
+  In Code you stay in Code, in the call tree you stay there, with the same side view and the same panels on the right, whether you switch from the top bar, the Projects panel or the keyboard.
+  The project button in the top bar opens the Projects list: repositories with their worktrees, tickets and pull requests, with search, New worktree and Clone repository. ⌘O then Enter goes back to the project before this one.
+  A project you closed no longer comes back by itself when its reading in the background ends.
+
+## 0.8.150
+
+- Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)
+  - They say "ignored" and come after your project's own files that match as well. Recent files (⌘E) keeps them too.
+  - Left out: node_modules, tool caches such as .next, and worktrees kept inside the project.
+
 ## 0.8.148
 
 - New: each side panel has a top and a bottom place, so you can keep, say, Projects on top and your own panel under it (#269)

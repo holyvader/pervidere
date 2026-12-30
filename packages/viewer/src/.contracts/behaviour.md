@@ -191,7 +191,7 @@ IDE-96 files cut or copied in Files paste into any project or worktree of the ap
   tags: your project's files, saving
 IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
   tags: git
-IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it; a new or deleted file has none
   tags: git, menus
 IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
   tags: assistants, designs
@@ -211,3 +211,9 @@ IDE-141 a block that wants a status, a project or your own tickets is searched f
   tags: panels, plugins
 IDE-142 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
   tags: panels, plugins, assistants, security
+IDE-120 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+  tags: projects
+IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one; New worktree and Clone repository are under the list
+  tags: projects
+IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
+  tags: your project's files

@@ -178,9 +178,10 @@ Bart (2026-12-30): copy and paste should work with several files, also from one 
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
 
-## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it; a new or deleted file has none
 Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
-tickets: #272
+Bart (2026-12-30): in a new or deleted file everything changed, one long mark that says nothing, so only modified files show marks.
+tickets: #272, #279
 
 ## IDE-110 each side panel has a top and a bottom place: it shows two views, one over the other, exactly while a view lives in its bottom place, and one view at full height otherwise
 Bart (2026-12-30), after custom panels: he wants Projects on top and a panel of his choice under it, on either side, "left-top / left-bottom or just left"; "if no left-bottom panel then it means just left panel, full height". So there is no Split button and no pair to remember: a panel is split because of where a view lives, and the right sidebar's earlier Split, Swap and "show in the other half" went (a layout saved with a split keeps its lower view in right bottom).
@@ -213,3 +214,15 @@ tickets: #PRNUM
 ## IDE-142 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
 A status is free text per project ("Ready for QA"), so without the names an assistant guesses and the block stays empty. The names are the least that makes "based on project statuses" work: they are asked of the plugin with `hints: true` (it answers from what it already knows, with no ticket), cut to one line each and capped (`panelHints`), and only for plugins that are on. This is the one thing a panel's request holds that isn't the app's own list, and it is told to the user's own assistant only.
 tickets: #PRNUM
+
+## IDE-120 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
+Bart (2026-12-30): "keeping existing view - if main view is code it stays here. The same rule when switching from project panel". A kept project used to bring back the view, the side view and the Welcome tab it was left with, so going between worktrees of one repository kept moving you. The Diagram stays open for the same reason (it used to close for a project opened for the first time); it is still empty then (IDE-5)
+tickets: #277
+
+## IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one; New worktree and Clone repository are under the list
+Bart (2026-12-30) asked for the Projects panel to be reflected in the top bar's dropdown. That was a flat list of recent folders, where four checkouts of one repository had the same name and only their paths told them apart. He then missed the panel's New worktree and Clone repository there; New worktree is of the repository on screen, so it is away while a folder without git is
+tickets: #277
+
+## IDE-123 quick open finds the files .gitignore ignores too, inside ignored folders as well, noted as ignored and after the project's own that match as well; installed packages, tool caches and other checkouts inside the project are left out
+Bart (2026-12-30): "files gitignored are not listed in the app search (ctrl + p) fix it". The Files tree shows ignored files, so a search that can't find `.env.local` or generated code looks broken. `node_modules`, `.next` and the like hold tens of thousands of files nobody opens by name, and a worktree kept in an ignored folder would list every file twice.
+tickets: #278

@@ -6,7 +6,7 @@ import { changeStepEntries, rowMarkEntries } from "../src/components/views/chang
 import { createElement as h } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ChangeStrip } from "../src/components/views/ChangeStrip.tsx";
-import { chunkLines, groupLines, lineLabel, markPlace, placeMarks, rowMarks, type StripItem, type StripRow } from "../src/lib/changeStrip.ts";
+import { chunkLines, groupLines, isWholeChange, lineLabel, markPlace, placeMarks, rowMarks, type StripItem, type StripRow } from "../src/lib/changeStrip.ts";
 import { changedLinesIn, codeExtensions, setDiffMarks, setLiveOriginal } from "../src/lib/codeMirror.ts";
 import { editorHooks } from "../src/lib/codeEditorSession.ts";
 
@@ -61,6 +61,15 @@ describe("the changes in a file's code", () => {
     state = state.update({ effects: [setLiveOriginal.of(null), setDiffMarks.of(new Map([[2, "added"], [3, "added"]]))] }).state;
     expect(changedLinesIn(state)).toEqual([{ kind: "added", from: 2, to: 3 }]);
   });
+});
+
+test("IDE-101 a new or deleted file has no marks, a modified or renamed one has", () => {
+  const files = (["added", "untracked", "deleted", "modified", "renamed"] as const).map((status) => ({ path: `src/${status}.ts`, status }));
+  expect(files.filter((f) => isWholeChange(f.path, files)).map((f) => f.status)).toEqual(["added", "untracked", "deleted"]);
+  // in any of the lists the view marks from; one git doesn't list isn't
+  expect(isWholeChange("src/a.ts", undefined, [{ path: "src/a.ts", status: "added" }])).toBe(true);
+  expect(isWholeChange("src/a.ts", files, undefined)).toBe(false);
+  expect(isWholeChange(undefined, files)).toBe(false);
 });
 
 describe("the changes in a tree", () => {

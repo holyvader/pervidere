@@ -65,7 +65,7 @@ import { hasKeyLevels } from "../../lib/codeFiles.ts";
 import { keyLevels, keyPathOf } from "../../lib/keyLevels.ts";
 import { ChangeStrip, keepItems, LIT_MS, useStripBox } from "./ChangeStrip.tsx";
 import { changeStepEntries } from "./changeStripMenu.tsx";
-import { type LineChange, lineLabel, type StripItem } from "../../lib/changeStrip.ts";
+import { isWholeChange, type LineChange, lineLabel, type StripItem } from "../../lib/changeStrip.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { StickyScroll } from "./StickyScroll.tsx";
 import { ReadOnlyBadge, type ReadOnlyWhy } from "./ReadOnlyBadge.tsx";
@@ -463,10 +463,13 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
             : undefined
     : undefined;
   // the change marks beside the scrollbar (contract IDE-101): where each change is in the whole file
+  // (a new or deleted file has none; what its bars are against: a comparison's base, else the Changes view's)
+  const gitFiles = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files : undefined));
+  const whole = useMemo(() => isWholeChange(file, snapshot.diff ? snapshot.diff.files : gitFiles), [file, snapshot, gitFiles]);
   const [stripItems, setStripItems] = useState<(StripItem & LineChange)[]>([]);
   const strip = useStripBox(
     () => viewRef.current?.scrollDOM,
-    !note,
+    !note && !whole,
     () => {
       const view = viewRef.current;
       const next = view && shown()

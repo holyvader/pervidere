@@ -122,6 +122,11 @@ try {
   const renderFont = await fontOf(".pv-rtree__name");
   check(renderFont.startsWith('"DejaVu Sans Mono"'), "IDE-86 and the Render tree", renderFont);
   await page.locator(".pv-rtree__name", { hasText: "Cart" }).first().click();
+  // (Details' Render tree starts as one line: LOOK-R23)
+  const section = page.locator("button[data-part=trigger]", { hasText: "Render tree" }).filter({ has: page.locator("[data-section-summary]") });
+  await section.waitFor({ timeout: 5000 });
+  check((await section.getAttribute("aria-expanded")) === "false" && (await section.locator("[data-section-summary]").innerText()).length > 0, "LOOK-R23 a closed section says what is in it");
+  await section.click();
   await page.locator(".pv-codefont").waitFor({ timeout: 5000 });
   check((await fontOf(".pv-codefont span")).startsWith('"DejaVu Sans Mono"'), "IDE-86 and the one in Details");
   await shot("code-font-render");
@@ -174,7 +179,7 @@ try {
   const menu = page.locator("[role=menu]").last();
   await menu.waitFor({ state: "visible", timeout: 3000 });
   const entries = (await menu.locator("[role=menuitem]").allInnerTexts()).map((t) => t.trim());
-  check(JSON.stringify(entries) === JSON.stringify(["Callees ✓", "Callers", "Expand all", "Collapse all"]), "the switch's right-click menu", entries);
+  check(JSON.stringify(entries) === JSON.stringify(["Callees ✓", "Callers", "Expand all", "Collapse all", "Filter…"]), "the switch's right-click menu", entries);
   const before = await dir.boundingBox();
   await menu.getByRole("menuitem", { name: "Callers" }).click();
   await page.locator(".pv-calls__callers").waitFor({ timeout: 3000 });

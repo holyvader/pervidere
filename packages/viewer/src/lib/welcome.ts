@@ -2,6 +2,7 @@ import type { SetupInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { focusGroup, groupAt, openPlainFile, tabShown, useCodeEditor } from "./codeEditor.ts";
+import { beforeSwitch } from "./keepView.ts";
 import { useOpenProjects, workspaceLabels } from "./openProjects.ts";
 import { checkPackages, installPackages, outdatedNow, usePackages } from "./packages.ts";
 import { INSTALL, scriptRun, type StepId, type Step, stepsOf } from "./welcomeSteps.ts";
@@ -204,6 +205,8 @@ export function startWelcome() {
     if (root) projectShown(root);
   };
   shown();
+  // coming to a project left on its Welcome: its file shows (with none open the tab still does), unless a Welcome is what is shown now
+  beforeSwitch.add((to) => !welcomeInFront() && leaveWelcome(to));
   useExplorer.subscribe((s, p) => {
     if (s.snapshot !== p.snapshot && s.snapshot?.rootDir !== p.snapshot?.rootDir) shown();
   });

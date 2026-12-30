@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { codeRequest } from "../src/codeNav.ts";
@@ -88,6 +88,37 @@ describe("every file of the project, for the file tree", () => {
   test("a missing path or a file: an error", async () => {
     expect((await codeRequest("tree", new URLSearchParams())).status).toBe(400);
     expect((await tree(join(repo, "README.md"))).status).toBe(400);
+  });
+});
+
+describe("IDE-123 the ignored files quick open finds", () => {
+  const ignored = async (path: string) => (await codeRequest("ignored", new URLSearchParams({ path }))) as { status: number; body: { files: string[] } };
+
+  test("IDE-123 single ones and those inside ignored folders, not packages, caches or a checkout of its own", async () => {
+    const dir = join(tmp, "ignored");
+    put(dir, {
+      ".gitignore": ".env.local\ngenerated/\ndist/\nnode_modules\n.next/\ntrees/\n",
+      "src/a.ts": "a\n",
+      ".env.local": "A=1\n",
+      "src/generated/api/types.ts": "t\n",
+      "dist/index.js": "d\n",
+      "dist/node_modules/x/index.js": "x\n",
+      "node_modules/x/index.js": "x\n",
+      ".next/cache/x.js": "x\n",
+      "trees/fix/.git": "gitdir: /elsewhere\n",
+      "trees/fix/src/a.ts": "a\n",
+    });
+    // a worktree's packages are often a link to the main one's: git lists the link as a file
+    symlinkSync(join(dir, "node_modules"), join(dir, "src/node_modules"));
+    execFileSync("git", ["init", "-q"], { cwd: dir, env });
+    const r = await ignored(dir);
+    expect(r.status).toBe(200);
+    expect(r.body.files.sort()).toEqual([".env.local", "dist/index.js", "src/generated/api/types.ts"]);
+  });
+
+  test("no folder: an error", async () => {
+    expect((await codeRequest("ignored", new URLSearchParams())).status).toBe(400);
+    expect((await ignored(join(tmp, "nope"))).status).toBe(400);
   });
 });
 

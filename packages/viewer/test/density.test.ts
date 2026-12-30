@@ -19,7 +19,7 @@ test("LOOK-R13 every bar has the design system's height", async () => {
   const bars = {
     "sidebarTabs.css": [".pv-sidetabs"],
     "views/views.css": [".pv-rtree__tabs", ".pv-crumbs"],
-    "views/preview.css": [".pv-crumbs", ".pv-preview__bar"],
+    "views/preview.css": [".pv-crumbs", ".pv-preview__bar", ".pv-preview__tools"],
     "views/codeView.css": [".pv-codev__path", ".pv-codev__results-bar"],
     "panel/panel.css": [".pv-bpanel__bar"],
     "terminal/terminal.css": [".pv-term__bar"],

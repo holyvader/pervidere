@@ -5,6 +5,9 @@
 .pv-codev__path { container-type: inline-size; }
 @container (max-width: 700px) { .pv-viewswitch button:not([data-on]) > span { display: none; } }
 /* The Call tree's Callees / Callers (CallTreeView.tsx), on the row under it: the same look, at the same edge. */
+/* the trees' tools (TreeTools.tsx): the names go before the path does */
+@container (max-width: 640px) { .pv-fileview__tools .pv-tool > svg + .pv-tool__name { display: none; } }
+.pv-rtree .pv-crumbs { container-type: inline-size; }
 .pv-calls .pv-crumbs { container-type: inline-size; }
 .pv-calls .pv-fileview__tools { align-self: stretch; margin-right: -7px; }
 .pv-calls__dir { display: inline-flex; align-self: stretch; flex-shrink: 0; margin-left: 4px; }

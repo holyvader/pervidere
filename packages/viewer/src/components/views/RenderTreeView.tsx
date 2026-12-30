@@ -1,7 +1,5 @@
 import { ContextMenu, type MenuEntry, Switch } from "@pervidere/design-system";
-import { IconFilter, IconLocate } from "@pervidere/design-system/icons";
-import { OPEN_FIND } from "../../lib/findText.ts";
-import { isMac } from "../../lib/keymap.ts";
+import { IconLocate } from "@pervidere/design-system/icons";
 import { IconBack, IconChevronDown, IconChevronRight, IconCollapseAll, IconExpandAll, IconExternal, IconFile, IconForward, IconRenderTree, IconWarning } from "@pervidere/design-system/icons";
 import type { ChangeKind, GraphNode } from "@pervidere/schema";
 import { Fragment, type KeyboardEvent, type MouseEvent, type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -32,8 +30,9 @@ import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
-import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
+import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
+import { TreeTools } from "./TreeTools.tsx";
 import { StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { copyCoverageLineItem, pillMenu, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
@@ -394,15 +393,17 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
   // the change marks beside the scrollbar (contract IDE-101): the changed elements, and the closed branches that hide one
   const scroller = useRef<HTMLDivElement>(null);
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
-    if (!snapshot) return new Map<string, RowMark>();
+    // (a new or deleted file has none)
+    if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((r): StripRow => {
       if (r.kind !== "el") return { key: r.key, depth: r.depth, name: r.kind === "when" ? `when ${clip(r.text)}` : r.kind === "section" ? r.label : "" };
       const name = r.el ? displayName(r.el) : r.node.id;
       return { key: r.key, depth: r.depth, id: r.node.id, name: r.el?.kind === "component" ? `<${r.node.tag ?? name} />` : name };
     });
     return rowMarks(flat, new Set(rows.map((r) => r.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, baseChanges]);
+  }, [snapshot, all, rows, baseChanges, baseFiles, file]);
 
   // side by side (F16): a mark picked in Code lands on the rows with a site or condition there (or the
   // element around the line); their branches open, the first scrolls into view, the selection stays
@@ -532,11 +533,9 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
               <span className="pv-rtree__switch">Changed only</span>
             </Switch>
           )}
-          {/* everything open is a lot across every entry point: only within a tab */}
           <ToolIcon label="Locate the element shown" icon={<IconLocate />} disabled={!selectedId} onClick={locate} />
-          <ToolIcon label={`Filter (${isMac ? "⌥⌘F" : "Ctrl+Alt+F"})`} icon={<IconFilter />} onClick={() => window.dispatchEvent(new Event(OPEN_FIND))} />
-          <ToolIcon label={pinned ? "Expand all" : "Expand all: open a start in a tab first"} icon={<IconExpandAll />} disabled={!pinned} onClick={() => (setKeys(new Set(branches)), setFolded(NONE))} />
-          <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={() => setKeys(new Set(rootKeys))} />
+          {/* everything open is a lot across every entry point: only within a tab */}
+          <TreeTools folds={{ expand: () => (setKeys(new Set(branches)), setFolded(NONE)), collapse: () => setKeys(new Set(rootKeys)), off: pinned ? undefined : "open a start in a tab first" }} />
           </>
   );
   return (

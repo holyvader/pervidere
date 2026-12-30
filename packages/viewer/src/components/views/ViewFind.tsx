@@ -42,8 +42,8 @@ export function ViewFind({ scope }: { scope: "editor" | "diagram" }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const st = useExplorer.getState();
-      // ⌥⌘F too: the render tree's Filter (VS Code's tree filter key)
-      const treeFilter = scope === "editor" && st.viewMode === "tree" && (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyF";
+      // ⌥⌘F too: the trees' Filter (VS Code's tree filter key)
+      const treeFilter = scope === "editor" && st.viewMode !== "code" && (e.metaKey || e.ctrlKey) && e.altKey && !e.shiftKey && e.code === "KeyF";
       if (!(isFindKey(e) || treeFilter) || st.codeView || !st.snapshot) return;
       // the area worked in finds: the Diagram's panel, or the editor's Render / Call tree (Code has its own)
       if (scope === "diagram" ? !diagramShown(st) : st.area !== "editor" || st.viewMode === "code") return;

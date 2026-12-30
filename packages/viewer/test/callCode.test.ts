@@ -52,19 +52,19 @@ test("IDE-81 the call tree starts again at a row or a caller, and leads back to 
   expect(view.match(/on(?:Click|DoubleClick|Select)[=:] ?\{?\(\) => setRoot\(/g)).toBeNull();
   expect(view.match(/\bstartAt\((?:id|c|row\.id)\)/g)).toHaveLength(4);
   let back = 0;
-  const [first] = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => back++ }, dir: "callers", onExpand: () => {}, onCollapse: () => {} });
+  const [first] = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => back++ }, dir: "callers", onExpand: () => {}, onCollapse: () => {}, onFilter: () => {} });
   if (first?.type === "item") first.onSelect?.();
   expect([first?.type === "item" && first.label, back]).toEqual(["Back to a.ts", 1]);
 });
 
-test("the switch's right-click menu: both directions, then the folds", () => {
+test("the switch's right-click menu: both directions, then the folds and the filter", () => {
   const picked: string[] = [];
-  const entries = (dir: "callees" | "callers", file = false) => callToolsMenuEntries({ dir, onDirection: file ? undefined : (d) => picked.push(d), onExpand: () => picked.push("expand"), onCollapse: () => picked.push("collapse") });
+  const entries = (dir: "callees" | "callers", file = false) => callToolsMenuEntries({ dir, onDirection: file ? undefined : (d) => picked.push(d), onExpand: () => picked.push("expand"), onCollapse: () => picked.push("collapse"), onFilter: () => picked.push("filter") });
   const seen = (es: ReturnType<typeof entries>) => es.map((e) => (e.type === "item" ? `${e.label}${e.disabled ? " (off)" : ""}` : "|"));
-  expect(seen(entries("callees"))).toEqual(["Callees ✓", "Callers", "|", "Expand all", "Collapse all"]);
-  expect(seen(entries("callers"))).toEqual(["Callees", "Callers ✓", "|", "Expand all (off)", "Collapse all (off)"]);
-  const away = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => picked.push("back") }, dir: "callers", onExpand: () => {}, onCollapse: () => {} });
+  expect(seen(entries("callees"))).toEqual(["Callees ✓", "Callers", "|", "Expand all", "Collapse all", "|", "Filter…"]);
+  expect(seen(entries("callers"))).toEqual(["Callees", "Callers ✓", "|", "Expand all (off)", "Collapse all (off)", "|", "Filter…"]);
+  const away = callToolsMenuEntries({ back: { file: "src/a.ts", go: () => picked.push("back") }, dir: "callers", onExpand: () => {}, onCollapse: () => {}, onFilter: () => {} });
   expect(seen(away).slice(0, 3)).toEqual(["Back to a.ts", "|", "Callees (off)"]);
   for (const e of entries("callees")) if (e.type === "item") e.onSelect?.();
-  expect(picked).toEqual(["callees", "callers", "expand", "collapse"]);
+  expect(picked).toEqual(["callees", "callers", "expand", "collapse", "filter"]);
 });

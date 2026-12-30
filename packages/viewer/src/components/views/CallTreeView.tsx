@@ -1,6 +1,6 @@
 import { fileStarts } from "../../lib/fileViews.ts";
 import { ContextMenu, type MenuEntry, SegmentedControl } from "@pervidere/design-system";
-import { IconCollapseAll, IconExpandAll, IconFocus } from "@pervidere/design-system/icons";
+import { IconFocus } from "@pervidere/design-system/icons";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
 import { type CSSProperties, Fragment, type MouseEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { usePersistentState } from "../../lib/settings.ts";
@@ -22,12 +22,13 @@ import { showDetails } from "../../lib/showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
-import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
+import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
 import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
 import type { DeltaRow } from "../../lib/baseDelta.ts";
-import { StatusKeys, StatusSlot, StatusText, ToolIcon } from "../StatusBar.tsx";
+import { openTreeFilter, TreeTools } from "./TreeTools.tsx";
+import { StatusKeys, StatusSlot, StatusText } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
 import { callPillMenu, copyCoverageLineItem, treeRowCoverageOwn } from "../coverage/coverageMenus.tsx";
 import { callKey, stepRows, useCallTreeCoverage } from "../coverage/treeCoverage.ts";
@@ -325,8 +326,10 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   // the change marks beside the scrollbar (contract IDE-101): the changed calls, and the folds that hide one
   const scroller = useRef<HTMLDivElement>(null);
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
-    if (!snapshot) return new Map<string, RowMark>();
+    // (a new or deleted file has none)
+    if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((f): StripRow => {
       const n = f.row.kind === "el" || f.row.kind === "query" ? snapshot.nodes[f.row.id] : undefined;
       // (the file's own top-level code isn't a change of its own: it has no letter)
@@ -335,7 +338,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       return { key: f.key, depth: f.depth, name, ...(el ? { id: el } : {}) };
     });
     return rowMarks(flat, new Set(rows.map((f) => f.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, root, baseChanges]);
+  }, [snapshot, all, rows, root, baseChanges, baseFiles, file]);
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;
@@ -504,13 +507,12 @@ export function CallTreeView({ file }: { file?: string } = {}) {
 
   const expandAll = () => setKeys(new Set(all.filter(branchable).map((f) => f.key)));
   const collapseAll = () => setKeys(new Set());
-  const toolsMenu = (e: MouseEvent) => openMenu(e, () => callToolsMenuEntries({ back: at && file ? { file, go: () => setStarted(undefined) } : undefined, dir, byRender, onDirection: isFile ? undefined : setDirection, onExpand: expandAll, onCollapse: collapseAll }), "Call tree");
+  const toolsMenu = (e: MouseEvent) => openMenu(e, () => callToolsMenuEntries({ back: at && file ? { file, go: () => setStarted(undefined) } : undefined, dir, byRender, onDirection: isFile ? undefined : setDirection, onExpand: expandAll, onCollapse: collapseAll, onFilter: openTreeFilter }), "Call tree");
   // the switch last, under the file's own (FileViewSwitch) and in its look: it stays put when the other two go
   const callTools = (
     <>
       {dir === "callees" && <ConnectAll />}
-      {dir === "callees" && <ToolIcon label="Expand all" icon={<IconExpandAll />} onClick={expandAll} />}
-      {dir === "callees" && <ToolIcon label="Collapse all" icon={<IconCollapseAll />} onClick={collapseAll} />}
+      <TreeTools folds={dir === "callees" ? { expand: expandAll, collapse: collapseAll } : undefined} />
       {!isFile && (
         <span className="pv-calls__dir" data-menu="" onContextMenu={toolsMenu}>
           <SegmentedControl

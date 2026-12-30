@@ -203,6 +203,8 @@ export interface PanelSectionProps {
   title: ReactNode;
   count?: number;
   defaultOpen?: boolean;
+  /** Said beside the title while it's closed, on one line: what is inside. */
+  summary?: ReactNode;
   /** Right-aligned extra in the section header. */
   aside?: ReactNode;
   /**
@@ -223,8 +225,8 @@ const readOpen = (key: string | undefined, fallback: boolean) => {
   }
 };
 
-/** Collapsible section inside a Panel: chevron, title, then an aside or a count on the right; all of it follows the text size. */
-export function PanelSection({ title, count, defaultOpen = true, aside, storageKey, children }: PanelSectionProps) {
+/** Collapsible section inside a Panel: chevron, title (closed: a line of what's inside), then an aside or a count on the right; all of it follows the text size. */
+export function PanelSection({ title, count, defaultOpen = true, summary, aside, storageKey, children }: PanelSectionProps) {
   const [open, setOpen] = useState(() => readOpen(storageKey, defaultOpen));
   // another key (the same slot showing another section): its own remembered state ("adjust state during render")
   const [keyed, setKeyed] = useState(storageKey);
@@ -250,10 +252,16 @@ export function PanelSection({ title, count, defaultOpen = true, aside, storageK
             <Box color="fg.subtle" display="inline-flex" css={{ "& svg": { width: textPx(12), height: textPx(12) } }} transform={open ? "rotate(0deg)" : "rotate(-90deg)"} transition={`transform ${dur("hover")} ease`}>
               <ChevronDown size={12} />
             </Box>
-            <Text textStyle="sectionLabel" color="kind.module.fg">
+            <Text textStyle="sectionLabel" color="kind.module.fg" flexShrink={0}>
               {title}
             </Text>
-            <Box flex="1" />
+            {summary && !open ? (
+              <Text as="span" data-section-summary="" flex="1" minW="0" ml="1.5" textAlign="left" truncate fontSize={textPx(12)} color="fg.subtle">
+                {summary}
+              </Text>
+            ) : (
+              <Box flex="1" />
+            )}
             {aside}
             {count !== undefined && (
               <Text as="span" fontFamily="mono" fontSize={textPx(11)} color="fg.subtle">

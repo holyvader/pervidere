@@ -79,7 +79,7 @@ await addFromTree("HomePage", "app/page.tsx#HomePage");
 // One element dropped is selected: the details panel opens.
 await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();
 // (its Render tree section, not the editor's view of that name)
-const detailsSection = page.locator(':text-is("Render tree"):not([role=radio] *)');
+const detailsSection = page.locator(':text-is("Render tree"):not([role=radio] *, [role=tab] *)');
 await detailsSection.first().waitFor({ timeout: 5000 }).catch(() => {});
 if ((await detailsSection.count()) === 0) fail("details panel did not open");
 // A declaration comes with its file (Settings → "Add with their file"): drawn as the file's row.
@@ -308,6 +308,9 @@ const typed = await page.evaluate(() => (window as any).__pv.getState().snapshot
 if (!typed) fail("the typed snapshot should replace the structure-only one after the type pass");
 const root = await store<string>("s.snapshot.rootDir");
 if (!root.endsWith("react-app")) fail(`expected scanned react-app snapshot to be loaded, got "${root}"`);
+// the Diagram was open: the other project comes with it, empty (IDE-120, IDE-5); closed here, for the editor to have the room
+if (!(await store<boolean>("s.panels.diagram && !s.visible.length"))) fail("the Diagram should stay open and be empty for the other project");
+await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", false));
 // The toolbar's View menu: the call tree (kept), then the render tree, then back.
 const pickView = async (name: string) => {
   // the main view switch, or in the editor the open file's (Code · Render tree · Call tree)

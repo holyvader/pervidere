@@ -197,6 +197,8 @@ button.pv-crumbs__seg:hover { color: var(--fg); background: var(--chakra-colors-
 .pv-crumbs__pick { flex: none; margin-right: -6px; }
 [data-panel="diagram"] .pv-crumbs { container-type: inline-size; }
 @container (max-width: 480px) { .pv-crumbs__note:has(+ .pv-crumbs__pick) { display: none; } }
+/* on a narrow dock the file and the element are read whole; the folders before them are in the tooltip */
+@container (max-width: 640px) { .pv-crumbs [data-folder] { display: none; } }
 .pv-crumbs__pick select { height: calc(22px * var(--pv-text-scale, 1)); }
 .pv-crumbs__note { color: var(--fg-subtle); }
 .pv-rtree__tab-open { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; padding: 0 2px; }
@@ -354,5 +356,19 @@ button.pv-calls__ln:focus-visible { outline: 1.5px solid var(--sel); outline-off
 .pv-workbench[data-max] .pv-workbench__editor { display: none; }
 /* a panel's strip on a narrow dock: its tools scroll sideways, the name and the close stay */
 .pv-dock__panel .pv-rtree__tabs { min-width: 0; }
-.pv-dock__panel .pv-rtree__tools { min-width: 0; flex-shrink: 1; overflow-x: auto; scrollbar-width: none; }
+.pv-dock__panel .pv-rtree__tools { flex: 1 1 0; min-width: 0; gap: 0; overflow-x: auto; scrollbar-width: none; }
 .pv-dock__panel .pv-rtree__tools::-webkit-scrollbar { display: none; }
+
+/* some relations off: their count takes the names' room */
+@container (max-width: 480px) { .pv-dock__panel .pv-rtree__tools:has(.pv-tool__n) .pv-tool > svg + .pv-tool__name { display: none; } }
+/* a dock narrower than its default: the Diagram's named tools are their icons */
+@container (max-width: 430px) { .pv-dock__panel .pv-rtree__tools .pv-tool > svg + .pv-tool__name, .pv-dock__panel .pv-rtree__tools .pv-tool > .pv-tool__name ~ svg { display: none; } .pv-dock__panel .pv-rtree__tabs > .pv-rtree__tools { gap: 0; padding: 0; } .pv-dock__panel .pv-rtree__tools .pv-tool { padding: 0 5px; } }
+/* A tool with its name (ToolButton, StatusBar.tsx) in a bar over a panel or an editor: as high as the icons beside it. */
+.pv-tool { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 6px; flex: none; height: 24px; padding: 0 6px; border-radius: var(--chakra-radii-l2); font-size: calc(12px * var(--pv-text-scale, 1)); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
+.pv-tool > svg { flex: none; width: 15px; height: 15px; }
+.pv-tool > svg:last-child:not(:first-child) { width: 13px; height: 13px; }
+.pv-tool:hover:not(:disabled), .pv-tool:is([aria-expanded="true"], [aria-pressed="true"]) { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-tool:disabled { opacity: 0.45; cursor: default; }
+.pv-tool:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
+.pv-tool-divider { flex: none; align-self: center; width: 1px; height: 16px; margin: 0 4px; background: var(--chakra-colors-border-emphasized); }
+.pv-tool__n { font: calc(11px * var(--pv-text-scale, 1)) var(--chakra-fonts-mono); color: var(--chakra-colors-fg-subtle); }

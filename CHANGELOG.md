@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.144
+## 0.8.145
 - New: claude.ai designs open in a window of the app, and Claude can build from them
   A link to a design in the chat opens in its own window, where you view, edit and comment on it. You sign in to claude.ai there once.
   Right-click the link for "Build this with Claude": it reads the artboards themselves, not a picture of them. It needs a claude.ai sign-in in Claude Code, not an API key.
   Claude only reads designs from the app; it publishes and changes nothing there.
+
+## 0.8.144
+- New: Change marks beside the scrollbar in Code, Call tree and Render tree (#272)
+  Green is added, yellow changed, red removed, each at its place in the whole file or tree. Point at a mark to see what changed, click it to go there.
+  A hollow mark in a tree is a closed branch with a change inside.
+  Right-click a mark for the previous and next change, and for what you can do with this one.
 
 ## 0.8.143
 - New: Paste a link in Compare, and a calmer top bar (#270)

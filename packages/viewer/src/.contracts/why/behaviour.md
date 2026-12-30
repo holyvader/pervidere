@@ -177,3 +177,7 @@ Bart (2026-12-30): copy and paste should work with several files, also from one 
 ## IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
+
+## IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+Bart (2026-12-30): small diff bars at the right, next to the scrollbar, so he knows where to scroll to see the changes. They show what each view marks already (Code: against HEAD, or what Changes compares with; the trees: since the base branch), so a mark never leads to a line or row without one. A closed branch would hide its changes, so its row has a hollow mark. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
+tickets: #272

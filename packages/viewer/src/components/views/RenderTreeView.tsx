@@ -31,6 +31,8 @@ import { StartTabs } from "./StartTabs.tsx";
 import { BaseLetter, BaseStrip } from "../compare/BaseCompare.tsx";
 import { useBaseCompare } from "../../lib/baseCompare.ts";
 import { ViewStrip } from "./ViewStrip.tsx";
+import { TreeChangeStrip } from "./ChangeStrip.tsx";
+import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { StatusKeys, StatusSlot, ToolIcon } from "../StatusBar.tsx";
 import { CovChip, CovGlyph } from "../coverage/CovGlyph.tsx";
@@ -389,6 +391,19 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
     return out;
   }, [all, openKeys, folded]);
 
+  // the change marks beside the scrollbar (contract IDE-101): the changed elements, and the closed branches that hide one
+  const scroller = useRef<HTMLDivElement>(null);
+  const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const strip = useMemo(() => {
+    if (!snapshot) return new Map<string, RowMark>();
+    const flat = all.map((r): StripRow => {
+      if (r.kind !== "el") return { key: r.key, depth: r.depth, name: r.kind === "when" ? `when ${clip(r.text)}` : r.kind === "section" ? r.label : "" };
+      const name = r.el ? displayName(r.el) : r.node.id;
+      return { key: r.key, depth: r.depth, id: r.node.id, name: r.el?.kind === "component" ? `<${r.node.tag ?? name} />` : name };
+    });
+    return rowMarks(flat, new Set(rows.map((r) => r.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
+  }, [snapshot, all, rows, baseChanges]);
+
   // side by side (F16): a mark picked in Code lands on the rows with a site or condition there (or the
   // element around the line); their branches open, the first scrolls into view, the selection stays
   const covFocus = useFocusFor("tree");
@@ -525,7 +540,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
           </>
   );
   return (
-    <div className="pv-view pv-rtree" aria-label="Render tree">
+    <div data-strip-host="" className="pv-view pv-rtree" aria-label="Render tree">
       {missing && (
         <div className="pv-view__bar">
           <p className="pv-view__note" role="status">
@@ -559,7 +574,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
         )}
       </nav>
 
-      <div className="pv-view__scroll">
+      <div className="pv-view__scroll" ref={scroller}>
         {/* a route's page (or a route tab): the backend requests it makes, first (CT1) */}
         {endpointsRoute && <EndpointsSection routeId={endpointsRoute} />}
         <div className="pv-rtree__list" role="tree" aria-label="Render tree" ref={list} onKeyDown={(e) => stepRows(e, list.current)}>
@@ -573,7 +588,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
             if (r.kind === "section") {
               const isOpen = openKeys.has(r.key);
               return (
-                <div key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={isOpen} tabIndex={0} className="pv-rtree__row pv-rtree__section" onClick={(e) => toggleOnce(r.key, e.timeStamp)} onKeyDown={branchKeys} title="Components nothing in the project renders: a library does (a router's object, a nodeTypes map…)">
+                <div key={r.key} role="treeitem" aria-level={r.depth + 1} aria-expanded={isOpen} tabIndex={0} data-strip={strip.has(r.key) ? r.key : undefined} className="pv-rtree__row pv-rtree__section" onClick={(e) => toggleOnce(r.key, e.timeStamp)} onKeyDown={branchKeys} title="Components nothing in the project renders: a library does (a router's object, a nodeTypes map…)">
                   <span className="pv-rtree__chev" aria-hidden>{isOpen ? <IconChevronDown size={13} /> : <IconChevronRight size={13} />}</span>
                   <span className="pv-rtree__line">
                     <span className="pv-rtree__section-name">{r.label}</span>
@@ -607,6 +622,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                   aria-expanded={isOpen}
                   tabIndex={0}
                   className="pv-rtree__row pv-rtree__when"
+                  data-strip={strip.has(r.key) ? r.key : undefined}
                   data-own={r.own || undefined}
                   data-cov={pc.chip?.state}
                   data-cov-focus={covMarks.has(r.key) ? covMarkValue : undefined}
@@ -666,6 +682,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
                 aria-current={marks(r) || undefined}
                 tabIndex={0}
                 className="pv-rtree__row"
+                data-strip={strip.has(r.key) ? r.key : undefined}
                 data-own={r.own || undefined}
                 data-kind={el?.kind}
                 data-change={change}
@@ -827,6 +844,7 @@ export function RenderTreeView({ file }: { file?: string } = {}) {
           })}
         </div>
       </div>
+      <TreeChangeStrip scroller={scroller} marks={strip} />
 
       <StatusSlot side="right">
         <StatusIcon label="Back: the previous place (⌘ [)" icon={<IconBack />} disabled={!canBack} onClick={goBack} />

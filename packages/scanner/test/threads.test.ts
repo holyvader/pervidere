@@ -63,6 +63,19 @@ describe("threads: worktrees (F2.1)", () => {
     expect(list.threads.map((x) => x.id)).toEqual(["main", t.id]);
   });
 
+  test("closing a chat of the project's folder only archives it; one with its own copy is refused", async () => {
+    const r = repo("close");
+    const chat = await createThread(ctx, r, "Chat", false);
+    const own = await createThread(ctx, r, "Own", true);
+    const close = (id: string, c: ThreadsCtx = ctx) => threadsRequest("/finish", "POST", new URLSearchParams(), "application/json", { path: r, id, action: "close" }, c);
+    expect((await close(chat.id, { ...ctx, running: () => true })).status).toBe(409);
+    expect(await close(chat.id)).toEqual({ status: 200, body: { ok: true } });
+    expect((await close(own.id)).status).toBe(409);
+    expect((await close("abcd1234")).status).toBe(404);
+    expect(readRecords(ctx, r).map((t) => t.archived)).toEqual(["closed", undefined]);
+    expect(existsSync(own.tree!)).toBe(true);
+  });
+
   test("F2.1.b / F2.1.i several threads at once; one turn per thread; the 4th is refused; stopping one leaves the other", async () => {
     const r = repo("b");
     const [t1, t2, t3] = [await createThread(ctx, r, "One", true), await createThread(ctx, r, "Two", true), await createThread(ctx, r, "Three", true)];

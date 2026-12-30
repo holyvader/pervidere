@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.129
+- New: Close a chat from its tab
+  Press × on the tab, middle-click it, press Delete, or right-click › Close. The chat disappears and its conversation is in Main's History.
+  You are asked first only when it is still working, has messages waiting, or has its own copy of the project.
+
 ## 0.8.127
 - Better: The code font applies everywhere the app shows code
   The font picked in Settings › Editor › Code font is also used by the Call tree and the Render tree, diffs, search results, pop-ups, Details, code in the chat and in Markdown, and test snippets.

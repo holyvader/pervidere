@@ -18,6 +18,10 @@
 .pv-threadtabs { gap: 4px; padding-left: 5px; }
 /* a thread being discarded: there until its folder is deleted, and no longer pressed */
 .pv-threadtabs [role="tab"][aria-disabled="true"] { opacity: 0.5; cursor: default; }
+/* its close button: always there on the chosen chat, on the others under the pointer (its room is kept, so nothing moves) */
+.pv-threadtabs__x { all: unset; display: inline-grid; place-items: center; width: 16px; height: 16px; margin-right: -4px; border-radius: 4px; color: var(--chakra-colors-fg-subtle); cursor: pointer; }
+.pv-threadtabs__x:hover { background: var(--chakra-colors-bg-emphasized); color: var(--chakra-colors-fg); }
+.pv-threadtabs [role="tab"]:not(:hover, :focus-visible, [aria-selected="true"]) .pv-threadtabs__x { visibility: hidden; }
 .pv-ttab:hover, .pv-bpanel__tab:hover, .pv-sidetabs__tab:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
 .pv-ttab[aria-selected="true"], .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--chakra-colors-fg); }
 /* the cut and its band; the editor's file tabs (views.css) and the Tests workspace's (tests.css) too */

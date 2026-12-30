@@ -250,7 +250,7 @@ function History() {
     <Box flex="1" minH="0" overflowY="auto" py="2" role="list" aria-label="Past conversations">
       {!past.length && (
         <Text px="4" py="3" color="fg.muted">
-          No past conversations yet. “New conversation” puts the one going on here.
+          No past conversations yet. “New conversation” puts the one going on here, and a chat you close goes to Main’s History.
         </Text>
       )}
       {past.map((r) => (

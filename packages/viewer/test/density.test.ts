@@ -70,7 +70,7 @@ test("LOOK-R15 Density changes heights, not the text", async () => {
   expect(scales).toEqual([...scales].sort((a, b) => a - b));
   expect(css).not.toMatch(/font-size|--pv-text-scale:/);
   expect(await read("design-system/src/density.ts")).toContain('const DEFAULT: Density = "comfortable"');
-  expect(await read("viewer/src/main.tsx")).toContain("applyStoredDensity()");
+  expect(await read("viewer/src/start.tsx")).toContain("applyStoredDensity()");
   expect(await read("viewer/src/lib/codeMirror.ts")).toContain("var(--pv-code-lh");
 });
 

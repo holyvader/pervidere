@@ -1,6 +1,6 @@
 import { pluginSent } from "@pervidere/schema/say";
 import { LEGACY_PLUGIN_GLOBAL } from "@pervidere/schema/legacy";
-import { PLUGIN_BOOT, allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
+import { PLUGIN_BOOT, allowedUrl, hasControlChar, pluginBranchError, type PluginPermission, type PluginSecretDecl, type PluginSourceDecl, type PluginViewDecl } from "@pervidere/schema/plugins";
 import { normalizeDetail, normalizeView, type Detail, type ViewState } from "./pluginViews.ts";
 
 /*
@@ -29,7 +29,7 @@ export const frameAttributes = (id: string): Record<string, string> => ({ sandbo
 export function prelude(plugin: { id: string; version: string }): string {
   return `(function () {
 "use strict";
-var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), searches = new Map(), listeners = [], secretListeners = [], queue = [];
+var port, n = 0, pending = new Map(), handlers = new Map(), filters = new Map(), opens = new Map(), searches = new Map(), sources = new Map(), listeners = [], secretListeners = [], queue = [];
 function send(m) { if (port) port.postMessage(m); else queue.push(m); }
 function call(method, args) { return new Promise(function (ok, no) { var id = ++n; pending.set(id, { ok: ok, no: no }); send({ t: "call", n: id, method: method, args: args }); }); }
 self.onmessage = function (e) {
@@ -43,12 +43,13 @@ self.onmessage = function (e) {
     else if (m.t === "event" && m.name === "secrets") secretListeners.forEach(function (l) { Promise.resolve().then(function () { return l(m.data); }).catch(function () {}); });
     else if (m.t === "filter") { var f = filters.get(m.view); if (f) Promise.resolve().then(function () { return f(m.values); }).catch(function () {}); }
     else if (m.t === "search") { var q = searches.get(m.view); if (q) Promise.resolve().then(function () { return q(m.query); }).catch(function () {}); }
+    else if (m.t === "source") { var sh = sources.get(m.source); Promise.resolve().then(function () { return sh ? sh(m.ask) : null; }).then(function (r) { return call("sources.answer", [m.n, r === undefined ? null : r]); }, function () { return call("sources.answer", [m.n, null]); }).catch(function () {}); }
     else if (m.t === "open") { var o = opens.get(m.view); Promise.resolve().then(function () { return o ? o(m.row) : null; }).then(function (d) { return call("views.detail", [m.n, d === undefined ? null : d]); }, function () { return call("views.detail", [m.n, null]); }).catch(function () {}); }
   };
   queue.forEach(function (m) { port.postMessage(m); }); queue = [];
 };
 var pervidere = Object.freeze({
-  apiVersion: 4,
+  apiVersion: 5,
   plugin: Object.freeze(${JSON.stringify({ id: plugin.id, version: plugin.version })}),
   commands: Object.freeze({ register: function (id, handler) { handlers.set(String(id), handler); return call("commands.register", [id]); } }),
   statusBar: Object.freeze({ set: function (id, text) { return call("statusBar.set", [id, text]); } }),
@@ -69,6 +70,7 @@ var pervidere = Object.freeze({
     onSearch: function (id, h) { searches.set(String(id), h); return call("views.onSearch", [id]); },
     onOpen: function (id, h) { opens.set(String(id), h); return call("views.onOpen", [id]); }
   }),
+  sources: Object.freeze({ provide: function (id, h) { sources.set(String(id), h); return call("sources.provide", [id]); } }),
   git: Object.freeze({ current: function () { return call("git.current", []); }, createBranch: function (name, opts) { return call("git.createBranch", [name, opts === undefined ? {} : opts]); } }),
   threads: Object.freeze({ start: function (o) { return call("threads.start", [o]); } }),
   _call: call
@@ -225,6 +227,8 @@ export interface HostCtx {
   net?: (url: string, init: NetInit) => Promise<CallResult>;
   secrets?: { has: (id: string) => Promise<boolean>; host: (id: string) => Promise<string | null>; request: (id: string) => Promise<CallResult> };
   views?: { set: (view: string, state: ViewState) => void; filters: (view: string) => Record<string, string>; watchFilter: (view: string) => void; watchOpen: (view: string) => void; detail: (n: number, doc: Detail | null, error?: string) => void };
+  /** API v5: the plugin's declared data sources; `answer` gives back what is wrong with an answer, if anything. */
+  sources?: { declared: readonly PluginSourceDecl[]; provide: (source: string) => void; answer: (n: number, value: unknown) => string | undefined };
   git?: { current: () => Promise<unknown>; createBranch: (name: string, issue?: { view: string; row: string }) => Promise<CallResult> };
   threads?: { start: (o: { title: string; prompt: string }) => Promise<CallResult> };
 }
@@ -316,7 +320,7 @@ export function handleCall(ctx: HostCtx, method: unknown, args: unknown): CallRe
   }
 }
 
-const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "secrets.onDidChange", "views.set", "views.filters", "views.onFilter", "views.onSearch", "views.onOpen", "views.detail", "git.current", "git.createBranch", "threads.start"]);
+const V2 = new Set(["net.fetch", "secrets.has", "secrets.host", "secrets.request", "secrets.onDidChange", "views.set", "views.filters", "views.onFilter", "views.onSearch", "views.onOpen", "views.detail", "sources.provide", "sources.answer", "git.current", "git.createBranch", "threads.start"]);
 /** Any call from a worker: v1 methods answer at once, v2 ones may answer later (network, dialogs). */
 export function hostCall(ctx: HostCtx, method: unknown, args: unknown): CallResult | Promise<CallResult> {
   if (typeof method === "string" && V2.has(method) && Array.isArray(args)) return handleV2(ctx, method, args, (p) => ctx.plugin.permissions.includes(p));
@@ -446,6 +450,18 @@ function handleV2(ctx: HostCtx, method: string, args: unknown[], can: (p: Plugin
       const r = normalizeDetail(doc, { commands: ctx.plugin.commands, links: d.links, name: ctx.plugin.name });
       ctx.views.detail(n, r.ok ? r.value : null, r.ok ? undefined : r.error);
       return r.ok ? ok() : no("invalid", r.error);
+    }
+    case "sources.provide": {
+      // API v5: the plugin answers a custom panel's ask for one of its declared sources (lib/pluginSources.ts)
+      if (typeof args[0] !== "string" || !ctx.sources?.declared.some((x) => x.id === args[0])) return no("invalid", "That source isn't declared in plugin.json");
+      ctx.sources.provide(args[0]);
+      return ok();
+    }
+    case "sources.answer": {
+      const [n, value] = args;
+      if (typeof n !== "number" || !ctx.sources) return no("invalid", "Unknown request");
+      const problem = ctx.sources.answer(n, value);
+      return problem ? no("invalid", problem) : ok();
     }
     case "git.current":
       if (!can("git:read") || !ctx.git) return no("denied", "Needs the git:read permission");
@@ -618,6 +634,13 @@ export function sendSearch(id: string, view: string, query: string) {
 export function sendOpen(id: string, view: string, row: string, n: number): boolean {
   const port = sandboxes.get(id)?.port;
   port?.postMessage({ t: "open", view, row, n });
+  return !!port;
+}
+
+/** Asks the worker's source handler for rows (a custom panel reads it); the answer comes back as `sources.answer(n, result)`. */
+export function sendSource(id: string, source: string, n: number, ask: unknown): boolean {
+  const port = sandboxes.get(id)?.port;
+  port?.postMessage({ t: "source", source, n, ask });
   return !!port;
 }
 

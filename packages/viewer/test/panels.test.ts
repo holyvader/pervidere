@@ -113,3 +113,14 @@ describe("panels as views", () => {
     expect(usablePanels(many).length).toBe(BAR_PANELS + 3);
   });
 });
+
+test("LOOK-R30 a table stacks its rows when its columns are wider than its panel, and goes back when there is room", async () => {
+  const { tableStacks } = await import("../src/lib/panelRows.ts");
+  const columns = { stacked: false, need: 0 };
+  expect(tableStacks(columns, { width: 400, content: 400 })).toBe(columns);
+  const stacked = tableStacks(columns, { width: 330, content: 412 });
+  expect(stacked).toEqual({ stacked: true, need: 412 });
+  // stacked rows always fit, so the width the columns needed is what decides
+  expect(tableStacks(stacked, { width: 380, content: 380 })).toBe(stacked);
+  expect(tableStacks(stacked, { width: 412, content: 412 })).toEqual({ stacked: false, need: 0 });
+});

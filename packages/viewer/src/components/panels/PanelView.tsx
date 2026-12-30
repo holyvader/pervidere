@@ -1,11 +1,13 @@
 import { ActionIconButton, Button, EmptyState, ProgressBar } from "@pervidere/design-system";
 import { IconMore, IconRescan } from "@pervidere/design-system/icons";
-import { type PanelBlock, type PanelCount, type PanelList, type PanelTable, panelGroups, panelRows, panelSource, panelSourcesOf } from "@pervidere/schema/panels";
-import { type KeyboardEvent, type MouseEvent, useEffect, useMemo } from "react";
+import { type PanelBlock, type PanelCount, type PanelList, type PanelTable, panelGroups, panelRows, panelSource } from "@pervidere/schema/panels";
+import { type KeyboardEvent, type MouseEvent, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { openMenu, openMenuBelow } from "../../lib/menuHost.ts";
-import { cellText, columnsOf, type LiveRow, rowLook } from "../../lib/panelRows.ts";
+import { useCatalogue } from "../../lib/panelCatalogue.ts";
+import { cellText, columnsOf, type LiveRow, rowLook, tableStacks } from "../../lib/panelRows.ts";
 import { openPanelDialog, type PanelKey, usePanels, panelKey } from "../../lib/panels.ts";
-import { AUTO_MS, isAsked, loadPanelData, usePanelData, useSourceRows } from "../../lib/panelSources.ts";
+import { AUTO_MS, loadPanelData, panelReads, usePanelData, useSourceRows } from "../../lib/panelSources.ts";
+import { stateOf, usePlugins } from "../../lib/pluginsStore.ts";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
 import { TONE_COLOR } from "../plugins/toneColor.ts";
@@ -24,14 +26,18 @@ export function PanelView({ viewKey }: { viewKey: PanelKey }) {
   const entry = usePanels((s) => s.list?.find((e) => panelKey(e) === viewKey));
   const root = usePanels((s) => s.root);
   const panel = entry && "panel" in entry ? entry.panel : undefined;
-  const busy = usePanelData((s) => !!panel && panelSourcesOf(panel).some((id) => isAsked(id) && s.got[id]?.loading));
+  const sources = useCatalogue();
+  const busy = usePanelData((s) => !!panel && panelReads(panel).some((r) => s.got[r.key]?.loading));
+  // its plugins, and whether each is on and running: a plugin turned on (or started) fills its blocks at once
+  const plugins = usePlugins((s) => (panel ? [...new Set(panelReads(panel).flatMap((r) => panelSource(r.source, sources)?.plugin?.id ?? []))].map((id) => `${id}:${stateName(s, id)}`).join(" ") : ""));
   // read when it comes on screen, and again while it stays there
   useEffect(() => {
     if (!panel) return;
-    loadPanelData(panel, root);
+    loadPanelData(panel, root, plugins !== seenPlugins.get(viewKey) && seenPlugins.has(viewKey));
+    seenPlugins.set(viewKey, plugins);
     const t = setInterval(() => document.visibilityState === "visible" && loadPanelData(panel, root), AUTO_MS);
     return () => clearInterval(t);
-  }, [panel, root]);
+  }, [panel, root, plugins, viewKey]);
   const menu = (e: MouseEvent) => openMenu(e, () => panelMenu(viewKey), panel?.title);
   if (!panel)
     return (
@@ -64,6 +70,13 @@ export function PanelView({ viewKey }: { viewKey: PanelKey }) {
     </>
   );
 }
+
+const stateName = (s: ReturnType<typeof usePlugins.getState>, id: string) => {
+  const info = s.list?.plugins.find((p) => p.id === id);
+  return info ? stateOf(info, s).state : "missing";
+};
+/** Each shown panel's plugins as last read: a change reads the panel again even when its rows are fresh. */
+const seenPlugins = new Map<string, string>();
 
 function Block({ viewKey, block }: { viewKey: PanelKey; block: PanelBlock }) {
   if (block.type === "heading")
@@ -101,13 +114,15 @@ const rowProps = (source: string, r: LiveRow) => ({
 
 /** What a block reads and shows: its source's rows, narrowed and ordered as it asks. */
 function useBlockRows(block: PanelList | PanelTable) {
-  const { rows, note, loading } = useSourceRows(block.source);
-  const shown = useMemo(() => panelRows(rows, block), [rows, block]);
+  const { rows, note, loading } = useSourceRows(block.source, block.where);
+  const sources = useCatalogue();
+  const shown = useMemo(() => panelRows(rows, block, undefined, sources), [rows, block, sources]);
   return { rows: shown.rows as LiveRow[], more: shown.more, note, loading };
 }
 
 function BlockTitle({ viewKey, block, count }: { viewKey: PanelKey; block: PanelList | PanelTable; count: number }) {
-  const title = block.title ?? panelSource(block.source)?.title ?? block.source;
+  const sources = useCatalogue();
+  const title = block.title ?? panelSource(block.source, sources)?.title ?? block.source;
   return (
     <div className="pv-cpanel__title" role="heading" aria-level={3} onContextMenu={stopAnd((e) => openMenu(e, () => blockMenu(viewKey, block.source), title))}>
       <span>{title}</span>
@@ -125,10 +140,11 @@ function Quiet({ block, note, loading, more }: { block: PanelList | PanelTable; 
 function List({ viewKey, block }: { viewKey: PanelKey; block: PanelList }) {
   const { rows, more, note, loading } = useBlockRows(block);
   const groups = useMemo(() => panelGroups(rows, block.group), [rows, block.group]);
+  const sources = useCatalogue();
   return (
     <div data-block="list" data-source={block.source}>
       <BlockTitle viewKey={viewKey} block={block} count={rows.length + more} />
-      <div role="list" aria-label={block.title ?? panelSource(block.source)?.title}>
+      <div role="list" aria-label={block.title ?? panelSource(block.source, sources)?.title}>
         {groups.map((g, i) => (
           <div key={g.label ?? i} role="presentation">
             {g.label !== undefined && (
@@ -185,15 +201,41 @@ function Row({ source, row }: { source: string; row: LiveRow }) {
   );
 }
 
+/**
+ * A table never gets wider than its panel (LOOK-R30, Bart 2026-12-30): when the columns don't fit, each
+ * row is stacked, its first column over the others with their names. `what` is all that changes the
+ * columns' width; when it changes the table is measured as columns again.
+ */
+function useStacked(what: string) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [state, setState] = useState({ stacked: false, need: 0, what });
+  const now = state.what === what ? state : { stacked: false, need: 0, what };
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const check = () => {
+      const next = tableStacks(now, { width: el.clientWidth, content: el.scrollWidth });
+      if (next !== now) setState({ ...next, what });
+    };
+    check();
+    const seen = new ResizeObserver(check);
+    seen.observe(el);
+    return () => seen.disconnect();
+  });
+  return { ref, stacked: now.stacked };
+}
+
 function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
   const { rows, more, note, loading } = useBlockRows(block);
-  const columns = columnsOf(block.source, block.columns);
+  const columns = columnsOf(block.source, block.columns, useCatalogue());
+  const { ref, stacked } = useStacked(`${columns.map((c) => c.id).join()}|${rows.map((r) => r.id).join()}`);
+  const [first, second, ...rest] = columns;
   return (
     <div data-block="table" data-source={block.source}>
       <BlockTitle viewKey={viewKey} block={block} count={rows.length + more} />
       {rows.length > 0 && (
-        <div className="pv-cpanel__tablewrap">
-          <table className="pv-cpanel__table">
+        <div className="pv-cpanel__tablewrap" ref={ref}>
+          <table className="pv-cpanel__table" data-stacked={stacked || undefined}>
             <thead>
               <tr>
                 {columns.map((c) => (
@@ -204,15 +246,37 @@ function Table({ viewKey, block }: { viewKey: PanelKey; block: PanelTable }) {
               </tr>
             </thead>
             <tbody>
-              {rows.map((r) => (
-                <tr key={r.id} {...rowProps(block.source, r)}>
-                  {columns.map((c) => (
-                    <td key={c.id} data-num={c.type === "number" || undefined} title={cellText(c, r.values[c.id])}>
-                      {cellText(c, r.values[c.id])}
+              {rows.map((r) =>
+                stacked && first ? (
+                  <tr key={r.id} {...rowProps(block.source, r)}>
+                    <td colSpan={columns.length} title={columns.map((c) => `${c.label}: ${cellText(c, r.values[c.id])}`).join("\n")}>
+                      <div className="pv-cpanel__stack-top">
+                        <span className="pv-cpanel__stack-first">{cellText(first, r.values[first.id])}</span>
+                        {second && <span className="pv-cpanel__stack-second">{cellText(second, r.values[second.id])}</span>}
+                      </div>
+                      {rest.some((c) => cellText(c, r.values[c.id])) && (
+                        <div className="pv-cpanel__stack-rest">
+                          {rest.map((c) =>
+                            cellText(c, r.values[c.id]) ? (
+                              <span key={c.id} data-col={c.id}>
+                                <span className="pv-cpanel__stack-label">{c.label}</span> {cellText(c, r.values[c.id])}
+                              </span>
+                            ) : null,
+                          )}
+                        </div>
+                      )}
                     </td>
-                  ))}
-                </tr>
-              ))}
+                  </tr>
+                ) : (
+                  <tr key={r.id} {...rowProps(block.source, r)}>
+                    {columns.map((c) => (
+                      <td key={c.id} data-num={c.type === "number" || undefined} title={cellText(c, r.values[c.id])}>
+                        {cellText(c, r.values[c.id])}
+                      </td>
+                    ))}
+                  </tr>
+                ),
+              )}
             </tbody>
           </table>
         </div>
@@ -232,9 +296,10 @@ function Counts({ viewKey, block }: { viewKey: PanelKey; block: PanelCount }) {
   );
 }
 function Count({ viewKey, item }: { viewKey: PanelKey; item: PanelCount["items"][number] }) {
-  const { rows, note, loading } = useSourceRows(item.source);
+  const { rows, note, loading } = useSourceRows(item.source, item.where);
+  const sources = useCatalogue();
   // every row that passes: a count has no limit of its own
-  const n = useMemo(() => panelRows(rows, { ...item, limit: Number.MAX_SAFE_INTEGER }), [rows, item]);
+  const n = useMemo(() => panelRows(rows, { ...item, limit: Number.MAX_SAFE_INTEGER }, undefined, sources), [rows, item, sources]);
   const total = n.rows.length + n.more;
   return (
     <div className="pv-cpanel__count" tabIndex={0} data-menu="" role="group" aria-label={`${item.label}: ${loading ? "reading" : total}`} title={note} onContextMenu={stopAnd((e) => openMenu(e, () => blockMenu(viewKey, item.source), item.label))}>

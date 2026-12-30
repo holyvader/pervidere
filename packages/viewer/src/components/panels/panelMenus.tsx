@@ -1,16 +1,17 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCode, IconCopy, IconDiff, IconEdit, IconHistory, IconNewTab, IconOpen, IconPlus, IconRescan, IconScripts, IconTests, IconTrash } from "@pervidere/design-system/icons";
 import type { HostRequestRow } from "@pervidere/schema";
-import { panelSource } from "@pervidere/schema/panels";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { openChangesOf } from "../../lib/compareDialog.ts";
 import { openGitLog, showRefHistory, useGitLog } from "../../lib/gitLog.ts";
 import { openDiff } from "../../lib/gitStatus.ts";
 import { showPanel } from "../../lib/panel.ts";
+import { sourceOf } from "../../lib/panelCatalogue.ts";
 import { cellText, type LiveRow, rowLook } from "../../lib/panelRows.ts";
 import { duplicatePanel, entryOf, openPanelDialog, type PanelKey, panelOf, panelViewId, usePanels } from "../../lib/panels.ts";
 import { loadPanelData } from "../../lib/panelSources.ts";
+import { openTicket, viewKeyOf } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { showTests } from "../../lib/tests.ts";
@@ -57,12 +58,18 @@ export function openRow(r: LiveRow) {
     useScripts.getState().show(r.script.name);
     showPanel("scripts");
   }
+  // a plugin's row: its tab in the plugin's own workspace (a source with no such view has nothing to open)
+  if (r.item?.view) {
+    const look = rowLook(r);
+    openTicket(viewKeyOf(r.item.plugin, r.item.view), { row: r.id, title: look.label, icon: look.icon, tone: look.tone, ...(look.kicker ? { kicker: look.kicker } : {}), ...(r.url ? { url: r.url } : {}) });
+  }
 }
 
 /** Copy ▸ every field the row has, under the catalogue's names. */
 function copyFields(source: string, r: LiveRow): MenuEntry {
-  const fields = (panelSource(source)?.fields ?? []).filter((f) => cellText(f, r.values[f.id]) !== "" && f.type !== "boolean");
-  return { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: fields.slice(0, 8).map((f) => item(`copy:${f.id}`, f.label, () => copyText(String(r.values[f.id]), f.label.toLowerCase()))) };
+  const fields = (sourceOf(source)?.fields ?? []).filter((f) => cellText(f, r.values[f.id]) !== "" && f.type !== "boolean");
+  const link = r.item && r.url ? [item("copy:link", "Link", () => copyText(r.url!, "the link"))] : [];
+  return { type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={I} />, entries: [...fields.slice(0, 8).map((f) => item(`copy:${f.id}`, f.label, () => copyText(String(r.values[f.id]), f.label.toLowerCase()))), ...link] };
 }
 
 /** A row's menu, by what the row is. */
@@ -89,6 +96,15 @@ export function rowMenu(source: string, r: LiveRow): MenuEntry[] {
       [copyFields(source, r)],
       [askClaudePath({ path: r.test.file, folder: false })],
     );
+  if (r.item) {
+    const look = rowLook(r);
+    const what = [look.kicker, look.label].filter(Boolean).join(" ");
+    return groups(
+      r.item.view ? [item("open", `Open in ${r.item.name}`, open, { icon: <IconOpen size={I} /> })] : [],
+      [copyFields(source, r), ...browserEntry(r)],
+      [item("ask", "Ask Claude about this ticket", () => askAbout(`the ${r.item!.name} ticket ${what}`), { icon: <IconAgent size={I} /> })],
+    );
+  }
   return groups([item("output", "Show its output", open, { icon: <IconScripts size={I} /> })], [copyFields(source, r)]);
 }
 
@@ -103,7 +119,7 @@ export const browserEntry = (r: LiveRow): MenuEntry[] => (r.url && !r.request ? 
 
 /** A block's heading or empty space: its own refresh, and what the block reads. */
 export function blockMenu(key: PanelKey, source: string | undefined): MenuEntry[] {
-  const s = source ? panelSource(source) : undefined;
+  const s = source ? sourceOf(source) : undefined;
   return groups([refreshEntry(key)], s ? [item("copy:source", `Copy what it reads (${s.title})`, () => copyText(s.id, "the source"), { icon: <IconCopy size={I} /> })] : [], [changeEntry(key)]);
 }
 

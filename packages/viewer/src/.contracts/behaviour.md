@@ -13,7 +13,7 @@ IDE-5 a project opens with an empty diagram, and Undo brings the last one back
 IDE-6 menus name the assistant in use, offer the others that are on, and name none when all are off
   tags: menus
 IDE-7 the app asks in its own dialogs, never in the browser's
-IDE-8 a plugin that changed, or wants more than you allowed, waits for your review before it runs
+IDE-8 a plugin you added that changed, or any plugin that wants more than you allowed, waits for your review before it runs
   tags: plugins, security
 IDE-9 a plugin's code runs shut away from the app's window
   tags: plugins, security
@@ -179,9 +179,9 @@ IDE-90 a panel you ask an assistant for is a side view like the app's own: it mo
   tags: panels, assistants
 IDE-91 a panel holds no code, no HTML and no address, only which of the app's data to show and how; one that has anything else is listed with what is wrong and never drawn
   tags: panels, security
-IDE-92 a panel shows only data the app reads itself; the assistant that writes it is given the list of what there is and what you asked, never the data
+IDE-92 a panel shows only data the app reads itself or a plugin you turned on answers with; the assistant that writes it is given the list of what there is and what you asked, never the data
   tags: panels, security
-IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test or a script
+IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge request, a branch, a file, a test, a script or a plugin's ticket
   tags: panels, menus
 IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants
@@ -205,6 +205,12 @@ IDE-113 the right panel works as the left one: a title over its view and no tabs
   tags: panels
 IDE-114 a rail's icons are in two groups while a view lives in a bottom place: the views of the top place, a line, then the views of the bottom place, so where an icon sits says where it opens
   tags: panels
+IDE-140 a plugin's tickets come into a panel as rows and nothing else: of the plugin's answer the app keeps the fields the plugin declared, each of its declared type, and a link only to the plugin's own sites, and draws the rows itself
+  tags: panels, plugins, security
+IDE-141 a block that wants a status, a project or your own tickets is searched for in the tracker itself, so a ticket is found however old it is; a panel whose plugin is off, not connected or silent says so and how to put it right
+  tags: panels, plugins
+IDE-142 the assistant that writes a panel is told the names of the statuses and projects your tracker has now, of the plugins that are on, so you can ask by your own status; no ticket is sent
+  tags: panels, plugins, assistants, security
 IDE-120 another project comes up in the view you are in, from wherever you switch: Code, a tree, the panels beside it and the side view stay; only its own files, tabs and selection come with it, and its Welcome tab shows only when it is new or has no file open
   tags: projects
 IDE-121 the project button in the top bar opens the Projects list itself, repositories with their worktrees, to search and to pick from with the keys; Enter alone goes back to the project before this one; New worktree and Clone repository are under the list
@@ -219,3 +225,7 @@ IDE-132 a file's diff shows its changes wherever it is asked for, in Changes, on
   tags: git, editor
 IDE-133 the row over a file names the file's path, not the declaration the caret is in, and Show diff / Show file keeps its place on it whatever is selected
   tags: editor
+IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
+  tags: saving, plugins
+IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
+  tags: plugins

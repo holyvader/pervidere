@@ -255,4 +255,4 @@ tickets: #285
 
 ## IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
 Bart (2026-12-30): "info like 7 inside is not needed - there should be an option to disable this thing - so user won't expand a file. Keep it in project settings because it should affect other file trees"
-tickets: #PRNUM
+tickets: #286

@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.160
-- Better: Calmer text, Files and Projects (#PRNUM)
+- Better: Calmer text, Files and Projects (#286)
   Four text sizes instead of some thirty, and no titles in capitals only.
   Files shows what you haven't committed yet in green and orange, without counts; Show what's inside files, in Settings › Project, leaves each file one row.
   Projects: ticket and pull request on every worktree's second line, its running script and who asks on the first; the rest is in a card with links and Copy.

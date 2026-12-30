@@ -83,7 +83,7 @@ describe("the menus", () => {
     diagram(false);
   });
 
-  test("IDE-160 what's inside files is hidden and shown from the Files menu, per project", () => {
+  test("IDE-170 what's inside files is hidden and shown from the Files menu, per project", () => {
     expect(insideFiles("/p")).toBe(true);
     pick(nameGroupEntries(), "inside-files");
     expect([insideFiles("/p"), insideFiles("/other")]).toEqual([false, true]);

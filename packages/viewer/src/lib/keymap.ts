@@ -88,6 +88,8 @@ const KEYS = {
   /** The Commit dialog (components/git/CommitDialog.tsx): Commit, and Commit and push. */
   commit: isMac ? "⌘↵" : "Ctrl+Enter",
   commitPush: isMac ? "⇧⌘↵" : "Ctrl+Shift+Enter",
+  /** An assistant's edit from the terminal, as it is now (components/agent/ProposedEditView.tsx). */
+  acceptEdit: isMac ? "⌘↵" : "Ctrl+Enter",
 } as const;
 export type KeyAction = keyof typeof KEYS;
 

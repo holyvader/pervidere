@@ -22,13 +22,13 @@ const newItem = (a: TerminalActions) => item("new", "New terminal", a.open, { ic
 const closeItem = (t: TerminalInfo, a: TerminalActions) => item("close", "Close terminal", () => a.close([t.id]), { icon: <IconClose size={I} /> });
 const folderItem = (t: TerminalInfo) => item("copy-folder", "Copy folder path", () => copyText(t.cwd, "folder path"));
 
-const linkItems = (link: TerminalLink | undefined, open: TerminalActions["openLink"]): MenuEntry[] =>
+export const linkItems = (link: TerminalLink | undefined, open: TerminalActions["openLink"]): MenuEntry[] =>
   !link
     ? []
     : "url" in link
       ? [item("open-link", "Open link", () => open(link), { icon: <IconExternal size={I} /> }), item("copy-link", "Copy link", () => copyText(link.url, "link"))]
       : [item("open-link", "Open at line", () => open(link), { icon: <IconOpen size={I} /> }), item("copy-link", "Copy path:line", () => copyText(`${link.file}:${link.line}`, "path and line"))];
-const textItems = (selection: string, ended: boolean, a: Pick<TerminalActions, "copy" | "paste" | "selectAll">): MenuEntry[] => [
+export const textItems = (selection: string, ended: boolean, a: Pick<TerminalActions, "copy" | "paste" | "selectAll">): MenuEntry[] => [
   item("copy", "Copy", a.copy, { icon: <IconCopy size={I} />, hint: keyHint("terminalCopy"), disabled: !selection }),
   item("paste", "Paste", a.paste, { icon: <IconPaste size={I} />, hint: keyHint("terminalPaste"), disabled: ended }),
   item("select-all", "Select all", a.selectAll),

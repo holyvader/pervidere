@@ -233,6 +233,26 @@ Bart (2026-12-30): "I must turn on jira plugin every time". The desktop app's pa
 ## IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
 Bart (2026-12-30): "can we keep it enabled between updates?". A built-in plugin is the app's own code, checked with the update itself, so asking again for each new version of Jira or Linear protected nothing. A plugin you added, also one that replaces a built-in one, still waits for a review when its files change (IDE-8).
 
-## IDE-160 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
+## IDE-160 a chat can go on in its assistant's own program, Claude Code, Codex or Gemini CLI as you installed it, and back in Chat, in one conversation; one of the two has it at a time, and going back asks first when that would cut something off
+Bart (2026-12-30) asked for the mode he knows from the IntelliJ plugin, and picked a terminal in the panel connected to the editor over a plain one. The program is the user's own, with their sign-in and settings: the app passes it only which conversation to go on with, so its mode, model and questions are its own. It is called Terminal, not Code: Code is a view of a file here, and Anthropic doesn't let others name a feature Claude Code. Two programs writing one conversation would split it, so it changes hands. Codex names its own conversations: one begun in the terminal isn't known to Chat, and the chat says so.
+tickets: #285
+
+## IDE-161 while a chat is in the terminal the app sends nothing into its conversation: what you ask from a menu is written where you type there, for you to send, and what a flow or another place would send is refused with the reason
+What is typed into such a program can be the answer to a question it asks: an Enter from the app could allow a command. So the app never presses it, and writes nothing while an edit waits. The program isn't held by the turns chats of a folder take (IDE-64): it is yours to start and stop.
+tickets: #285
+
+## IDE-162 an edit the assistant's program asks about opens over the editor as a diff, yours to change before you accept it; it never covers a file you are typing in, and put off it waits in its chat, which says it needs you
+Accepting and changing the edit in the editor is what the link to it is for. Only programs that ask first show one: in Claude Code's auto or accept-edits mode it writes without asking, as in any editor. The program writes the file, not the app, so its own checks and undo hold. The messages are those Claude Code 2.1.358 and Gemini CLI 0.74.1 send; without the link the program works on as in any terminal.
+tickets: #285
+
+## IDE-163 a program in the terminal is told of the open file or the lines you selected only while they are included, as Chat's messages are
+The same rule and the same button as over the message box (IDE-69). A terminal is told of one place, so of several selected elements it hears of the first.
+tickets: #285
+
+## IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
+It works in the folder that goes, and nobody would see it any more.
+tickets: #285
+
+## IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
 Bart (2026-12-30): "info like 7 inside is not needed - there should be an option to disable this thing - so user won't expand a file. Keep it in project settings because it should affect other file trees"
 tickets: #PRNUM

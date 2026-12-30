@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { LoopGraph, LoopNode } from "@pervidere/schema";
-import { pointedEntries } from "../src/components/agent/AgentPanel.tsx";
+import { pointedEntries } from "../src/components/agent/refMenus.tsx";
 import { columnEntries, pillEntries } from "../src/components/flows/flowsMenu.tsx";
 import { type AgentItem, type LoopPhase, useAgent } from "../src/lib/agent.ts";
 import { useLoop } from "../src/lib/agentLoop.ts";

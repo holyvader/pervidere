@@ -1,7 +1,7 @@
 import type { AgentConversationRecord, AgentEngine, AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, ensureHistory, flushSave, HISTORY_KEPT, isWorking, keptHistory, loadedFor, loopHere, loopHooks, skillsOffFor, threadHooks, toRecord, turnRunning, useAgent } from "./agent.ts";
+import { aiName, chatTerminalHooks, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, ensureHistory, flushSave, HISTORY_KEPT, isWorking, keptHistory, loadedFor, loopHere, loopHooks, skillsOffFor, threadHooks, toRecord, turnRunning, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { busyRoots, goingFolders, hasUnsavedDocuments, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
@@ -283,7 +283,7 @@ async function discardThread(root: string, id: string): Promise<boolean> {
 }
 
 /** Whether closing the thread cuts something off: a turn, a flow in it, or messages that wait to be sent. */
-export const closingStops = (root: string, id: string) => turnRunning(root, id) || loopHere(useAgent.getState(), { root, thread: id }) || !!convOf(root, id)?.queue?.length;
+export const closingStops = (root: string, id: string) => turnRunning(root, id) || loopHere(useAgent.getState(), { root, thread: id }) || !!convOf(root, id)?.queue?.length || chatTerminalHooks.holds(root, id);
 
 /**
  * Closes a chat in the project's folder (IDE-89): what it does is stopped, its tab goes, and its
@@ -309,6 +309,7 @@ export async function closeThread(root: string, id: string): Promise<boolean> {
     else if (turnRunning(root, id)) await useAgent.getState().stop({ root, thread: id });
     for (let i = 0; i < 100 && (flowing() || turnRunning(root, id)); i++) await new Promise((ok) => setTimeout(ok, 100));
     if (flowing() || turnRunning(root, id)) return refused("it is still working");
+    await chatTerminalHooks.leave(root, id);
     const res = await fetch("/api/threads/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, id, action: "close" }) });
     const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
     if (!res.ok || !data.ok) return refused(data.error ?? `the server answered ${res.status}`);
@@ -342,6 +343,8 @@ export const finishThread = async (root: string, id: string, action: "apply" | "
 
 async function finish(root: string, id: string, action: "apply" | "keep" | "discard"): Promise<{ ok: true; note?: string } | { ok: false; error: string }> {
   const rec = useThreads.getState().byProject[root]?.list.find((t) => t.id === id);
+  // its program in a terminal works in the folder that goes
+  await chatTerminalHooks.leave(root, id);
   const res = await fetch("/api/threads/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, id, action }) });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; note?: string; error?: string; conflicts?: string[] };
   const n = convOf(root, id)?.changed.length ?? 0;
@@ -452,7 +455,7 @@ export function threadsWithState(root: string, flows = false): { rec: ThreadReco
     // it asks for nothing and does nothing any more
     if (isDiscarding(root, rec.id)) return { rec, state: "idle", seen: true, discarding: true };
     const c = convOf(root, rec.id);
-    const state = c ? threadState(c, isWorking(c)) : "idle";
+    const state = chatTerminalHooks.waits(root, rec.id) ? "needs-input" : c ? threadState(c, isWorking(c)) : "idle";
     return { rec, state, seen: state === "done" && !p?.unseen[rec.id] };
   });
 }

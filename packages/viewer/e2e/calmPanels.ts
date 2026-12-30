@@ -153,7 +153,7 @@ try {
   check((await menuOf(outline)).join() === "Changed components,All components ✓,None", "Outline ▾ keeps the choice, and its right-click has the same");
   check((await menuOf(tools.getByRole("button", { name: /^Inspect/ }))).includes("Reload"), "the tools' row has the Live preview's menu");
 
-  // Files: a changed and a new file in their colours with their letter, no counts; what's inside files can be hidden (LOOK-R27, IDE-160)
+  // Files: a changed and a new file in their colours with their letter, no counts; what's inside files can be hidden (LOOK-R27, IDE-170)
   writeFileSync(join(proj, "lib/format.ts"), readFileSync(join(proj, "lib/format.ts"), "utf8") + "\n// more\n");
   writeFileSync(join(proj, "lib/fresh.ts"), "export const fresh = () => 1;\n");
   await act("s.setPanel('preview', false)");
@@ -174,12 +174,12 @@ try {
   await page.keyboard.press("Escape");
   await files.locator(".pv-xsection__head").click({ button: "right" });
   await page.getByRole("menuitem", { name: "Hide what's inside files" }).click();
-  check((await fileRow("format.ts").getAttribute("aria-expanded")) === null, "IDE-160 off: a file has no arrow and nothing under it");
+  check((await fileRow("format.ts").getAttribute("aria-expanded")) === null, "IDE-170 off: a file has no arrow and nothing under it");
   await page.keyboard.press("ControlOrMeta+,");
   const settings = page.getByRole("dialog", { name: "Settings" });
   await settings.getByRole("textbox").first().fill("inside files");
   const sw = settings.getByRole("checkbox", { name: "Show what's inside files" });
-  check(!(await sw.isChecked()), "IDE-160 Settings has the same switch");
+  check(!(await sw.isChecked()), "IDE-170 Settings has the same switch");
   await settings.getByText("Show what's inside files").click();
   if (out) await page.screenshot({ path: join(out, "settings.png") });
   await page.keyboard.press("Escape");

@@ -399,7 +399,7 @@ export const mergeConf = new Compartment();
  * they replaced shown above them (read only), a Revert button on each change. The text stays yours
  * to edit. F7 / ⇧F7 (IntelliJ) and ⌥F5 / ⌥⇧F5 (VS Code) go to the next / previous change.
  */
-export function diffAgainst(original: string, onMove?: (view: EditorView) => void): Extension {
+export function diffAgainst(original: string, onMove?: (view: EditorView) => void, revertTo = "the committed text"): Extension {
   return [
     ...(onMove ? [EditorView.updateListener.of((u) => (u.selectionSet || u.docChanged || u.focusChanged) && onMove(u.view))] : []),
     wholeNewLines,
@@ -419,7 +419,7 @@ export function diffAgainst(original: string, onMove?: (view: EditorView) => voi
         el.type = "button";
         el.className = "cm-pvRevertChunk";
         el.textContent = "Revert";
-        el.title = "Revert this change (back to the committed text)";
+        el.title = `Revert this change (back to ${revertTo})`;
         el.onmousedown = action;
         return el;
       },
@@ -831,6 +831,18 @@ export interface CodeHooks {
   /** The editor laid out again, or its changes are others (the change marks beside the scrollbar). */
   layout?: (view: EditorView) => void;
 }
+
+/** No checker, no completion: text shown apart from the project's open files. */
+export const NO_HOOKS: CodeHooks = {
+  checker: () => false,
+  hover: async () => undefined,
+  completions: async () => ({ items: [] }),
+  completionDetail: async () => undefined,
+  problems: async () => undefined,
+  keys: [],
+  dom: {},
+  changed: () => {},
+};
 
 /** The file's language: a plugin language comes and goes without rebuilding the editor (F5). */
 export const languageConf = new Compartment();

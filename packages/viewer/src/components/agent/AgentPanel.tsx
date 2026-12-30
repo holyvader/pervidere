@@ -1,10 +1,10 @@
 
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
-import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconPlus, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
+import { IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
-import { type AgentRef, elementForPath, SELECTION_MAX, withRefs } from "../../lib/agentRefs.ts";
-import { type Pointed, usePointed } from "../../lib/pointed.ts";
+import { type AgentRef, elementForPath, withRefs } from "../../lib/agentRefs.ts";
+import { usePointed } from "../../lib/pointed.ts";
 import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { answerCheckpoint, runGraph, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
@@ -20,6 +20,11 @@ import { reveal } from "../../lib/reveal.ts";
 import { useExplorer } from "../../store.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { ViewBar } from "../containers/ViewBar.tsx";
+import { followChats, useChatTerminal, useShownChat } from "../../lib/chatTerminal.ts";
+import { ChatTerminal, ModeButton } from "./ChatTerminal.tsx";
+import { DOCK_OFF } from "./chatTerminalMenus.tsx";
+import { PointedChip } from "./PointedChip.tsx";
+import { refEntries, whereOf } from "./refMenus.tsx";
 import { AgentPicker, Announcer, AssistantPicker, LoopDivider, MoreOptions } from "./ComposerControls.tsx";
 import { EffortPicker } from "./EffortPicker.tsx";
 import { FlowAskCard } from "./FlowAsk.tsx";
@@ -42,10 +47,7 @@ import { McpAsk } from "../mcp/McpAsk.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable } from "../menus/textMenu.tsx";
 import { conversationMenu, conversationText } from "./conversationMenu.tsx";
-import type { MenuEntry } from "@pervidere/design-system";
-import { elementMenu } from "../menus/elementMenu.tsx";
-import { copyText, groups, I } from "../menus/menuParts.ts";
-import { openCode } from "../../lib/codeEditor.ts";
+import { copyText } from "../menus/menuParts.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
 import { FitPath } from "./FitPath.tsx";
@@ -121,12 +123,15 @@ function AgentBody() {
   const snapshot = useExplorer((s) => s.snapshot);
   const historyOpen = useAgent((s) => s.historyOpen);
   const pastCount = useAgent((s) => s.past.length);
+  const shownChat = useShownChat();
+  const terminal = useChatTerminal(shownChat);
   const { reset, checkStatus, showHistory } = useAgent.getState();
   const tool = toolStatus(status, engine);
   const ai = nameOf(engine);
   // on screen without having been opened (a half of the split sidebar, another container): `setOpen` never asked
   useEffect(() => {
     if (!useAgent.getState().status) void useAgent.getState().checkStatus();
+    followChats();
   }, []);
   // an assistant turned on after the tools were looked for
   useEffect(() => {
@@ -148,6 +153,7 @@ function AgentBody() {
         <EmptyState icon={<IconAgent />} title="Open a project first" description={`${ai} works on the open project, and the diagram follows its edits.`} />
       </Flex>
     );
+  else if (terminal) body = <ChatTerminal key={terminal.id} t={terminal} />;
   else if (historyOpen) body = <History />;
   else
     body = (
@@ -165,7 +171,8 @@ function AgentBody() {
     <>
       <ViewBar>
         {status?.fake && <TagChip color="diff.changed.fg">Fake agent</TagChip>}
-        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title="Dock mode: only the message box, floating over the editor" disabled={!snapshot || !tool?.path} onClick={openLite}>
+        <ModeButton chat={shownChat} terminal={terminal} engine={engine} disabled={!snapshot || !tool?.path} busy={running || looping} />
+        <Button size="2xs" variant="ghost" px="1.5" color="fg.subtle" title={terminal ? DOCK_OFF : "Dock mode: only the message box, floating over the editor"} disabled={!snapshot || !tool?.path || !!terminal} onClick={openLite}>
           Dock
         </Button>
         <ActionIconButton
@@ -174,7 +181,7 @@ function AgentBody() {
           size="2xs"
           color="fg.subtle"
           aria-pressed={historyOpen}
-          disabled={!snapshot}
+          disabled={!snapshot || !!terminal}
           onClick={() => showHistory(!historyOpen)}
         />
         <ActionIconButton
@@ -182,7 +189,7 @@ function AgentBody() {
           icon={<IconNewChat />}
           size="2xs"
           color="fg.subtle"
-          disabled={running || looping || empty}
+          disabled={running || looping || empty || !!terminal}
           onClick={() => {
             reset();
             showHistory(false);
@@ -725,21 +732,6 @@ function DenyWith({ id }: { id: string }) {
   );
 }
 
-/** A ref's menu: an element's own while the diagram has it, else its place; `last` after it. */
-function refEntries(r: AgentRef, last: MenuEntry[]): MenuEntry[] {
-  const snap = useExplorer.getState().snapshot;
-  const live = !!snap && (r.id.startsWith("dir:") || !!snap.nodes[r.id]) && snap.diff?.nodes[r.id] !== "removed";
-  const where = whereOf(r);
-  return live && !r.lines
-    ? elementMenu(r.id, { destructive: last })
-    : groups(
-        r.path ? [{ type: "item", value: "open", label: "Open in Code", onSelect: () => (useExplorer.getState().setViewMode("code"), openCode({ file: r.path!, line: r.lines?.[0] ?? 1 })) }] : [],
-        [{ type: "item", value: "copy", label: "Copy path:lines", onSelect: () => copyText(where ?? r.label, "the place") }],
-        last,
-      );
-}
-const whereOf = (r: AgentRef) => (r.lines ? `${r.path}:${r.lines[0]}${r.lines[1] !== r.lines[0] ? `-${r.lines[1]}` : ""}` : r.path);
-
 /** An element of the diagram attached to a message: its name, and where (hover: file and lines). */
 function RefChip({ r, onRemove, linkable }: { r: AgentRef; onRemove?: () => void; linkable?: boolean }) {
   const where = whereOf(r);
@@ -771,48 +763,6 @@ function RefChip({ r, onRemove, linkable }: { r: AgentRef; onRemove?: () => void
       </Text>
       {onRemove && <ActionIconButton label={`Don't attach ${r.label}`} icon={<IconClose />} size="2xs" minW="18px" h="18px" color="fg.subtle" onClick={onRemove} />}
     </Flex>
-  );
-}
-
-const POINTED_NOUN: Record<Pointed["how"], string> = { lines: "The lines selected in the code", selection: "What you have selected", file: "The file you have open" };
-
-/** The chip's menu: on or off, then what it stands for. */
-export function pointedEntries(refs: readonly AgentRef[], on: boolean): MenuEntry[] {
-  const flip: MenuEntry = { type: "item", value: "include", label: on ? "Don't include it" : "Include it", icon: on ? <IconClose size={I} /> : <IconPlus size={I} />, onSelect: () => useAgent.getState().setIncludePointed(!on) };
-  return groups([flip], refs.length === 1 ? refEntries(refs[0]!, []) : [{ type: "item", value: "copy", label: "Copy their paths", onSelect: () => copyText(refs.map((r) => whereOf(r) ?? r.label).join("\n"), "the paths") }]);
-}
-
-/**
- * What's pointed at (lib/pointed.ts), offered over the message box: one press includes it with every
- * message from then on, another leaves it out. On or off is kept; what it names follows what you have
- * open or selected. Nothing it names is sent while it's off.
- */
-function PointedChip() {
-  const pointed = usePointed();
-  const attached = useAgent((s) => s.refs);
-  const on = useAgent((s) => s.includePointed);
-  const refs = useMemo(() => pointed?.refs.filter((r) => !attached.some((a) => a.id === r.id)) ?? [], [pointed, attached]);
-  if (!pointed || !refs.length) return null;
-  const shown = refs.slice(0, 3).map((r) => r.label).join(", ");
-  const more = refs.length - 3;
-  return (
-    <button
-      type="button"
-      className="pv-include pv-cut pv-cut--sm"
-      data-include={pointed.how}
-      data-menu=""
-      aria-pressed={on}
-      title={`${POINTED_NOUN[pointed.how]}${on ? " goes with your messages. Press to leave it out." : " isn't sent. Press to include it with your messages."}\n${refs.slice(0, 12).map(whereOf).join("\n")}${pointed.cut ? `\nOnly the first ${SELECTION_MAX} selected` : ""}`}
-      // a mouse press leaves the focus in the message box: typing goes on
-      onMouseDown={(e) => e.preventDefault()}
-      onClick={() => useAgent.getState().setIncludePointed(!on)}
-      onContextMenu={(e) => openMenu(e, () => pointedEntries(refs, on), shown)}
-    >
-      {on ? <IconCheck size={13} aria-hidden /> : <IconPlus size={13} aria-hidden />}
-      <span>{on ? "Included" : "Include"}</span>
-      <span className="pv-include__what">{shown}</span>
-      {more > 0 && <span>+{more} more</span>}
-    </button>
   );
 }
 

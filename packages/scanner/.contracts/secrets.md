@@ -12,3 +12,4 @@ SEC-7 a worktree the app makes from a chat with the same assistant files as its 
 SEC-8 every project can be reviewed and trusted: linked, large or unreadable assistant files are named in the review, and followed as far as they go
 SEC-9 a folder read as a backend opens its code read-only without being a project; nothing runs in it until it is opened as one and trusted
 SEC-10 the copy of a project the app makes for a thread or a flow is trusted while the project is, whatever their assistant files; another branch run beside the project only with the same assistant files
+SEC-11 the editor's link to an assistant's program answers only that program, on this computer: it needs a token made for that one run, takes no web page, and is told of in a file only you can read, which goes when the program ends

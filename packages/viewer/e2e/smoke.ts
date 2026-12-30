@@ -553,11 +553,48 @@ if ((await page.locator(".pv-codev__group-pane").count()) !== 1) fail("closing a
 // the Diagram is a right panel: its toggle at the editor strip's end hides and shows it, the editor stays
 const diagramPanel = page.locator('.pv-dock__panel[data-panel="diagram"]');
 if (!(await diagramPanel.isVisible())) await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
-await page.getByRole("button", { name: /^Hide the Diagram/ }).first().click();
+// (in a narrow editor the strip's buttons are folded into its "…" menu)
+const hideDiagram = page.getByRole("button", { name: /^Hide the Diagram/ }).locator("visible=true");
+if (await hideDiagram.count()) await hideDiagram.first().click();
+else {
+  await page.getByRole("button", { name: "Editor views and navigation" }).locator("visible=true").first().click();
+  await page.getByRole("menuitem", { name: /^Hide Diagram/ }).click();
+}
+await diagramPanel.waitFor({ state: "hidden", timeout: 3000 }).catch(() => {});
 if (await diagramPanel.isVisible()) fail("Hide the Diagram should close its panel");
 await page.getByRole("button", { name: /^Show the Diagram/ }).first().click();
 await diagramPanel.waitFor({ timeout: 3000 }).catch(() => fail("Show the Diagram should open its panel"));
 if (!(await page.locator(".pv-codev").isVisible())) fail("the editor should stay beside the Diagram");
+// IDE-131: a menu opened while a file is still loading stays open once it's there; an entry that opens a file gives the code the focus
+{
+  let release = () => {};
+  const held = new Promise<void>((r) => (release = r));
+  const slow = (u: URL) => u.pathname === "/api/git/source" && !!u.searchParams.get("file")?.endsWith("IconButton.tsx");
+  let asked = 0;
+  await page.route(slow, async (r) => (asked++, await held, r.continue()));
+  await pickView("Code");
+  await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/components/IconButton.tsx", line: 1 }));
+  await page.locator('[role=treeitem][data-id="src/main.tsx"]').click({ button: "right" });
+  const menu = page.locator('[role=menu][data-state="open"]');
+  await menu.first().waitFor({ timeout: 3000 });
+  if (!asked) fail("the file's text should still be on its way");
+  release();
+  await page.waitForFunction(() => (window as any).__pvEditor?.state.doc.toString().includes("IconButton"), null, { timeout: 5000 }).catch(() => fail("IconButton.tsx should load"));
+  await page.waitForTimeout(300);
+  if ((await menu.count()) !== 1) fail("IDE-131 the menu should stay open when the file has loaded");
+  await page.unroute(slow);
+  await page.keyboard.press("Escape");
+  await menu.waitFor({ state: "detached", timeout: 3000 });
+  // twice: the first time the file is read, the second time it's at hand
+  for (const name of ["read", "at hand"]) {
+    await page.evaluate(() => (window as any).__pvCode.openCode({ file: "src/App.tsx", line: 1 }));
+    await page.waitForTimeout(300);
+    await page.locator('[role=treeitem][data-id="src/main.tsx"]').click({ button: "right" });
+    await page.getByRole("menuitem", { name: /^Show file code/ }).click();
+    await page.waitForFunction(() => (window as any).__pvEditor?.state.doc.toString().includes("createRoot"), null, { timeout: 5000 }).catch(() => fail(`Show file code should open main.tsx (${name})`));
+    await page.waitForFunction(() => document.activeElement?.closest(".cm-editor"), null, { timeout: 2000 }).catch(() => fail(`Show file code should give the code the focus (${name})`));
+  }
+}
 if (errors.length) fail(`console errors:\n${errors.join("\n")}`);
 if (!process.exitCode) console.log(`✔ viewer smoke test passed (${onCanvas} nodes on canvas)`);
 await browser.close();

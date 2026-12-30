@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.133
-- New: One filter row in every panel, bars of one height, and Comfortable or Compact
+- New: One filter row in every panel, bars of one height, and Comfortable or Compact (#266)
   A panel's filters are in the Filter button inside its search field. It names the filter that is on, or counts them, and × puts them off.
   Choose Comfortable (the default) or Compact in Settings › Appearance › Density. It changes the height of bars, rows and code lines; the text keeps its size.
   Flows / Agents / Skills, Folders / Tags and the pull request lists are flat tabs in the bar, and Tests counts passed in green and failed in red.

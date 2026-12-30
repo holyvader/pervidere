@@ -229,7 +229,7 @@ try {
   const trMenu = await menuOf(table.locator("tbody tr").first());
   check(has(trMenu, ["Show details", "Show endpoints (6)"]), "a route row's menu in Requests per route", trMenu);
   await page.keyboard.press("Escape");
-  const areaMenu = await menuOf(routes.locator(".pv-reqs__empty, .pv-reqs").first());
+  const areaMenu = await menuOf(routes.locator(".pv-reqs thead"));
   check(has(areaMenu, ["Sort by", "Copy as Markdown table"]), "the list's empty area menu", areaMenu);
   await page.keyboard.press("Escape");
   await routes.getByLabel("Filter routes").fill("");

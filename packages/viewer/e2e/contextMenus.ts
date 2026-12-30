@@ -80,7 +80,6 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
 // an element on the diagram, so the details and the breadcrumb show it
 // (the Diagram is a right panel: open, whatever an earlier run left)
 await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));
-if (!(await page.locator('input[aria-label="Filter files"]').isVisible())) await page.getByRole("button", { name: "Filter files" }).click();
 await page.locator('input[aria-label="Filter files"]').fill("HomePage");
 await page.locator('[role=treeitem][data-id="app/page.tsx#HomePage"]').dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
 await page.locator('.react-flow__node[data-id="app/page.tsx#HomePage"]').waitFor();

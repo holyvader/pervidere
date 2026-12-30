@@ -1,6 +1,6 @@
 /* The bottom panel's Terminal tab (TerminalPanel.tsx). xterm.js draws the screen; its colours are the theme's (lib/terminalView.ts). */
 .pv-term { flex: 1; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--chakra-colors-border-muted); }
-.pv-term__bar { display: flex; align-items: center; gap: 4px; height: calc(26px * var(--pv-text-scale, 1)); padding-right: 6px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-term__bar { display: flex; align-items: center; gap: 4px; height: var(--pv-bar-h); box-sizing: border-box; padding-right: 6px; flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); }
 .pv-term__tabs { align-self: stretch; }
 .pv-term__ended { color: var(--chakra-colors-fg-subtle); text-decoration: line-through; }
 .pv-term__space { flex: 1; }

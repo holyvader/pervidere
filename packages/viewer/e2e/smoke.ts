@@ -66,7 +66,6 @@ await page.getByRole("tab", { name: /^Explorer/ }).waitFor();
 await page.getByRole("tab", { name: /^Changes/ }).waitFor();
 // Rows are dragged onto the canvas (no + on them).
 const addFromTree = async (filter: string, id: string) => {
-  if (!(await page.locator('input[aria-label="Filter files"]').isVisible())) await page.getByRole("button", { name: "Filter files" }).click();
   await page.locator('input[aria-label="Filter files"]').fill(filter);
   await page.locator(`[role=treeitem][data-id="${id}"]`).dragTo(page.locator(".react-flow__pane"), { targetPosition: { x: 300, y: 200 } });
 };

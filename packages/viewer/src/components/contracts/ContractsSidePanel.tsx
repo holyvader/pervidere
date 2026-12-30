@@ -1,4 +1,4 @@
-import { ActionIconButton, PanelBar, SearchInput, SegmentedControl } from "@pervidere/design-system";
+import { ActionIconButton, FilterField, FilterRow, PanelBar, SegmentedControl } from "@pervidere/design-system";
 import { IconAgent, IconPanelClose, IconRescan } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useMemo } from "react";
 import { listBy, loadContracts, pickFolder, pickTag, searchFor, shownFolder, shownTag, useContracts, useContractViews } from "../../lib/contracts.ts";
@@ -41,35 +41,38 @@ export function ContractsSidePanel() {
   return (
     <>
       <div style={{ display: "contents" }} data-menu="" onContextMenu={menuOn(areaMenu)}>
-        <PanelBar label="Contracts">
+        <PanelBar
+          label="Contracts"
+          tabs={
+            views.length > 0 && (
+              <SegmentedControl
+                look="line"
+                label="List the contracts by"
+                value={list}
+                options={[
+                  { value: "folders", label: "Folders" },
+                  { value: "tags", label: "Tags" },
+                ]}
+                onValueChange={(v) => (closeDraft(), listBy(v as typeof list))}
+              />
+            )
+          }
+        >
           {engine && canChangeFiles() && <ActionIconButton label={`Write contracts with ${ai}`} icon={<IconAgent />} size="2xs" color="fg.subtle" aria-pressed={drafting} onClick={() => writeContracts()} />}
           <ActionIconButton label="Read the contracts again" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadContracts()} />
           <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
         </PanelBar>
       </div>
+      {views.length > 0 && (
+        <FilterRow>
+          <FilterField value={query ?? ""} placeholder="Find how, why or a ticket" label="Search the contracts" onValueChange={(v) => (closeDraft(), searchFor(v))} onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), searchFor(""))} />
+        </FilterRow>
+      )}
       <div className="pv-ct-side" onContextMenu={menuOn(areaMenu)}>
         {draft && !drafting && (
           <button type="button" className="pv-ct-side__draft" data-menu="" onClick={() => writeContracts()} onContextMenu={(e) => openMenu(e, draftMenu, "Written contracts")}>
             {draft === "working" ? "Contracts are being written…" : draft === "ready" ? "New contracts to look at" : "No contracts were written"}
           </button>
-        )}
-        {views.length > 0 && (
-          <div className="pv-ct-side__search">
-            <SearchInput size="xs" value={query ?? ""} placeholder="How, why or a ticket" aria-label="Search the contracts" onValueChange={(v) => (closeDraft(), searchFor(v))} onKeyDown={(e) => e.key === "Escape" && query && (e.stopPropagation(), searchFor(""))} />
-          </div>
-        )}
-        {views.length > 0 && (
-          <div className="pv-ct-side__by">
-            <SegmentedControl
-              label="List the contracts by"
-              value={list}
-              options={[
-                { value: "folders", label: "Folders" },
-                { value: "tags", label: "Tags" },
-              ]}
-              onValueChange={(v) => (closeDraft(), listBy(v as typeof list))}
-            />
-          </div>
         )}
         {list === "tags" ? (
           <div role="listbox" aria-label="Contracts by tag" onKeyDown={onKey}>

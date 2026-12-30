@@ -1,11 +1,11 @@
-import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, type MenuEntry, Popover, ProgressBar } from "@pervidere/design-system";
+import { ActionIconButton, Button, ContextMenu, EmptyState, Eyebrow, FilterButton, type FilterButtonProps, FilterField, FilterRow, type MenuEntry, Popover, ProgressBar } from "@pervidere/design-system";
 import { ViewBar } from "../containers/ViewBar.tsx";
-import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconSearch, IconClose } from "@pervidere/design-system/icons";
+import { IconCheck, IconChevronDown, IconChevronRight, IconOpen, IconSearch } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { openPluginsPage } from "../../lib/plugins.ts";
 import { openTicket, pickFilter, runViewAction, setSearch, type SideViewItem } from "../../lib/pluginBridge.ts";
 import { focusTicketTitle, openInBrowser } from "../../lib/pluginLinks.ts";
-import { cut, filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow, type ViewState, walkRows } from "../../lib/pluginViews.ts";
+import { filterValues, RESET_FILTERS, usePluginViews, type ViewFilter, type ViewRow, type ViewState, walkRows } from "../../lib/pluginViews.ts";
 import { useExplorer } from "../../store.ts";
 import { copyText, groups } from "../menus/menuParts.ts";
 import { CommandIcon, PluginIcon } from "./pluginIcon.tsx";
@@ -14,7 +14,7 @@ import { TONE_COLOR } from "./toneColor.ts";
 import "./pluginView.css";
 
 /*
- * A plugin's side view (design §1, §14): the bar (title, toolbar commands, fold), the filter strip,
+ * A plugin's side view (design §1, §14): the bar (title, toolbar commands, fold), the filter row,
  * the busy bar, and the rows as a tree drawn by the app; or a message. Rows of a `tabs` view open
  * their ticket in the plugin workspace (click: focus stays; Enter: focus to the ticket's title).
  */
@@ -44,9 +44,18 @@ export function PluginSidePanel({ item }: { item: SideViewItem }) {
       </ViewBar>
       <div className="pv-pview" aria-busy={busy || undefined}>
         {/* not before the view has a list to search (Connect …): the search box comes with the filters */}
-        {item.running && decl.search && (search || state?.filters) && <SearchBox viewKey={key} title={decl.title} placeholder={decl.search} value={search} state={state} onDown={() => body.current?.querySelector<HTMLElement>("[role=tree]")?.focus()} />}
-        {item.running && search.trim() && <div className="pv-pview__hint">Searching every ticket. Filters are off.</div>}
-        {item.running && !search.trim() && state?.filters && <FilterStrip viewKey={key} title={decl.title} filters={state.filters} chosen={chosen} />}
+        {item.running && decl.search && (search || state?.filters) ? (
+          <FilterRow>
+            <SearchBox viewKey={key} title={decl.title} placeholder={decl.search} value={search} state={state} filters={state?.filters && filterButton(key, decl.title, state.filters, chosen)} onDown={() => body.current?.querySelector<HTMLElement>("[role=tree]")?.focus()} />
+          </FilterRow>
+        ) : (
+          item.running &&
+          state?.filters && (
+            <FilterRow>
+              <FilterButton {...filterButton(key, decl.title, state.filters, chosen)} />
+            </FilterRow>
+          )
+        )}
         {busy && !firstLoad && <ProgressBar value={null} size="xs" label={`Loading ${decl.title}`} />}
         <div ref={body} className="pv-pview__body">
           {!item.running ? (
@@ -88,7 +97,7 @@ const firstTicket = (rows: readonly ViewRow[]) => [...walkRows(rows)].filter((r)
  * found (pressed before the answer: the only one found, so a pasted number + Enter opens it),
  * ↓ goes to the results, Escape clears. Right-click is the field's own menu, as in every text field.
  */
-function SearchBox({ viewKey, title, placeholder, value, state, onDown }: { viewKey: string; title: string; placeholder: string; value: string; state?: ViewState; onDown: () => void }) {
+function SearchBox({ viewKey, title, placeholder, value, state, filters, onDown }: { viewKey: string; title: string; placeholder: string; value: string; state?: ViewState; filters?: FilterButtonProps; onDown: () => void }) {
   const input = useRef<HTMLInputElement>(null);
   /** Enter pressed for this text while its answer was on the way. */
   const waiting = useRef<string>(undefined);
@@ -101,44 +110,38 @@ function SearchBox({ viewKey, title, placeholder, value, state, onDown }: { view
     const found = firstTicket(state!.rows);
     if (found.length === 1) open(found[0]!);
   });
-  const clear = () => {
+  const set = (v: string) => {
     waiting.current = undefined;
-    setSearch(viewKey, "");
-    input.current?.focus();
+    setSearch(viewKey, v);
   };
   return (
-    <div className="pv-pview__search" role="search">
-      <IconSearch size={13} />
-      <input
-        ref={input}
-        value={value}
-        placeholder={placeholder}
-        aria-label={`Search ${title} tickets`}
-        spellCheck={false}
-        autoComplete="off"
-        onChange={(e) => {
-          waiting.current = undefined;
-          setSearch(viewKey, e.target.value);
-        }}
-        onKeyDown={(e) => {
-          if (e.nativeEvent.isComposing) return;
-          if (e.key === "Enter" && query) {
-            const first = answered ? firstTicket(state!.rows)[0] : undefined;
-            if (first) open(first);
-            else if (!answered) {
-              waiting.current = query;
-              setSearch(viewKey, value, true);
-            }
-          } else if (e.key === "ArrowDown") onDown();
-          else if (e.key === "Escape" && value) {
-            clear();
-            e.stopPropagation();
-          } else return;
-          e.preventDefault();
-        }}
-      />
-      {value && <ActionIconButton label="Clear the search" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={clear} />}
-    </div>
+    <FilterField
+      className="pv-pview__search"
+      inputRef={input}
+      value={value}
+      onValueChange={set}
+      placeholder={placeholder}
+      label={`Search ${title} tickets`}
+      input={{ spellCheck: false, autoComplete: "off" }}
+      // a search looks through every ticket, so the filters are off meanwhile
+      {...(query ? { extra: <span className="pv-pview__every" title="Searching every ticket. Filters are off.">Every ticket</span> } : filters)}
+      onKeyDown={(e) => {
+        if (e.nativeEvent.isComposing) return;
+        if (e.key === "Enter" && query) {
+          const first = answered ? firstTicket(state!.rows)[0] : undefined;
+          if (first) open(first);
+          else if (!answered) {
+            waiting.current = query;
+            setSearch(viewKey, value, true);
+          }
+        } else if (e.key === "ArrowDown") onDown();
+        else if (e.key === "Escape" && value) {
+          set("");
+          e.stopPropagation();
+        } else return;
+        e.preventDefault();
+      }}
+    />
   );
 }
 
@@ -150,15 +153,22 @@ function openRow(viewKey: string, r: ViewRow) {
 
 // ── Filters ──────────────────────────────────────────────────────────────────────────────────────
 
-function FilterStrip({ viewKey, title, filters, chosen }: { viewKey: string; title: string; filters: ViewFilter[]; chosen?: Record<string, string> }) {
+/** The view's own filters, one under the other in the Filter menu; those not at their default are what's on. */
+function filterButton(viewKey: string, title: string, filters: ViewFilter[], chosen?: Record<string, string>): FilterButtonProps {
   const values = filterValues(filters, chosen);
-  return (
-    <div className="pv-pview__filters" role="group" aria-label={`${title} filters`}>
-      {filters.map((f) => (
-        <FilterChip key={f.id} filter={f} value={values[f.id]!} onPick={(o) => o !== values[f.id] && pickFilter(viewKey, f.id, o)} />
-      ))}
-    </div>
-  );
+  const changed = filters.filter((f) => values[f.id] !== f.default);
+  return {
+    active: changed.map((f) => ({ label: f.options.find((o) => o.id === values[f.id])?.label ?? values[f.id]! })),
+    onClearFilters: () => changed.forEach((f) => pickFilter(viewKey, f.id, f.default)),
+    menuWidth: "280px",
+    menu: () => (
+      <div className="pv-pview__filters" role="group" aria-label={`${title} filters`}>
+        {filters.map((f) => (
+          <FilterChip key={f.id} filter={f} value={values[f.id]!} onPick={(o) => o !== values[f.id] && pickFilter(viewKey, f.id, o)} />
+        ))}
+      </div>
+    ),
+  };
 }
 
 function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: string; onPick: (option: string) => void }) {
@@ -247,7 +257,8 @@ function FilterChip({ filter, value, onPick }: { filter: ViewFilter; value: stri
             }
           }}
         >
-          <span className="pv-pview__chip-label">{filter.label}:</span> {cut(label, 18)}
+          <span className="pv-pview__chip-label">{filter.label}</span>
+          <span className="pv-pview__chip-value">{label}</span>
           <IconChevronDown size={12} />
         </button>
       }

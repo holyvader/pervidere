@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Flex, HStack, Modal, SearchInput, Stack, Switch, Text } from "@pervidere/design-system";
+import { Box, Button, Checkbox, Flex, HStack, Modal, FilterField, Stack, Switch, Text } from "@pervidere/design-system";
 import { useMemo, useState } from "react";
 import { DEFAULT_EXCLUDED, packageOf } from "../graph/packages.ts";
 import { nodesOfKind } from "../graph/perProject.ts";
@@ -47,7 +47,7 @@ export function LibrariesModal({ open, onOpenChange }: { open: boolean; onOpenCh
           Hidden libraries are left out of the diagram, expansions, search and relation lists. Local assets (CSS, SVG)
           are never hidden.
         </Text>
-        <SearchInput value={query} onValueChange={setQuery} placeholder="Filter packages…" size="sm" />
+        <FilterField value={query} onValueChange={setQuery} placeholder="Find a package" label="Find a package" />
         <HStack gap="2">
           <Button size="2xs" variant="outline" onClick={() => setLibraryFilter({ excluded: [] })} disabled={hideAll}>
             Show all

@@ -1,4 +1,4 @@
-import { applyStoredColorMode, applyStoredDiagramPalette, applyStoredTextSize, DesignSystemProvider } from "@pervidere/design-system";
+import { applyStoredColorMode, applyStoredDensity, applyStoredDiagramPalette, applyStoredTextSize, DesignSystemProvider } from "@pervidere/design-system";
 import "@xyflow/react/dist/style.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
@@ -24,6 +24,7 @@ await syncStorage();
 applyStoredColorMode();
 applyStoredDiagramPalette();
 applyStoredTextSize();
+applyStoredDensity();
 applyStoredEditorThemes();
 const [{ App }, { useExplorer }] = await Promise.all([import("./App.tsx"), import("./store.ts"), import("./lib/selectionHistory.ts")]);
 // the desktop app's menu bar (lib/appMenu.ts): its state and commands, after the store

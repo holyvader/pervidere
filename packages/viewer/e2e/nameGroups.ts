@@ -120,11 +120,10 @@ await row("dir:components/HoldingHomepageSearch").waitFor({ timeout: 5000 }).the
 );
 
 // a filter: whole names, no groups
-await page.getByRole("button", { name: "Filter files" }).click();
 await page.getByRole("textbox", { name: "Filter files" }).fill("holdinggal");
 await page.waitForTimeout(200);
 check((await names()).includes("HoldingGallery") && (await holding.count()) === 0, "a filter finds and shows the whole name");
-await page.getByRole("button", { name: "Stop filtering" }).click();
+await page.getByRole("textbox", { name: "Filter files" }).press("Escape");
 
 // kept after a reload, and off again from the empty area's menu
 await page.reload();

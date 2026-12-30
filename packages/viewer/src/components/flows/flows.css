@@ -10,7 +10,7 @@
 
 .pv-fl-side { flex: 1; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
 .pv-fl-side__head { margin: 14px 0 0; padding: 8px 14px; font-size: calc(11px * var(--pv-text-scale, 1)); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; color: var(--chakra-colors-fg-muted); border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.pv-fl-row { display: flex; align-items: flex-start; gap: 6px; padding: 9px 12px 9px 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
+.pv-fl-row { display: flex; align-items: flex-start; gap: 6px; box-sizing: border-box; min-height: var(--pv-row2-h); padding: calc((var(--pv-row2-h) - 38px * var(--pv-text-scale, 1)) / 2) 12px calc((var(--pv-row2-h) - 38px * var(--pv-text-scale, 1)) / 2) 14px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: calc(12.5px * var(--pv-text-scale, 1)); }
 .pv-fl-row__main { all: unset; box-sizing: border-box; flex: 1; min-width: 0; display: flex; flex-direction: column; cursor: pointer; line-height: 1.5; }
 .pv-fl-row__main:focus-visible, .pv-fl-run:focus-visible, .pv-fl__more:focus-visible, .pv-flw__head:focus-visible, .pv-fl__file:focus-visible, .pv-fl__title:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
 .pv-fl-row__top { display: flex; align-items: center; gap: 8px; }
@@ -20,7 +20,7 @@
 .pv-flw { position: absolute; inset: 0; display: flex; min-width: 0; font-size: calc(13px * var(--pv-text-scale, 1)); line-height: 1.5; }
 .pv-flw__run { position: relative; flex: 1; min-width: 0; }
 .pv-flw__col { height: 100%; display: flex; flex-direction: column; }
-.pv-flw__head { flex: none; box-sizing: border-box; height: 32px; margin: 0; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--chakra-colors-border); font-size: inherit; font-weight: 600; white-space: nowrap; }
+.pv-flw__head { flex: none; box-sizing: border-box; height: var(--pv-bar-h); margin: 0; padding: 0 14px; display: flex; align-items: center; gap: 6px; border-bottom: 1px solid var(--chakra-colors-border); font-size: inherit; font-weight: 600; white-space: nowrap; }
 .pv-flw__head span { font-weight: 400; color: var(--chakra-colors-fg-muted); }
 .pv-flw__head .pv-flw__of { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .pv-flw__list { flex: 1; min-height: 0; overflow-y: auto; }
@@ -134,17 +134,12 @@ button.pv-fl__file:hover { text-decoration: underline; }
 
 /* Agents & flows: the side panel's search and list, an agent's or a skill's page. */
 .pv-fl-side { display: flex; flex-direction: column; overflow: hidden; padding-bottom: 0; }
-.pv-lib__tools { flex: none; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 4px 12px 10px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-.pv-lib__tools > [role="radiogroup"] { align-self: flex-start; }
-.pv-lib__from { display: flex; flex-wrap: wrap; gap: 5px; }
-.pv-lib__from button { all: unset; box-sizing: border-box; cursor: pointer; padding: 0 7px; border: 1px solid var(--chakra-colors-border); border-radius: 11px; font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 20px; white-space: nowrap; color: var(--chakra-colors-fg-muted); }
-.pv-lib__from button:hover { background: var(--chakra-colors-bg-muted); }
-.pv-lib__from button[aria-pressed="true"] { border-color: var(--chakra-colors-selection-solid); background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); }
-.pv-lib__from button:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-lib__list { flex: 1 1 0; min-height: 0; overflow-y: auto; padding-bottom: 12px; }
 .pv-lib__head { padding: 10px 14px 4px; font-size: calc(12px * var(--pv-text-scale, 1)); font-weight: 600; color: var(--chakra-colors-fg-muted); }
 .pv-lib__head span { font-weight: 400; }
-.pv-lib__row { align-items: center; gap: 8px; padding: 4px 12px 4px 14px; border-bottom: 0; }
+.pv-lib__row { box-sizing: border-box; min-height: var(--pv-row-h); align-items: center; gap: 8px; padding: 0 12px 0 14px; border-bottom: 0; }
+/* (looked for, a row says what it is for on a second line) */
+.pv-lib__row:has(.pv-lib__says) { min-height: var(--pv-row2-h); }
 .pv-lib__row:hover { background: var(--chakra-colors-bg-muted); }
 .pv-fl-row[data-picked] { background: var(--chakra-colors-selection-row-bg); }
 .pv-lib__name, .pv-lib__says { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

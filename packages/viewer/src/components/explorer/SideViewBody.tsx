@@ -1,10 +1,10 @@
 import { ActionIconButton, Button, ContextMenu, Flex, Kbd, Text, textPx } from "@pervidere/design-system";
-import { IconFilter, IconFolderTree, IconList, IconLocate, IconNameGroups } from "@pervidere/design-system/icons";
+import { IconFolderTree, IconList, IconLocate, IconNameGroups, IconPanelBottom } from "@pervidere/design-system/icons";
 import { routesEntry } from "../routesMenu.tsx";
 import { RoutesRequests } from "./RoutesRequests.tsx";
 import { usePersistentState } from "../../lib/settings.ts";
 import { isComparison } from "../../lib/diff.ts";
-import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { type KeyboardEvent, useCallback, useMemo, useRef, useState } from "react";
 
 /** The project's root folder, for the menu off the rows. */
 const ROOT: FileTarget = { path: "", folder: true };
@@ -27,9 +27,10 @@ import { ChangesView } from "../git/ChangesView.tsx";
 import { ExplorerSection } from "./ExplorerSection.tsx";
 import { Outline } from "./Outline.tsx";
 import { OUTLINE_SECTION } from "../../lib/features.ts";
-import { SearchView } from "./SearchView.tsx";
+import { SearchCount, SearchView } from "./SearchView.tsx";
 
-import { focusEditor } from "../../lib/sideViews.ts";
+import { setSearchPlace } from "../../lib/panel.ts";
+import { focusEditor, showSideView } from "../../lib/sideViews.ts";
 import { ViewBody } from "../containers/viewHost.tsx";
 import { ViewBar } from "../containers/ViewBar.tsx";
 import { nodesOfKind } from "../../graph/perProject.ts";
@@ -68,7 +69,8 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const projectName = snapshot?.rootDir.split("/").pop() ?? "Project";
   const hasRoutes = !!snapshot && nodesOfKind(snapshot, "route").length > 0;
   const hasLibraries = !!snapshot && nodesOfKind(snapshot, "external").length > 0;
-  const [filtering, setFiltering] = useState(false);
+  // where the Files section draws its filter row: under the view's bar
+  const [filterSlot, setFilterSlot] = useState<HTMLDivElement | null>(null);
   const comparing = !!snapshot && isComparison(snapshot);
   const showChanges = view === "diff" && comparing;
   // rows picked to add together (⌘ / ⇧-click), then added at once from the bar at the foot (or ⏎)
@@ -104,10 +106,6 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   }, [menu, showChanges, diagramView]);
   // a focused row's file keys (⌘C / ⌘X / ⌘V, ⌘D, F2, ⌘⌫): a scanned file's delete asks with its users listed
   const onRowKey = useCallback((n: TreeNode, e: KeyboardEvent) => fileRowKey(n, e, n.id && canDelete(n.id) ? () => askDelete(n.id!) : undefined), []);
-  useEffect(() => {
-    if (filtering) inputRef.current?.focus();
-  }, [filtering]);
-
   // adding (picking rows, dragging them, the panel's routes) is the diagram's: not in the stack or tree
   // the call tree as the main view: what has no call tree to show is greyed out (still clickable: it says why)
   const callsView = useExplorer((s) => s.viewMode === "calls");
@@ -159,7 +157,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
 
   return (
     <ViewBody display="flex" flexDirection="column" overflowY="hidden">
-      <ViewBar title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"}>
+      <ViewBar title={view === "diff" ? "Changes" : view === "search" ? "Search" : "Explorer"} note={view === "search" ? <SearchCount /> : undefined}>
         {view === "project" && openedId && (
           <ActionIconButton
             label={viewMode === "code" ? "Select the open file in the tree" : "Select the element shown in the tree"}
@@ -180,17 +178,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
             onClick={() => setNameGroups(snapshot.rootDir, !grouped)}
           />
         )}
-        {view === "project" && (
-          <ActionIconButton
-            label={filtering ? "Stop filtering" : "Filter files"}
-            icon={<IconFilter />}
-            size="2xs"
-            color={filtering ? "fg" : "fg.subtle"}
-            bg={filtering ? "bg.muted" : undefined}
-            aria-pressed={filtering}
-            onClick={() => setFiltering(!filtering)}
-          />
-        )}
+        {view === "search" && <ActionIconButton label="Show the search in the bottom panel" icon={<IconPanelBottom />} size="2xs" color="fg.subtle" onClick={() => (setSearchPlace("bottom"), useExplorer.getState().setTreeView("project"), showSideView("search"))} />}
       </ViewBar>
       <Flex
         direction="column"
@@ -222,9 +210,8 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
         }}
         onKeyDown={(e) => {
           if (e.key !== "Escape" || e.defaultPrevented) return;
-          // Esc: out of the filter, else back to the code
-          if (filtering) setFiltering(false);
-          else if (view === "project") focusEditor();
+          // Esc: back to the code (a filter is cleared first: ElementTree)
+          if (view === "project") focusEditor();
         }}
       >
         {view === "search" ? (
@@ -235,9 +222,11 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           <ChangesView />
         ) : (
           // the Explorer: its sections (VS Code's), the project's files first
+          <>
+          <div ref={setFilterSlot} className="pv-xfilter" />
           <div className="pv-xsections">
             <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT, nameGroupEntries())}>
-              <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
+              <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Find a file" filterInto={filterSlot} />
             </ExplorerSection>
             {hasRoutes && (
               <ExplorerSection
@@ -265,6 +254,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
               </ExplorerSection>
             )}
           </div>
+          </>
         )}
       </Flex>
       {diagramView && picked.size > 0 && (

@@ -1,4 +1,5 @@
-import { type RefObject, useCallback, useEffect, useState } from "react";
+import { densityRow, TEXT_SIZES, useDensity, useTextSize } from "@pervidere/design-system";
+import { type RefObject, useCallback, useEffect, useMemo, useState } from "react";
 
 /*
  * A windowed list of fixed-height rows (the Git panel's log and branch tree): only the rows on
@@ -53,6 +54,13 @@ export function useWindow(ref: RefObject<HTMLElement | null>, count: number, row
     };
   }, [ref, measure]);
   return { ...visibleRange(pos.scrollTop, pos.viewport, rowH, count, overscan), ...pos };
+}
+
+/** The height of a list's one-line row (`--pv-row-h`), for the density and text size chosen now. */
+export function useRowHeight(): number {
+  const density = useDensity();
+  const size = useTextSize();
+  return useMemo(() => densityRow(density, TEXT_SIZES.find((s) => s.value === size)?.scale), [density, size]);
 }
 
 /** The height of one row at the current text size: `base × --pv-text-scale`, read once per change. */

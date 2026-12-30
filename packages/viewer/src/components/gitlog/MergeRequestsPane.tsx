@@ -76,6 +76,7 @@ export function MergeRequestsPane({ dir, active }: { dir: string | undefined; ac
       <div className="pv-mrs__side" style={{ width }}>
         <div className="pv-mrs__bar" tabIndex={-1} data-menu="" onContextMenu={(e) => openMenu(e, mrListMenu())}>
           <SegmentedControl
+            look="line"
             label="Which requests"
             value={filter}
             onValueChange={(v) => setMrFilter(v as MrFilter)}

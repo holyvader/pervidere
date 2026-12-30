@@ -1,4 +1,4 @@
-import { ActionIconButton, PANEL_STRIP, Panel, SearchInput } from "@pervidere/design-system";
+import { ActionIconButton, PANEL_STRIP, Panel, FilterField, FilterRow } from "@pervidere/design-system";
 import { IconBranch, IconChevronDown, IconChevronLeft, IconChevronRight, IconGitGraph, IconStar, IconTag } from "@pervidere/design-system/icons";
 import type { GitRefBranch } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
@@ -7,7 +7,7 @@ import { showBranchChanges } from "../../lib/gitLogActions.ts";
 import { dayMonth, shortSha } from "../../lib/gitLogModel.ts";
 import { branchAria, branchTip, counters, flowWords, groupKeys, treeRows, type TreeRow } from "../../lib/gitBranchesTree.ts";
 import { readSetting, writeSetting } from "../../lib/settings.ts";
-import { rowHeight, useWindow } from "../../lib/useWindow.ts";
+import { useRowHeight, useWindow } from "../../lib/useWindow.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { branchesEmptyMenu, branchMenu, groupMenu, headRowMenu, panelHooks, sashMenu, shaLinkMenu, showAllRowMenu, stripMenu, tagMenu } from "./gitLogMenus.tsx";
 import { RequestChip } from "./RefChips.tsx";
@@ -90,7 +90,7 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
   const [showAll, setShowAll] = useState<ReadonlySet<string>>(new Set());
   const [cursor, setCursor] = useState(0);
   const tree = useRef<HTMLDivElement>(null);
-  const rowH = rowHeight(22);
+  const rowH = useRowHeight();
   const rows = useMemo(() => (refs ? treeRows(refs, { favourites, requests, filter: text, closed, showAll }) : []), [refs, favourites, requests, text, closed, showAll]);
   const win = useWindow(tree, rows.length, rowH, 10);
   const base = refs?.base;
@@ -206,9 +206,9 @@ function BranchTree({ jumpTo, onJumped }: { jumpTo?: string; onJumped: () => voi
   const flow = selectedBranch ? flowOf(selectedBranch) : undefined;
   return (
     <>
-      <div className="pv-gitlog__bfilter">
-        <SearchInput size="xs" value={text} placeholder="Filter branches" aria-label="Filter branches and tags" onValueChange={setText} onKeyDown={(e) => e.key === "Escape" && text && (e.preventDefault(), e.stopPropagation(), setText(""))} />
-      </div>
+      <FilterRow className="pv-gitlog__bfilter">
+        <FilterField value={text} placeholder="Find a branch" label="Filter branches and tags" onValueChange={setText} onKeyDown={(e) => e.key === "Escape" && text && (e.preventDefault(), e.stopPropagation(), setText(""))} />
+      </FilterRow>
       <div
         ref={tree}
         className="pv-gitlog__tree"

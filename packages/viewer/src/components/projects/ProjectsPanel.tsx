@@ -1,10 +1,10 @@
-import { ActionIconButton, Box, PanelBar, SearchInput, Spinner, StateDot } from "@pervidere/design-system";
+import { ActionIconButton, Box, FilterChoices, FilterField, FilterRow, PanelBar, Spinner, StateDot } from "@pervidere/design-system";
 import { IconAgent, IconChevronDown, IconChevronRight, IconCollapseAll, IconDownload, IconFolder, IconParallel, IconPlay, IconPlus, IconRescan, IconStop, IconWorktree } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode, useEffect, useMemo, useRef } from "react";
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
-import { activityWord, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { activityWord, type Chip, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
@@ -26,6 +26,8 @@ import "./projects.css";
  */
 
 const REFRESH_MS = 15_000;
+
+const CHIP_NAME: Record<Chip, string> = { all: "All", running: "Running", open: "Open", needs: "Needs you", tickets: "From tickets" };
 
 /** What kind of checkout the row is, a ticket's too (its key and colour say the ticket): the list has no words for it. */
 function OriginIcon({ row }: { row: PanelRow }) {
@@ -109,25 +111,25 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         <ActionIconButton label="Read again" icon={<IconRescan />} size="xs" onClick={readAgain} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
       </PanelBar>
-      <Box px="2.5" pt="2" pb="1.5">
-        <SearchInput size="xs" value={filter} onValueChange={(v) => useProjectsPanel.setState({ filter: v })} placeholder="Filter by name, branch, ticket or path" aria-label="Filter projects" data-menu="" />
-        <div className="pv-proj__chips" role="radiogroup" aria-label="Show">
-          {(
-            [
-              ["all", "All", undefined],
-              ["running", "Running", counts.running],
-              ["open", "Open", counts.open],
-              ["needs", "Needs you", counts.needs],
-              ["tickets", "From tickets", counts.tickets],
-            ] as const
-          ).map(([c, label, n]) => (
-            <button key={c} type="button" role="radio" aria-checked={chip === c} className="pv-proj__chip" data-chip={c} data-on={c === "running" && n ? "" : undefined} onClick={() => useProjectsPanel.setState({ chip: c })}>
-              {label}
-              {n ? <span className="pv-proj__count">{n}</span> : null}
-            </button>
-          ))}
-        </div>
-      </Box>
+      <FilterRow>
+        <FilterField
+          value={filter}
+          onValueChange={(v) => useProjectsPanel.setState({ filter: v })}
+          placeholder="Find a project, branch, ticket or path"
+          label="Filter projects"
+          input={{ "data-menu": "" } as object}
+          active={chip === "all" ? [] : [{ label: CHIP_NAME[chip], ...(chip === "running" ? { color: "project.running.fg" } : {}) }]}
+          onClearFilters={() => useProjectsPanel.setState({ chip: "all" })}
+          menu={(close) => (
+            <FilterChoices
+              label="Show"
+              title="Show"
+              choices={(Object.keys(CHIP_NAME) as Chip[]).map((c) => ({ value: c, label: CHIP_NAME[c], on: chip === c, count: c === "all" ? undefined : counts[c], color: c === "running" && counts.running ? "project.running.fg" : undefined, attrs: { "data-chip": c } }))}
+              onPick={(c) => (useProjectsPanel.setState({ chip: c as Chip }), close())}
+            />
+          )}
+        />
+      </FilterRow>
       <div className="pv-proj__main" ref={listRef} onKeyDown={onKeyDown}>
       {chip === "all" && <RunningNow rows={runningRows(shown)} />}
       <div className="pv-proj__list" role="tree" aria-label="Projects and worktrees">

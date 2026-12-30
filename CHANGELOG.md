@@ -16,6 +16,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Each is the setting itself, under the name Settings has for it: change it in either place and both agree.
   14 settings of how the app looks and what it tells you can be in a panel.
   Bypass mode, tests without asking, the update check and the like stay in Settings only.
+
 ## 0.8.161
 - Better: Calmer text, Files and Projects (#286)
   Four text sizes instead of some thirty, and no titles in capitals only.

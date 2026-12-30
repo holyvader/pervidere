@@ -252,7 +252,8 @@ export const PANEL_SWITCHES: readonly PanelSwitch[] = [
 ];
 /**
  * Settings switches a panel never shows, with why: each lets an assistant or the project do more by itself,
- * or makes the app say less about what it should. A recipe that names one is refused, in these words.
+ * or makes the app say less about what it should (and one that is kept per project). A recipe that names one
+ * is refused, in these words.
  */
 export const PANEL_SWITCHES_HELD: Readonly<Record<string, string>> = {
   "allow-bypass": "it lets an assistant run commands and edit without asking",
@@ -262,6 +263,8 @@ export const PANEL_SWITCHES_HELD: Readonly<Record<string, string>> = {
   "notify-waiting": "it needs the system's permission",
   "update-check": "it stops the app looking for updates",
   "format-on-save": "it runs the project's formatter",
+  // not a risk: it is kept for each project, and a panel's switch has no project of its own yet
+  "inside-files": "it is set for each project",
 };
 export const panelSwitch = (id: string): PanelSwitch | undefined => PANEL_SWITCHES.find((s) => s.id === id);
 /** The icons a panel can have in the side bar: the plugins' set. */

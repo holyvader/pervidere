@@ -42,6 +42,7 @@ const MOD = isMac ? "⌘" : "Ctrl+";
 import { StatusBar } from "./components/StatusBar.tsx";
 import { viewByKey } from "./lib/views.tsx";
 import { pickFileView } from "./lib/docView.ts";
+import { ProposedEditView } from "./components/agent/ProposedEditView.tsx";
 import { ViewFind } from "./components/views/ViewFind.tsx";
 import { startWatching } from "./lib/watch.ts";
 import { startPackages } from "./lib/packages.ts";
@@ -524,9 +525,11 @@ export function App() {
                   <div className="pv-workbench__editor" onPointerDownCapture={() => useExplorer.getState().setArea("editor")} onFocusCapture={(e) => keyboardFocus(e.target) && useExplorer.getState().setArea("editor")}>
                     {/* the editor: file tabs, each file in Code, Render tree or Call tree */}
                     <div className="pv-pane">
-                      <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
-                        <CodeView />
-                      </ErrorBoundary>
+                      <ProposedEditView>
+                        <ErrorBoundary area="Editor" kind="view" resetKeys={[snapshot]} recovery={RECOVERY.code}>
+                          <CodeView />
+                        </ErrorBoundary>
+                      </ProposedEditView>
                     </div>
                     {/* ⌘F: find an element in the editor's tree */}
                     <ViewFind scope="editor" />

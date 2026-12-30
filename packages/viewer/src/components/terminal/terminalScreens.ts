@@ -5,7 +5,7 @@ import { openCode } from "../../lib/codeEditor.ts";
 import { isMac } from "../../lib/keymap.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { scriptLinkFile } from "../../lib/scripts.ts";
-import { clearKept, currentRoot, newTerminal, onForget, onOutput, replaceTerminal, resizeTerminal, typeInto, useTerminals } from "../../lib/terminal.ts";
+import { chatHooks, clearKept, currentRoot, newTerminal, onForget, onOutput, replaceTerminal, resizeTerminal, typeInto, useTerminals } from "../../lib/terminal.ts";
 import { rowLinks, type TerminalLink, terminalKey, terminalLook } from "../../lib/terminalView.ts";
 import { focusEditor } from "../../lib/sideViews.ts";
 import { showCode, useExplorer } from "../../store.ts";
@@ -94,13 +94,23 @@ export function screenOf(id: string, host: HTMLElement): Screen {
   // what an old line asked the terminal was answered then: an answer now would be typed into the shell
   const send = (data: string) => {
     if (replaying) return;
-    if (!ended()) return typeInto(id, data);
+    if (!ended()) {
+      if (data === "\r") chatHooks.said(id);
+      return typeInto(id, data);
+    }
     if (data === "\r") void replaceTerminal(id);
   };
   term.onData(send);
   term.onBinary(send);
   term.onResize(({ cols, rows }) => resizeTerminal(id, cols, rows));
   term.attachCustomKeyEventHandler((e) => {
+    // an assistant's program: ⇧↩ is a new line in the message, as in the chat (it hears ⌥↩)
+    if (e.key === "Enter" && e.shiftKey && !e.ctrlKey && !e.metaKey && useTerminals.getState().terminals.find((t) => t.id === id)?.assistant) {
+      e.preventDefault();
+      e.stopPropagation();
+      if (e.type === "keydown") send("\x1b\r");
+      return false;
+    }
     const k = terminalKey(e, isMac);
     if (k === "app") return false;
     // not a shortcut of the app's too
@@ -144,6 +154,8 @@ export function restyle(host: HTMLElement) {
   }
 }
 
+// (as a paste: nothing is sent by it)
+chatHooks.paste = (id, text) => screens.get(id)?.term.paste(text);
 export const focusScreen = (id: string) => screens.get(id)?.term.focus();
 export const selectAll = (id: string) => screens.get(id)?.term.selectAll();
 /** What the right-click menu needs to know: the link under the pointer and the selected text. */

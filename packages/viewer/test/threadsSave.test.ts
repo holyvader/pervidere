@@ -295,11 +295,11 @@ describe("conversations are saved in every path (B1)", () => {
     let closed = 0;
     const chat = { id: "abcd1234", rootDir: "/p", title: "T", createdAt: "", isolated: false };
     const menu = threadMenu("/p", chat, "idle", () => {}, false, () => void closed++);
-    expect(menu).toMatchObject([{ value: "close", label: "Close" }]);
-    (menu[0] as { onSelect: () => void }).onSelect();
+    expect(menu).toMatchObject([{ value: "terminal", label: "Open in the terminal" }, { type: "separator" }, { value: "close", label: "Close" }]);
+    (menu[2] as { onSelect: () => void }).onSelect();
     expect(closed).toBe(1);
-    expect(threadMenu("/p", chat, "working", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["stop", "close"]);
-    expect(threadMenu("/p", { ...chat, isolated: true }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["open", "apply", "keep", "close", "discard"]);
-    expect(threadMenu("/p", { ...chat, id: "main" }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["new"]);
+    expect(threadMenu("/p", chat, "working", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["terminal", "stop", "close"]);
+    expect(threadMenu("/p", { ...chat, isolated: true }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["open", "terminal", "apply", "keep", "close", "discard"]);
+    expect(threadMenu("/p", { ...chat, id: "main" }, "idle", () => {}).flatMap((e) => ("value" in e ? [e.value] : []))).toEqual(["terminal", "new"]);
   });
 });

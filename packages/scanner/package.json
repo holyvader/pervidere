@@ -28,6 +28,7 @@
     "./git": "./src/gitRoutes.ts",
     "./scripts": "./src/scripts.ts",
     "./terminal": "./src/terminal.ts",
+    "./terminalApi": "./src/terminalApi.ts",
     "./agent": "./src/agent.ts",
     "./held-turns": "./src/heldTurns.ts",
     "./refresh": "./src/refresh.ts",

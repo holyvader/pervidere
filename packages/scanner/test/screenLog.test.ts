@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { addOutput, type RunEvent, type RunSummary, type TerminalEvent } from "@pervidere/schema";
 import { ScreenLog } from "../src/screenLog.ts";
 import { dismissRun, followRun, runScript, stopRun } from "../src/scripts.ts";
-import { closeTerminal, followTerminals, terminalRequest } from "../src/terminal.ts";
+import { closeTerminal, followTerminals } from "../src/terminal.ts";
+import { terminalRequest } from "../src/terminalApi.ts";
 
 const logOf = (...pieces: string[]) => {
   const s = new ScreenLog();

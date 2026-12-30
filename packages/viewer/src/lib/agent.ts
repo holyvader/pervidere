@@ -96,6 +96,21 @@ export const threadHooks = {
   /** AI settings for a turn (lib/aiSettings.ts). */
   settings: (_root: string): { model?: string; effort?: string; instructions?: string } => ({}),
 };
+/** A chat in its assistant's own program (lib/chatTerminal.ts fills these in): the app sends nothing into its conversation then. */
+export const chatTerminalHooks = {
+  /** The chat is in a terminal now. */
+  holds: (_root: string, _thread: string): boolean => false,
+  /** Text for the message box goes where one types there, unsent. */
+  write: (_text: string) => {},
+  /** Back to the chat, without asking (the chat closes, its folder goes). */
+  leave: async (_root: string, _thread: string): Promise<void> => {},
+  /** It asks about an edit. */
+  waits: (_root: string, _thread: string): boolean => false,
+};
+const inTerminal = (key = threadHooks.key()) => !!key && chatTerminalHooks.holds(key.root, key.thread);
+/** An element or lines the way each of these programs reads a file named in a message. */
+export const atRef = (r: AgentRef) => `@${r.path}${r.lines ? `#L${r.lines[0]}-${r.lines[1]}` : ""} `;
+
 /** A turn as the contracts' check sees it (lib/contractsGuard.ts). */
 export interface GuardTurn {
   key: { root: string; thread: string };
@@ -615,7 +630,7 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   if (stopped && !forced) return;
   const c = threadHooks.get(key.root, key.thread);
   const next = c.queue?.[0];
-  if (!next || turnRunning(key.root, key.thread) || loopHere(useAgent.getState(), key)) return;
+  if (!next || inTerminal(key) || turnRunning(key.root, key.thread) || loopHere(useAgent.getState(), key)) return;
   if (folderHolder(key)) return void held.add(tk);
   threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
   const shown = threadHooks.key();
@@ -1013,7 +1028,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     set({ skillsOff: now });
   },
   revise: () => set((s) => ({ revising: true, focusToken: s.focusToken + 1 })),
-  insertText: (text) => set((s) => ({ insert: { text, n: ++inserts }, focusToken: s.focusToken + 1, historyOpen: false })),
+  insertText: (text) => inTerminal() ? chatTerminalHooks.write(text) : set((s) => ({ insert: { text, n: ++inserts }, focusToken: s.focusToken + 1, historyOpen: false })),
   addLoopItem: (item) => set((s) => ({ items: [...s.items, { kind: "loop", ...item }] })),
 
   loadHistory: async (rootDir, thread = "main") => {
@@ -1073,6 +1088,12 @@ export const useAgent = create<AgentState>((set, get) => ({
     const filesHere = !over.target || (shownFirst?.root === over.target.root && shownFirst.thread === over.target.thread);
     const hasFiles = !!over.files?.length || (filesHere && get().files.length > 0);
     if ((!text && !hasFiles) || !first || !key || turnRunning(key.root, key.thread)) return stopped;
+    if (inTerminal(key)) {
+      // one conversation, two writers would split it. What you ask from elsewhere is written there for you to send
+      if (!over.target && !over.engine && !over.agent && !over.skill) chatTerminalHooks.write(withRefs(text, over.refs ?? []));
+      else useExplorer.getState().notify(`This chat is open in the terminal: go back to Chat in ${aiName()}'s panel first`);
+      return stopped;
+    }
     if (over.engine ? !useAssistants.getState().on.includes(over.engine) : !currentEngine()) {
       useExplorer.getState().notify(`${over.engine ? nameOf(over.engine) : "Every assistant"} is off: turn it on in Settings › Plugins`);
       return stopped;
@@ -1285,6 +1306,10 @@ export const useAgent = create<AgentState>((set, get) => ({
     const have = new Set(get().refs.map((r) => r.id));
     const found = refsOf(snapshot, ids);
     const add = found.filter((r) => !have.has(r.id));
+    if (inTerminal() && found.length) {
+      if (!get().open) get().setOpen(true);
+      return chatTerminalHooks.write(found.map(atRef).join(""));
+    }
     // (a new list also when it's all attached already, but not when there was nothing to attach: the tour's step tells by it)
     set((s) => ({ refs: found.length ? [...s.refs, ...add] : s.refs, focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
@@ -1293,6 +1318,10 @@ export const useAgent = create<AgentState>((set, get) => ({
 
   attachLines: (file, from, to) => {
     const ref = codeRef(file, from, to);
+    if (inTerminal()) {
+      if (!get().open) get().setOpen(true);
+      return chatTerminalHooks.write(atRef(ref));
+    }
     set((s) => ({ refs: s.refs.some((r) => r.id === ref.id) ? [...s.refs] : [...s.refs, ref], focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
   },

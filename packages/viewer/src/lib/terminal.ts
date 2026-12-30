@@ -1,4 +1,4 @@
-import type { TerminalEvent, TerminalInfo } from "@pervidere/schema";
+import type { ProposedEdit, TerminalEvent, TerminalInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
 import { readNdjson } from "./api.ts";
@@ -22,12 +22,14 @@ interface TerminalState {
   known: boolean;
   /** A terminal asked to close while a program runs in it. */
   closing?: { id: string; program: string };
+  /** The edits the assistants' own programs ask about, by terminal (chatTerminal.ts). */
+  edits: Record<string, ProposedEdit[]>;
   /** Counts the times the keyboard was asked into the terminal (one already on screen takes it again). */
   asked: number;
 }
-export const useTerminals = create<TerminalState>(() => ({ terminals: [], active: {}, known: false, asked: 0 }));
+export const useTerminals = create<TerminalState>(() => ({ terminals: [], active: {}, known: false, edits: {}, asked: 0 }));
 
-export const terminalsOf = (list: readonly TerminalInfo[], root: string | undefined): TerminalInfo[] => (root ? list.filter((t) => t.project === root && !t.script) : []);
+export const terminalsOf = (list: readonly TerminalInfo[], root: string | undefined): TerminalInfo[] => (root ? list.filter((t) => t.project === root && !t.script && !t.assistant) : []);
 /** The project's terminal on screen: the picked one, else its last. */
 export const activeOf = (s: Pick<TerminalState, "terminals" | "active">, root: string | undefined): TerminalInfo | undefined => {
   const own = terminalsOf(s.terminals, root);
@@ -47,6 +49,17 @@ export function terminalNames(own: readonly TerminalInfo[]): Map<string, string>
   );
 }
 
+/** What an assistant's program in a chat does beyond a shell's (lib/chatTerminal.ts fills these in). */
+export const chatHooks = {
+  /** It ended by itself, well (`/exit`): the chat is a chat again. */
+  ended: (_t: TerminalInfo) => {},
+  again: (_t: TerminalInfo) => {},
+  /** Enter was pressed in it. */
+  said: (_id: string) => {},
+  /** Text put where one types there (terminalScreens.ts, which draws it). */
+  paste: (_id: string, _text: string) => {},
+};
+
 export const currentRoot = () => useExplorer.getState().snapshot?.rootDir;
 
 // ---- output ------------------------------------------------------------------------------------------
@@ -65,7 +78,12 @@ export function onOutput(id: string, listener: OutputListener) {
   if (kept) listener(kept, true);
 }
 
+const spoke = new Map<string, number>();
+/** A program that prints is at work (an assistant's spinner turns); one that waits for you is still. */
+export const printsNow = (id: string) => Date.now() - (spoke.get(id) ?? 0) < 1200;
+
 function print(id: string, text: string, replay: boolean) {
+  if (!replay) spoke.set(id, Date.now());
   const listener = listeners.get(id);
   if (listener) return listener(text, replay);
   unread.set(id, `${replay ? "" : (unread.get(id) ?? "")}${text}`.slice(-KEEP));
@@ -77,12 +95,13 @@ export const onForget = (fn: (id: string) => void) => void forgotten.add(fn);
 function forget(id: string) {
   listeners.delete(id);
   unread.delete(id);
+  spoke.delete(id);
   for (const f of forgotten) f(id);
 }
 
 // ---- the server --------------------------------------------------------------------------------------
 
-async function post<T>(op: string, body: object): Promise<T> {
+export async function post<T>(op: string, body: object): Promise<T> {
   const res = await fetch(`/api/terminal/${op}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(data.error ?? `The terminal didn't answer (${res.status})`);
@@ -95,23 +114,26 @@ export function onTerminalEvent(e: TerminalEvent) {
   if (e.type === "hello") {
     const now = new Set(e.terminals.map((t) => t.id));
     for (const t of terminals) if (!now.has(t.id)) forget(t.id);
-    useTerminals.setState({ known: true, terminals: e.terminals.map(({ output, ...t }) => (print(t.id, output, true), t)) });
+    useTerminals.setState({ known: true, edits: Object.fromEntries(e.terminals.flatMap((t) => (t.edits?.length ? [[t.id, t.edits]] : []))), terminals: e.terminals.map(({ output, edits: _edits, ...t }) => (print(t.id, output, true), t)) });
   } else if (e.type === "open") {
     if (!terminals.some((t) => t.id === e.terminal.id)) useTerminals.setState({ terminals: [...terminals, e.terminal] });
-  } else if (e.type === "out") print(e.id, e.text, false);
+  } else if (e.type === "edit") useTerminals.setState((s) => ({ edits: { ...s.edits, [e.id]: [...(s.edits[e.id] ?? []).filter((x) => x.id !== e.edit.id), e.edit] } }));
+  else if (e.type === "edit-gone") useTerminals.setState((s) => ({ edits: { ...s.edits, [e.id]: (s.edits[e.id] ?? []).filter((x) => x.id !== e.edit) } }));
+  else if (e.type === "out") print(e.id, e.text, false);
   else if (e.type === "exit") {
     // (a script's: how it ended is said over its screen, in the Scripts tab)
     if (e.terminal.script) return useTerminals.setState({ terminals: terminals.map((t) => (t.id === e.terminal.id ? e.terminal : t)) });
+    if (e.terminal.assistant && e.terminal.exitCode === 0) return chatHooks.ended(e.terminal);
     // `exit` and ⌃D close the tab, as terminal apps do; a shell that failed stays, so its last words can be read
     if (e.terminal.exitCode === 0) return void closeTerminal(e.terminal.id, true);
     useTerminals.setState({ terminals: terminals.map((t) => (t.id === e.terminal.id ? e.terminal : t)) });
-    print(e.terminal.id, `\r\n\x1b[2m${endedText(e.terminal.exitCode)} Press Enter for a new shell.\x1b[0m\r\n`, false);
+    print(e.terminal.id, `\r\n\x1b[2m${e.terminal.assistant ? "It ended. Press Enter to start it again." : `${endedText(e.terminal.exitCode)} Press Enter for a new shell.`}\x1b[0m\r\n`, false);
   } else if (e.type === "gone") {
     const t = terminals.find((x) => x.id === e.id);
     const hadFocus = terminalFocused();
     forget(e.id);
     if (!t) return;
-    if (t.script) return useTerminals.setState({ terminals: terminals.filter((x) => x.id !== e.id) });
+    if (t.script || t.assistant) return useTerminals.setState((s) => ({ terminals: terminals.filter((x) => x.id !== e.id), edits: Object.fromEntries(Object.entries(s.edits).filter(([id]) => id !== e.id)) }));
     const left = terminals.filter((x) => x.id !== e.id);
     const { closing, active } = useTerminals.getState();
     // the one beside the closed one comes on screen
@@ -188,14 +210,15 @@ export function resizeTerminal(id: string, cols: number, rows: number) {
 export const clearKept = (id: string) => void post("clear", { id }).catch(() => {});
 
 /** Set when the terminal should take the keyboard once it is drawn (opened or picked, not a project switched to). */
-let focusNext = false;
-export function takeFocusWish(): boolean {
-  const f = focusNext;
+let focusNext: boolean | string = false;
+/** `id`: the terminal on screen that asks (a chat's own is wished for by name). */
+export function takeFocusWish(id: string): boolean {
+  if (!focusNext || (typeof focusNext === "string" ? focusNext !== id : !!useTerminals.getState().terminals.find((t) => t.id === id)?.assistant)) return false;
   focusNext = false;
-  return f;
+  return true;
 }
-export function wishFocus() {
-  focusNext = true;
+export function wishFocus(id?: string) {
+  focusNext = id ?? true;
   useTerminals.setState((s) => ({ asked: s.asked + 1 }));
 }
 
@@ -244,6 +267,7 @@ export function pickTerminal(t: TerminalInfo) {
 export async function replaceTerminal(id: string) {
   const t = useTerminals.getState().terminals.find((x) => x.id === id);
   if (!t || t.script) return;
+  if (t.assistant) return chatHooks.again(t);
   await newTerminal(t.cwd === t.project ? undefined : t.cwd);
   await closeTerminal(id, true);
 }

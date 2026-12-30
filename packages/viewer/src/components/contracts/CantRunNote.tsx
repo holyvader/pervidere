@@ -1,3 +1,4 @@
+import { Button } from "@pervidere/design-system";
 import { useMemo } from "react";
 import { cantRun, type LineView } from "../../lib/contractsView.ts";
 import { openMenu } from "../../lib/menuHost.ts";
@@ -22,13 +23,13 @@ export function CantRunNote({ lines }: { lines: readonly LineView[] }) {
             <span title={r.message}>{r.title}</span>
           </div>
           {r.install && (
-            <button type="button" className="pv-tests__btn" data-act="install" onClick={installRunner}>
+            <Button size="xs" variant="outline" data-act="install" onClick={installRunner}>
               Install packages
-            </button>
+            </Button>
           )}
-          <button type="button" className="pv-tests__btn" data-act="show-output" onClick={showOutput}>
+          <Button size="xs" variant="outline" data-act="show-output" onClick={showOutput}>
             Show output
-          </button>
+          </Button>
         </div>
       ))}
       {reasons.length > REASONS_SHOWN && <p className="pv-ct__hint">And {reasons.length - REASONS_SHOWN} more: pick a line to see its error.</p>}

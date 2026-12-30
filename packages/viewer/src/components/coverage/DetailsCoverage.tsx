@@ -1,5 +1,5 @@
 import type { GraphNode } from "@pervidere/schema";
-import { ProgressBar } from "@pervidere/design-system";
+import { Button, ProgressBar } from "@pervidere/design-system";
 import { IconCode, IconCoverage, IconDebug, IconPlay } from "@pervidere/design-system/icons";
 import { type CoverageCounts, pct } from "@pervidere/schema/coverage";
 import { useMemo } from "react";
@@ -68,15 +68,15 @@ function DetailsTests({ file }: { file: string }) {
         })}
       </ul>
       <div className="pv-covdetails__actions">
-        <button type="button" className="pv-testbar__btn" data-act="details-run" disabled={busy || !pkg || !canRunPackage(pkg.dir)} onClick={() => void runFiles(files)}>
+        <Button size="xs" variant="outline" data-act="details-run" disabled={busy || !pkg || !canRunPackage(pkg.dir)} onClick={() => void runFiles(files)}>
           <IconPlay size={12} /> Run
-        </button>
-        <button type="button" className="pv-testbar__btn" data-act="details-debug" disabled={busy || !pkg || !canDebugPackage(pkg.dir)} onClick={() => void runFiles(files, "debug")}>
+        </Button>
+        <Button size="xs" variant="outline" data-act="details-debug" disabled={busy || !pkg || !canDebugPackage(pkg.dir)} onClick={() => void runFiles(files, "debug")}>
           <IconDebug size={12} /> Debug
-        </button>
-        <button type="button" className="pv-testbar__btn" data-act="details-coverage" disabled={busy || !pkg || !canCoverPackage(pkg.dir)} onClick={() => void runFiles(files, "coverage")}>
+        </Button>
+        <Button size="xs" variant="outline" data-act="details-coverage" disabled={busy || !pkg || !canCoverPackage(pkg.dir)} onClick={() => void runFiles(files, "coverage")}>
           <IconCoverage size={12} /> Coverage
-        </button>
+        </Button>
       </div>
     </div>
   );

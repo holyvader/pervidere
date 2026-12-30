@@ -1,5 +1,5 @@
 import { Alert, Button, PANEL_STRIP, Panel, SegmentedControl, Tooltip, ActionIconButton } from "@pervidere/design-system";
-import { IconChevronLeft, IconChevronRight, IconCopy } from "@pervidere/design-system/icons";
+import { IconChevronLeft, IconChevronRight, IconCopy, IconDiff, IconOpen, IconSplit } from "@pervidere/design-system/icons";
 import type { GitCommitDetails, GitRequest } from "@pervidere/schema";
 import { Fragment, type MouseEvent, useEffect, useMemo, useRef, useState } from "react";
 import { goToCommit, hostAsks, loadCommitRequests, loadDetails, panelProvider, retryCommitRequests, showAgainst, useGitLog } from "../../lib/gitLog.ts";
@@ -174,6 +174,10 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
   const requestsHere = (requests ?? []).filter((r) => r.sha === sha);
   const known = (n: number): GitRequest | undefined => requests?.find((r) => r.number === n);
   const base = root ? sha : (against ?? c.parents[0]!);
+  // one line on the pane, whole in the tooltips
+  const byOther = c.committer !== c.author || c.committerEmail !== c.email;
+  const people = `${c.author} <${c.email}>${byOther ? `\nCommitted by ${c.committer} <${c.committerEmail}>` : ""}`;
+  const dates = `${c.authorDate}${c.commitDate !== c.authorDate ? `\nCommitted ${fullDate(c.commitDate)}` : ""}`;
   // the commit's changes in a dialog (round 2: no inline diff here), opened at a file
   const openChanges = (path?: string, from?: HTMLElement | null) => {
     returnTo.current = from ?? (document.activeElement as HTMLElement | null);
@@ -189,86 +193,53 @@ function Details({ sha, details, head }: { sha: string; details: GitCommitDetail
             <Linked text={c.body} provider={provider} remote={repo?.remote?.url} />
           </pre>
         )}
-        <dl className="pv-gitlog__dmeta">
-          <dt>Author</dt>
-          <dd>
-            {c.author} &lt;{c.email}&gt;
-          </dd>
-          <dt>Date</dt>
-          <dd title={c.authorDate}>{fullDate(c.authorDate)}</dd>
-          {(c.committer !== c.author || c.committerEmail !== c.email) && (
-            <>
-              <dt>Committer</dt>
-              <dd>
-                {c.committer} &lt;{c.committerEmail}&gt;
-              </dd>
-            </>
-          )}
-          {c.commitDate !== c.authorDate && (
-            <>
-              <dt>Committed</dt>
-              <dd title={c.commitDate}>{fullDate(c.commitDate)}</dd>
-            </>
-          )}
-          <dt>Hash</dt>
-          <dd style={{ display: "flex", alignItems: "center", gap: 4 }}>
-            <span className="pv-gitlog__mono" data-full-hash="">
-              {sha}
+        <div className="pv-gitlog__dmeta">
+          <span className="pv-gitlog__dauthor" title={people}>{c.author}</span>
+          <span title={dates}>{fullDate(c.authorDate)}</span>
+          <span className="pv-gitlog__dhash">
+            <span className="pv-gitlog__mono" data-full-hash={sha} title={sha}>
+              {shortSha(sha)}
             </span>
             <ActionIconButton label="Copy the hash" icon={<IconCopy />} size="2xs" color="fg.subtle" onClick={() => copyText(sha, "the hash")} />
-          </dd>
-          {c.parents.length > 0 && (
-            <>
-              <dt>{merge ? "Parents" : "Parent"}</dt>
-              <dd style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                {c.parents.map((p) => (
-                  <button key={p} type="button" className="pv-gitlog__link" data-parent={p} data-menu="" title={commitOf(p)?.subject} onClick={() => void goToCommit(p)} onContextMenu={(e) => openMenu(e, shaLinkMenu(p))}>
-                    {shortSha(p)}
-                  </button>
-                ))}
-              </dd>
-            </>
-          )}
-          {/* a boolean, never a count: a bare 0 rendered as a text node in the grid and shifted every
-              later label / value pair by one cell (Bart's "Parent … 0", "Branches" apart from its chips) */}
-          {(!!c.refs?.length || requestsHere.length > 0) && (
-            <>
-              <dt>Refs</dt>
-              <dd style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
-                <RefChips refs={c.refs} color={0} requests={requestsHere} />
-              </dd>
-            </>
-          )}
-          <dt>Branches</dt>
-          <dd>
-            <InBranches names={details.branches} more={details.branchesMore} />
-          </dd>
+          </span>
+        </div>
+        <div className="pv-gitlog__dwhere">
+          <InBranches names={details.branches} more={details.branchesMore} />
+          {/* tags, and the requests of the branches on it (its branches are there already) */}
+          <RefChips refs={c.refs?.filter((r) => r.kind === "tag")} color={0} requests={requestsHere} />
           {fromText.length > 0 && (
-            <>
-              <dt>{provider === "gitlab" ? "Merge request" : "Pull request"}</dt>
-              <dd style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }} data-from-text="">
-                {fromText.map((n) => {
-                  const r = known(n) ?? textRequest(n, provider, repo?.remote?.url);
-                  return r ? <RequestChip key={n} r={r} /> : null;
-                })}
-              </dd>
-            </>
+            <span data-from-text="">
+              {fromText.map((n) => {
+                const r = known(n) ?? textRequest(n, provider, repo?.remote?.url);
+                return r ? <RequestChip key={n} r={r} /> : null;
+              })}
+            </span>
           )}
-        </dl>
+          {c.parents.length > 0 && (
+            <span className="pv-gitlog__dafter">
+              after{" "}
+              {c.parents.map((p) => (
+                <button key={p} type="button" className="pv-gitlog__link" data-parent={p} data-menu="" title={commitOf(p)?.subject} onClick={() => void goToCommit(p)} onContextMenu={(e) => openMenu(e, shaLinkMenu(p))}>
+                  {shortSha(p)}
+                </button>
+              ))}
+            </span>
+          )}
+        </div>
         <HostLine sha={sha} />
         <div className="pv-gitlog__dactions">
           <Tooltip content={ROOT_REASON} disabled={!root}>
             <span>
-              <Button size="xs" variant="outline" disabled={root} data-action="all-changes" onClick={() => showCommitChanges(sha)}>
-                Show in All changes
+              <Button size="xs" variant="outline" disabled={root} data-action="all-changes" title={root ? undefined : "Every change of this commit, in All changes"} onClick={() => showCommitChanges(sha)}>
+                <IconDiff size={13} /> All changes
               </Button>
             </span>
           </Tooltip>
-          <Button size="xs" variant="ghost" data-action="worktree" onClick={() => compareWithWorktree(sha)}>
-            Compare with working tree
+          <Button size="xs" variant="outline" data-action="worktree" title="Compare with working tree" onClick={() => compareWithWorktree(sha)}>
+            <IconSplit size={13} /> Compare
           </Button>
-          <Button size="xs" variant="ghost" data-action="open-changes" disabled={!details.files.length} onClick={(e) => openChanges(undefined, e.currentTarget)}>
-            Open changes
+          <Button size="xs" variant="outline" data-action="open-changes" disabled={!details.files.length} title="The changed files and their diffs, in a window" onClick={(e) => openChanges(undefined, e.currentTarget)}>
+            <IconOpen size={13} /> Open changes
           </Button>
         </div>
       </div>
@@ -386,17 +357,13 @@ function RequestLink({ n, text, provider, remote }: { n: number; text: string; p
   );
 }
 
-/** "In N branches": the first 5 as chips, "+N" with the rest; each chip has the branch's menu. */
+/** The branches it is in: the first 3 as chips, "+N" with the rest; each chip has the branch's menu. */
 function InBranches({ names, more }: { names: string[]; more?: boolean }) {
   if (!names.length) return <span>In no branch</span>;
-  const first = names.slice(0, 5);
-  const rest = names.slice(5);
+  const first = names.slice(0, 3);
+  const rest = names.slice(3);
   return (
-    <span style={{ display: "inline-flex", gap: 4, flexWrap: "wrap", alignItems: "center" }} data-in-branches={names.length}>
-      <span>
-        In {names.length}
-        {more ? "+" : ""} {names.length === 1 ? "branch" : "branches"}:
-      </span>
+    <span data-in-branches={names.length} title={`In ${names.length}${more ? "+" : ""} ${names.length === 1 ? "branch" : "branches"}`}>
       {first.map((n) => (
         <BranchChip key={n} name={n} />
       ))}

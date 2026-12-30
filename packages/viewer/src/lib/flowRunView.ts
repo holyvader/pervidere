@@ -107,4 +107,7 @@ export const PLACES: { value: "copy" | "project"; label: string; text: string }[
   { value: "copy", label: "Its own copy of the project", text: "Your files stay as they are, and you decide after the run whether to take its changes. Its commits go to a branch of its own, and it doesn't see changes you haven't committed, unless it starts after an assistant's work: then it begins with everything you have." },
   { value: "project", label: "The project folder", text: "It sees everything you have now, and changes your files while you work." },
 ];
+/** How long a run took or has taken: "42 s", "6 min". */
+export const tookWords = (ms: number): string => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))} s` : `${Math.floor(ms / 60_000)} min`);
+
 export const STATE_WORDS = { running: "Running", passed: "Passed", failed: "Failed", stopped: "Stopped" };

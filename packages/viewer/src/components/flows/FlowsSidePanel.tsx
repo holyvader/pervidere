@@ -1,5 +1,5 @@
-import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, PanelBar, SegmentedControl, Spinner, Switch, Text } from "@pervidere/design-system";
-import { IconPanelClose, IconPlay, IconPlus } from "@pervidere/design-system/icons";
+import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, ItemRow, PanelBar, SegmentedControl, Spinner, Switch, Text } from "@pervidere/design-system";
+import { IconAgent, IconFlows, IconHistory, IconPanelClose, IconPlay, IconPlus, IconTextFile } from "@pervidere/design-system/icons";
 import { type AgentEngine, ENGINE_NAME, type LibraryScope, type LoopGraph } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAgent, useEngine } from "../../lib/agent.ts";
@@ -16,7 +16,6 @@ import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { SOURCE_NAME, shownName } from "../../lib/shownName.ts";
 import { useExplorer } from "../../store.ts";
-import { SourceBadge } from "../agent/SourceBadge.tsx";
 import { PanelsSection } from "../panels/PanelsSection.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { entryEntries, pinEntry } from "./entryMenu.tsx";
@@ -78,18 +77,14 @@ export function FlowsSidePanel() {
     rows[at < 0 ? 0 : Math.max(0, Math.min(rows.length - 1, at + to))]!.focus();
   };
   const row = (it: PlaceItem) => {
-    if (it.entry) return <EntryRow key={it.key} root={root} it={it} picked={page?.at === "entry" && page.key === it.key} says={looking} />;
+    if (it.entry) return <EntryRow key={it.key} root={root} it={it} picked={page?.at === "entry" && page.key === it.key}/>;
     const f = it.flow!;
     if (!("graph" in f))
       return (
         <div key={it.key} role="listitem" className="pv-fl-row" onContextMenu={menuOn(area)}>
-          <span className="pv-fl-row__main">
-            <span className="pv-fl-row__top">
-              <span className="pv-fl__title-name">{f.name}</span>
-              <SourceBadge source={it.source} />
-            </span>
-            <span className="pv-fl__bad">Can't read this file: {f.invalid}</span>
-          </span>
+          <div className="pv-fl-row__main">
+            <ItemRow icon={<IconFlows size={15} />} title={<span className="pv-item__cut">{f.name}</span>} now={<span className="pv-fl-word" data-state="failed">Can't be read</span>} facts={[<span key="why" className="pv-item__cut" title={f.invalid}>{f.invalid}</span>]} />
+          </div>
         </div>
       );
     return <FlowRow key={it.key} root={root} it={it} steps={f.steps} graph={f.graph} scope={f.scope ?? "project"} run={runs.find((r) => r.state === "running" && r.flow === f.name && r.scope === (f.scope ?? "project"))} asks={waiting} picked={!page && of === flowId(root, f.scope ?? "project", f.name)} />;
@@ -171,7 +166,7 @@ export function FlowsSidePanel() {
                 {mine.map((d) => (
                   <div key={pageKey(d.page)} role="listitem" className="pv-fl-row" data-picked={(page && pageKey(page) === pageKey(d.page)) || undefined}>
                     <button type="button" data-row="" className="pv-fl-row__main" onClick={() => usePlace.setState({ page: d.page })}>
-                      <span className="pv-fl__title-name">{d.form.title.trim() || `New ${d.page.kind}`}</span>
+                      <span className="pv-item"><span className="pv-item__title">{d.form.title.trim() || `New ${d.page.kind}`}</span></span>
                     </button>
                   </div>
                 ))}
@@ -181,8 +176,7 @@ export function FlowsSidePanel() {
           {tab === "flow" && !looking && !!loops?.length && (
             <div className="pv-fl-row" data-picked={(!page && !of?.startsWith(`${root}\n`)) || undefined} data-all="">
               <button type="button" data-row="" data-menu="" className="pv-fl-row__main" aria-pressed={!page && !of?.startsWith(`${root}\n`)} onClick={() => showRunsOf(undefined)}>
-                <span className="pv-fl__title-name">All flows</span>
-                <span className="pv-fl__quiet">Every run, the newest first</span>
+                <ItemRow icon={<IconHistory size={15} />} title="All flows" facts={["Every run, the newest first"]} />
               </button>
             </div>
           )}
@@ -232,8 +226,8 @@ const EMPTY: Record<Kind, string> = {
   skill: "None of your own yet. A skill is instructions an assistant reads when its work calls for them, or when you write / and its name.",
 };
 
-/** An agent or a skill: its name and whose it is; while looking for something, what it's for too. */
-function EntryRow({ root, it, picked, says }: { root: string; it: PlaceItem; picked: boolean; says: boolean }) {
+/** An agent or a skill: its name; whose it is and what it's for. */
+function EntryRow({ root, it, picked }: { root: string; it: PlaceItem; picked: boolean }) {
   const e = it.entry!;
   const kind = it.kind === "skill" ? "skill" : "agent";
   const off = useAgent((s) => s.skillsOff.includes(e.name));
@@ -250,12 +244,13 @@ function EntryRow({ root, it, picked, says }: { root: string; it: PlaceItem; pic
   return (
     <div role="listitem" aria-label={it.name} className="pv-fl-row pv-lib__row" data-picked={picked || undefined} data-off={(kind === "skill" && off) || undefined} onContextMenu={(ev) => openMenu(ev, () => entryEntries(root, it, running, () => setDeleting(true)), it.name)}>
       <button type="button" data-row="" data-menu="" className="pv-fl-row__main" title={[it.id, it.description].filter(Boolean).join("\n")} aria-current={picked || undefined} onClick={() => usePlace.setState({ page: { kind, at: "entry", key: it.key } })}>
-        <span className="pv-lib__name">{it.name}</span>
-        {says && <span className="pv-lib__says">{it.description}</span>}
-        {it.invalid && <span className="pv-fl__bad" title={it.invalid}>unusable name</span>}
-        {unsaved && <span className="pv-fl__asks pv-lib__unsaved">Not saved</span>}
+        <ItemRow
+          icon={kind === "skill" ? <IconTextFile size={15} /> : <IconAgent size={15} />}
+          title={<span className="pv-lib__name pv-item__cut">{it.name}</span>}
+          now={unsaved ? <span className="pv-fl-word" data-state="asks">Not saved</span> : it.invalid && <span className="pv-fl-word" data-state="failed" title={it.invalid}>Unusable name</span>}
+          facts={[SOURCE_NAME[it.source], <span key="says" className="pv-lib__says pv-item__cut">{it.description}</span>]}
+        />
       </button>
-      <SourceBadge source={it.source} />
       {/* a name the servers refuse can't be switched off: it would break every turn */}
       {kind === "skill" && <Switch size="xs" label={`Use skill ${it.name}`} checked={!off} disabled={!!it.invalid} onCheckedChange={(on) => useAgent.getState().setSkillOff(e.name, !on)} />}
     </div>
@@ -271,7 +266,7 @@ function FlowRow({ root, it, steps, graph, scope, run, asks, picked }: { root: s
   const [err, setErr] = useState<string>();
   const starts = startEvent(graph) ? startsWords(graph) : undefined;
   const next = on ? nextOf(graph, now) : undefined;
-  const words = run ? `Running since ${timeWords(new Date(run.at), now).replace("today ", "")}` : queued ? "Its turn is next, once the flow running now ends" : !starts ? (graph.description ?? "You run it") : !on ? "Off" : next ? `Next: ${timeWords(next, now)}` : "On";
+  const words = run ? `Running since ${timeWords(new Date(run.at), now).replace("today ", "")}` : queued ? "Its turn is next, once the flow running now ends" : !starts ? undefined : !on ? "Off" : next ? `Next: ${timeWords(next, now)}` : "On";
   const remove = () =>
     void useLoopFiles
       .getState()
@@ -306,14 +301,13 @@ function FlowRow({ root, it, steps, graph, scope, run, asks, picked }: { root: s
     );
   return (
     <div role="listitem" aria-label={shownName(graph)} className="pv-fl-row" data-running={run ? "" : undefined} data-picked={picked || undefined} onContextMenu={(e) => openMenu(e, () => flowEntries(root, graph, scope, () => (setErr(undefined), setDeleting(true)), pinEntry(root, it)), shownName(graph))}>
-      <button type="button" data-row="" className="pv-fl-row__main" data-menu="" aria-pressed={picked} title={[graph.name, ...loopRowChips(graph, steps), "double-click opens the flow editor"].join(" · ")} onClick={() => showRunsOf(id)} onDoubleClick={() => editFlow(root, graph, scope)}>
-        <span className="pv-fl-row__top">
-          <span className="pv-fl__title-name" title={graph.name}>{shownName(graph)}</span>
-          <SourceBadge source={scope} />
-          {run && asks.has(run.id) && <span className="pv-fl__asks">Needs you</span>}
-        </span>
-        {starts && <span className="pv-fl-row__when">{starts}</span>}
-        <span className="pv-fl__quiet">{words}</span>
+      <button type="button" data-row="" className="pv-fl-row__main" data-menu="" aria-pressed={picked} title={[graph.name, graph.description, ...loopRowChips(graph, steps), "double-click opens the flow editor"].filter(Boolean).join(" · ")} onClick={() => showRunsOf(id)} onDoubleClick={() => editFlow(root, graph, scope)}>
+        <ItemRow
+          icon={<IconFlows size={15} />}
+          title={<span className="pv-item__cut">{shownName(graph)}</span>}
+          now={run && <span className="pv-fl-word" data-state={asks.has(run.id) ? "asks" : "running"}>{asks.has(run.id) ? "Needs you" : "Running"}</span>}
+          facts={[starts ?? "You run it", SOURCE_NAME[scope], words && <span key="now" className="pv-item__cut">{words}</span>]}
+        />
       </button>
       <ActionIconButton label={`Run ${shownName(graph)} now`} icon={<IconPlay />} size="2xs" color="fg.subtle" onClick={() => void runNow(root, graph, scope, graph)} />
       {starts && <Switch size="sm" label={`Run ${shownName(graph)} by itself`} checked={on} onCheckedChange={() => flipFlow(root, graph, scope)} />}

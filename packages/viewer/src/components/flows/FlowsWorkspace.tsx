@@ -1,5 +1,5 @@
 import { Alert, Button, EmptyState, Spinner, Text } from "@pervidere/design-system";
-import { IconCheck, IconClose } from "@pervidere/design-system/icons";
+import { IconAgent, IconFlows, IconStop } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
 import type { Lane } from "../../lib/agent.ts";
 import { engineOf, ensureHistory, useAgent } from "../../lib/agent.ts";
@@ -7,7 +7,7 @@ import { nameOf } from "../../lib/assistants.ts";
 import { stopLoop } from "../../lib/agentLoop.ts";
 import { openAllChanges } from "../../lib/compareDialog.ts";
 import { columnRuns, finishRun, flowId, type FlowRun, LIMIT_DEFAULT, runName, runNow, talkAbout, useFlowRuns } from "../../lib/flowRuns.ts";
-import { type RunStep, runSteps, STATE_WORDS } from "../../lib/flowRunView.ts";
+import { type RunStep, runSteps, STATE_WORDS, tookWords } from "../../lib/flowRunView.ts";
 import { capital, timeWords } from "../../lib/flowSchedule.ts";
 import { useFlowTriggers } from "../../lib/flowTriggers.ts";
 import { useAssistants } from "../../lib/assistants.ts";
@@ -29,6 +29,7 @@ import { copyText } from "../menus/menuParts.ts";
 import { editFlow, runEntries } from "./flowsMenu.tsx";
 import { EntryPage } from "./EntryPage.tsx";
 import { RunsColumn } from "./RunsColumn.tsx";
+import { RunMark } from "./RunMark.tsx";
 import { useNow, useRuns } from "./useFlows.ts";
 import "./flows.css";
 
@@ -110,44 +111,50 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
     setBusy(true);
     void finishRun(root, r, action).finally(() => setBusy(false));
   };
-  const took = Math.floor(((r.endedAt ?? now.getTime()) - r.at) / 60_000);
   const changed = c?.changed ?? [];
   const link = r.where === "project";
+  const place = [
+    r.where === "copy" ? "In its own copy of the project." : "In the project folder.",
+    r.changes && r.changes !== "waiting" ? { applied: "You took its changes.", kept: `Its changes are kept as ${r.branch}.`, discarded: "You discarded its changes." }[r.changes] : r.where === "copy" ? (!live && !r.changes ? "It changed nothing, so the copy is gone." : "Your files stay as they are.") : live ? "It changes your files." : "",
+    live ? `It stops after ${plural(graph?.limit ?? LIMIT_DEFAULT, "minute")} of work.` : "",
+  ].filter(Boolean).join(" ");
   const undecided = !live && r.changes === "waiting";
   return (
     <div className="pv-fl" onContextMenu={(e) => openMenu(e, () => runEntries(root, r, graph, () => setDiscarding(true)), runName(r))}>
       <header className="pv-fl__head">
         <div className="pv-fl__title" tabIndex={0} data-menu="">
-          <h1>Run of {runName(r)}</h1>
+          <h1>{runName(r)}</h1>
           <p>
             <span data-state={r.state} className="pv-fl__state">
               {STATE_WORDS[r.state]}
             </span>{" "}
-            · {r.why} · {timeWords(new Date(r.at), now)} · {took < 1 ? "under a minute" : `${took} min`}
+            · {r.why} · {timeWords(new Date(r.at), now)} · {tookWords((r.endedAt ?? now.getTime()) - r.at)}
           </p>
+          <p title={live ? "Waiting for you or for something to happen doesn't count" : undefined}>{place}</p>
         </div>
-        {graph && (
-          <Button size="xs" variant="outline" onClick={() => editFlow(root, graph, r.scope)}>
-            Open flow
-          </Button>
-        )}
         {!live && (
           <Button size="xs" variant="outline" onClick={() => talkAbout(root, r)}>
-            Ask {ai} about it
+            <IconAgent size={13} /> Ask {ai} about it
+          </Button>
+        )}
+        {graph && (
+          <Button size="xs" variant="outline" onClick={() => editFlow(root, graph, r.scope)}>
+            <IconFlows size={13} /> Open flow
           </Button>
         )}
         {live && (
           <Button size="xs" variant="outline" color="diff.removed.fg" onClick={() => void stopLoop()}>
-            Stop
+            <IconStop size={13} /> Stop
           </Button>
         )}
       </header>
       <div className="pv-fl__cols">
         <div className="pv-fl__steps">
           {before.map((it, i) => (it.kind === "note" ? <p key={i} className="pv-fl__note">{it.text}</p> : null))}
+          {steps.length > 0 && <h2>Steps</h2>}
           <ol aria-label="Steps" aria-live="polite">
             {steps.map((s) => (
-              <Step key={s.key} s={s} ai={ai} last={s === steps.at(-1)} lanes={c?.lanes} link={link} draft={live && s === steps.at(-1) ? c?.draft : undefined} checking={live && s === steps.at(-1) ? c?.checking : undefined} />
+              <Step key={s.key} s={s} ai={ai} lanes={c?.lanes} link={link} draft={live && s === steps.at(-1) ? c?.draft : undefined} checking={live && s === steps.at(-1) ? c?.checking : undefined} />
             ))}
           </ol>
           {live && !steps.length && (
@@ -183,12 +190,8 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
             </div>
           )}
         </div>
+        {(changed.length > 0 || queued.length > 0) && (
         <aside aria-label="About this run" className="pv-fl__aside">
-          <section>
-            <h2>Works in</h2>
-            <p>{r.where === "copy" ? "Its own copy of the project" : "The project folder"}</p>
-            <p className="pv-fl__quiet">{r.changes && r.changes !== "waiting" ? { applied: "You took its changes.", kept: `Kept as ${r.branch}.`, discarded: "You discarded its changes." }[r.changes] : r.where === "copy" ? (!live && !r.changes ? "It changed nothing, so the copy is gone." : "Your files stay as they are.") : "It changes your files."}</p>
-          </section>
           {changed.length > 0 && (
             <section>
               <h2>Changed files</h2>
@@ -215,13 +218,6 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
               )}
             </section>
           )}
-          {live && (
-            <section>
-              <h2>Time</h2>
-              <p>Stops after {plural(graph?.limit ?? LIMIT_DEFAULT, "minute")} of work</p>
-              <p className="pv-fl__quiet">Waiting for you or for something to happen doesn't count.</p>
-            </section>
-          )}
           {queued.length > 0 && (
             <section>
               <h2>Waiting after this run</h2>
@@ -234,13 +230,14 @@ function Run({ root, r }: { root: string; r: FlowRun }) {
             </section>
           )}
         </aside>
+        )}
       </div>
       <DiscardConfirm open={discarding} title={`Discard what ${runName(r)} changed?`} body="Its copy of the project goes, with its branch. This can't be undone." onCancel={() => setDiscarding(false)} onConfirm={() => (setDiscarding(false), act("discard"))} />
     </div>
   );
 }
 
-function Step({ s, ai, last, lanes, link, draft, checking }: { s: RunStep; ai: string; last: boolean; lanes?: Record<string, Lane>; link: boolean; draft?: string; checking?: string }) {
+function Step({ s, ai, lanes, link, draft, checking }: { s: RunStep; ai: string; lanes?: Record<string, Lane>; link: boolean; draft?: string; checking?: string }) {
   const [open, setOpen] = useState(false);
   const activity = useAgent((a) => a.loopRun?.step === s.name && a.loopRun.phase === "wait");
   const said = s.items.findLast((it) => it.kind === "text");
@@ -251,14 +248,16 @@ function Step({ s, ai, last, lanes, link, draft, checking }: { s: RunStep; ai: s
   const words = waits ? "Needs you" : s.state === "working" ? (checking ?? s.detail ?? "Working") : s.detail;
   return (
     <li className="pv-fl-step" data-state={waits ? "waiting" : s.state} data-step={s.name}>
-      <span className="pv-fl-step__mark" aria-hidden>
-        {waits ? "?" : s.state === "working" ? <Spinner size="xs" /> : s.state === "done" ? <IconCheck size={13} /> : <IconClose size={13} />}
-      </span>
-      {!last && <span className="pv-fl-step__line" aria-hidden />}
+      <RunMark state={waits ? "waiting" : s.state} />
       <div className="pv-fl-step__body" data-path-room="">
-        <p className="pv-fl-step__name">
+        <div className="pv-fl-step__name">
           <b>{s.name}</b> {s.round > 1 && <span className="pv-fl__quiet">round {s.round} of {s.max}</span>} {words && <span className="pv-fl-step__words">{capital(words)}</span>}
-        </p>
+          {worked && (
+            <button type="button" className="pv-link pv-fl-step__more" aria-expanded={open} title={`Everything ${ai} did in this step`} onClick={() => setOpen((o) => !o)}>
+              {open ? "Show less" : "All it did"}
+            </button>
+          )}
+        </div>
         {!open && (draft || said?.kind === "text") && (
           <div className="pv-fl-step__said">
             <Markdown text={draft || (said?.kind === "text" ? said.text : "")} />
@@ -285,11 +284,6 @@ function Step({ s, ai, last, lanes, link, draft, checking }: { s: RunStep; ai: s
           <div className="pv-fl-step__all">
             <StepItems items={s.items.filter((it) => !cards.includes(it))} link={link} />
           </div>
-        )}
-        {worked && (
-          <button type="button" className="pv-fl__more" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
-            {open ? "Show less" : `Show everything ${ai} did`}
-          </button>
         )}
       </div>
     </li>

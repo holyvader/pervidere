@@ -216,20 +216,23 @@ try {
       const b = el.getBoundingClientRect();
       if (b.width > 0 && b.height > 0) past = Math.max(past, b.right - body.right);
     }
-    const pairs = [...document.querySelectorAll(".pv-gitlog__dmeta > *")].map((e) => e.tagName);
-    const meta = [...document.querySelectorAll(".pv-gitlog__dmeta dt")].map((dt) => {
-      const dd = dt.nextElementSibling;
-      const a = R(dt)!;
-      const b = R(dd);
-      return { label: (dt as HTMLElement).innerText, dd: dd?.tagName, same: !!b && Math.abs(a.top - b.top) <= 4 && b.left >= a.right && b.right <= body.right + 1 };
-    });
-    return { heads: heads.length, cells: cells.length, overlap, subjectW: Math.round(R(subject)!.width - (graph?.width ?? 0)), subjectText, past: Math.round(past), panelRight: Math.round(panel.right), win: window.innerWidth, scrollX: document.scrollingElement!.scrollLeft, bodyW: Math.round(body.width), layout: document.querySelector(".pv-gitlog__body")!.getAttribute("data-layout"), pairs, meta };
+    const meta = [...document.querySelectorAll(".pv-gitlog__dmeta > *")].map((e) => ({ text: (e as HTMLElement).innerText.trim(), top: Math.round(R(e)!.top + R(e)!.height / 2) }));
+    return { heads: heads.length, cells: cells.length, overlap, subjectW: Math.round(R(subject)!.width - (graph?.width ?? 0)), subjectText, past: Math.round(past), panelRight: Math.round(panel.right), win: window.innerWidth, scrollX: document.scrollingElement!.scrollLeft, bodyW: Math.round(body.width), layout: document.querySelector(".pv-gitlog__body")!.getAttribute("data-layout"), meta };
   }, plain);
   await shot("r2-workspace-1512");
   check(r2.layout === "side" && r2.heads === r2.cells && r2.overlap.every((o) => o >= 0.9), `R2 1512×982 (${r2.bodyW} px, ${r2.layout}): each header cell lines up with its column's cells (${r2.heads} headers, ${r2.cells} cells, overlap ${r2.overlap.map((o) => o.toFixed(2)).join(" ")})`);
   check(r2.subjectText.length > 0 && r2.subjectW > 100, `R2 the subject cell is filled ("${r2.subjectText}") and has ${r2.subjectW} px after the graph (> 100)`);
   check(r2.past <= 1 && r2.panelRight <= r2.win && r2.scrollX === 0, `R2 nothing of the Commit pane passes the workspace's right edge (${r2.past} px past), the workspace inside the window (${r2.panelRight} ≤ ${r2.win}), the window not scrolled (${r2.scrollX})`);
-  check(r2.meta.length >= 4 && r2.meta.every((m) => m.dd === "DD" && m.same) && r2.pairs.every((t, i) => t === (i % 2 ? "DD" : "DT")), `R2 the details' values sit on their labels' rows (${r2.meta.map((m) => `${m.label}:${m.same ? "ok" : "off"}`).join(", ")})`);
+  check(r2.meta.length === 3 && r2.meta.every((m) => m.text && Math.abs(m.top - r2.meta[0]!.top) <= 4), `R2 author, date and hash on one line (${r2.meta.map((m) => m.text).join(" · ")})`);
+  // the log's columns are hidden from the header's right-click, and back
+  await page.locator(".pv-gitlog__cols").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Author", exact: true }).click();
+  await page.waitForTimeout(150);
+  check((await page.locator(".pv-gitlog__col--author").count()) === 0, "right-click on the column header hides Author");
+  await page.locator(".pv-gitlog__cols").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Author", exact: true }).click();
+  await page.waitForTimeout(150);
+  check((await page.locator(".pv-gitlog__cols .pv-gitlog__col--author").count()) === 1, "and shows it again");
   // back: the panes' default widths (double-click the sashes)
   await sash(/^Resize the sidebar/).dblclick();
   await sash(/^Resize the left panel/).dblclick();
@@ -342,9 +345,10 @@ try {
   };
   await pick(fx.shas.D!);
   let text = await pane.innerText();
-  check(text.includes("Validate the login form") && text.includes("Bob Builder") && text.includes(fx.shas.D!), "F7.1 D's subject, author and full hash");
+  check(text.includes("Validate the login form") && text.includes("Bob Builder") && (await pane.locator(`[data-full-hash="${fx.shas.D}"]`).count()) === 1, "F7.1 D's subject, author and hash (whole in its tooltip)");
   check((await pane.locator(`[data-parent="${fx.shas.C}"]`).count()) === 1, "F7.1 the parent link to C");
-  const inBranches = (await pane.locator("[data-in-branches]").innerText()).replace(/\s+/g, " ");
+  const inEl = pane.locator("[data-in-branches]");
+  const inBranches = `${await inEl.getAttribute("title")}: ${(await inEl.innerText()).replace(/\s+/g, " ")}`;
   check(/In \d+ branches/.test(inBranches) && inBranches.includes("main") && inBranches.includes("feat/login"), `F7.1 ${inBranches}`);
   const gitFiles = gitIn("show", "--format=", "--name-only", fx.shas.D!).split("\n").filter(Boolean).sort();
   await page.getByRole("radio", { name: "Flat" }).click().catch(async () => page.getByText("Flat", { exact: true }).click());

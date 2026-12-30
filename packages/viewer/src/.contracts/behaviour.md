@@ -242,3 +242,4 @@ IDE-163 a program in the terminal is told of the open file or the lines you sele
 IDE-164 closing a chat, discarding its copy or turning its assistant off ends its program in the terminal
   tags: assistants
 IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
+IDE-171 a right-click on the Git log's column names hides and shows Author, Date and Hash, kept for next time; branch and tag names come after a commit's subject

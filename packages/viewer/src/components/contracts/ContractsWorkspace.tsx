@@ -1,11 +1,11 @@
-import { EmptyState, SegmentedControl, Spinner } from "@pervidere/design-system";
-import { IconAgent, IconContracts, IconOpen, IconPlay, IconTag } from "@pervidere/design-system/icons";
-import { type ContractNote, type SectionKind, tagKey } from "@pervidere/schema/contracts";
-import { type KeyboardEvent, type ReactNode, useMemo } from "react";
+import { ActionIconButton, Button, EmptyState, ItemRow, SegmentedControl, Spinner } from "@pervidere/design-system";
+import { IconAgent, IconChevronDown, IconChevronRight, IconClose, IconContracts, IconOpen, IconPlay, IconTag } from "@pervidere/design-system/icons";
+import { type ContractNote, type ProofState, type SectionKind, STATE_WORD, tagKey } from "@pervidere/schema/contracts";
+import { type KeyboardEvent, type ReactNode, type SyntheticEvent, useMemo, useState } from "react";
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
 import { checkAll, linesBy, listBy, moveReasons, pickFolder, pickLine, pickTag, recordKnown, runLines, searchFor, shownFolder, shownTag, useContracts, useContractViews } from "../../lib/contracts.ts";
-import { askText, askWhyText, checkText, countLine, evidence, explain, type Found, type FolderView, folderName, folderProblems, folderOfContract, type LineView, linesByTag, searchContracts, type TagGroup, tagGroups, withReasonsInline } from "../../lib/contractsView.ts";
+import { askText, askWhyText, checkText, countLine, countParts, evidence, explain, type Found, type FolderView, folderName, folderProblems, folderOfContract, type LineView, linesByTag, searchContracts, type TagGroup, tagGroups, holds, withReasonsInline } from "../../lib/contractsView.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
 import { useTests } from "../../lib/tests.ts";
 import { TicketText } from "../agent/TicketLink.tsx";
@@ -17,8 +17,9 @@ import { areaMenu, canAskWhy, canRecord, contractMenu, folderMenu, lineMenu, new
 import { useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { CantRunNote } from "./CantRunNote.tsx";
 import { ContractsDraft } from "./ContractsDraft.tsx";
-import { LineTickets } from "./LineTickets.tsx";
-import { StateBadge } from "./StateBadge.tsx";
+import { LineTicket, LineTickets } from "./LineTickets.tsx";
+import { StateBadge, StateIcon } from "./StateBadge.tsx";
+import { StatusIcon } from "../tests/StatusIcon.tsx";
 import { TagsDialog } from "./TagsDialog.tsx";
 import "../tests/tests.css";
 import "./contracts.css";
@@ -77,14 +78,14 @@ function SavedContracts() {
               description="A contract says in business words what a folder must do, such as “a payment can be processed only if the order is confirmed”. Tests and import checks prove it, line by line. It is a Markdown file in the folder's .contracts folder."
             >
               {canChangeFiles() && engine && (
-                <button type="button" className="pv-tests__btn" data-act="write" onClick={() => writeContracts("")}>
+                <Button size="xs" variant="outline" data-act="write" onClick={() => writeContracts("")}>
                   <IconAgent size={13} /> Write them with {nameOf(engine)}
-                </button>
+                </Button>
               )}
               {canChangeFiles() && (
-                <button type="button" className="pv-tests__btn" data-act="new-root" onClick={() => void newContract("")}>
+                <Button size="xs" variant="outline" data-act="new-root" onClick={() => void newContract("")}>
                   Start with an empty one
-                </button>
+                </Button>
               )}
               <p className="pv-ct__hint">For one folder, right-click it in the Explorer and choose New contract.</p>
             </EmptyState>
@@ -128,8 +129,9 @@ function SavedContracts() {
           </section>
         )}
         {byTag && (
+          <div className="pv-ct__by">
           <SegmentedControl
-            className="pv-ct__by"
+            look="line"
             label="Group the lines by"
             value={by}
             options={[
@@ -138,6 +140,7 @@ function SavedContracts() {
             ]}
             onValueChange={(x) => linesBy(x as typeof by)}
           />
+          </div>
         )}
         <CantRunNote lines={v.files.flatMap((f) => f.lines)} />
         <div role="listbox" aria-label="Contract lines" onKeyDown={onRowsKey}>
@@ -145,10 +148,10 @@ function SavedContracts() {
             <section key={file.file} className="pv-ct__file">
               <div className="pv-ct__title" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => contractMenu({ dir: v.folder.dir, file, lines }), file.title)}>
                 <h2>{file.title}</h2>
-                <button type="button" className="pv-tests__link" onClick={() => openInCode(file.file)}>
+                <Tags tags={file.tags} />
+                <button type="button" className="pv-link" title={`Open ${file.file}`} onClick={() => openInCode(file.file)}>
                   {file.file.split("/").pop()}
                 </button>
-                <Tags tags={file.tags} />
               </div>
               {file.intro && <p className="pv-ct__intro">{file.intro}</p>}
               {!lines.length && <p className="pv-ct__hint">Nothing written yet. Open the file and add a line such as “PAY-1 the order is confirmed” under Requires.</p>}
@@ -209,14 +212,12 @@ function TagPage({ g, file, picked }: { g: TagGroup; file?: string; picked?: Lin
       <header className="pv-ct__head">
         <div>
           <h1>{g.name}</h1>
-          <p className="pv-ct__quiet" aria-live="polite">
-            {countLine(g.counts)}
-          </p>
+          <Counts counts={g.counts} />
         </div>
         {tested.length > 0 && (
-          <button type="button" className="pv-tests__btn" data-act="run-tag" disabled={busy} onClick={() => void runLines(tested)}>
+          <Button size="xs" variant="outline" data-act="run-tag" disabled={busy} onClick={() => void runLines(tested)}>
             <IconPlay size={13} /> Run their tests
-          </button>
+          </Button>
         )}
       </header>
       {only.length > 0 && g.contracts.length > 1 && (
@@ -252,9 +253,9 @@ function Results({ found, query, picked }: { found: readonly Found[]; query: str
             {n ? `${n} found, in what the contracts say, how, why and their tickets` : "No contract says anything about it"}
           </p>
         </div>
-        <button type="button" className="pv-tests__btn" onClick={() => searchFor("")}>
+        <Button size="xs" variant="outline" onClick={() => searchFor("")}>
           Close the search
-        </button>
+        </Button>
       </header>
       <div role="listbox" aria-label="Lines found" onKeyDown={onRowsKey}>
         {found.map((f) => f.lines.length > 0 && <Rows key={f.dir} title={folderName(f.dir)} note={`${f.lines.length} ${f.lines.length === 1 ? "line" : "lines"}`} rows={f.lines} picked={picked} />)}
@@ -283,40 +284,95 @@ function Head({ v }: { v: FolderView }) {
     <header className="pv-ct__head">
       <div>
         <h1>{folderName(v.folder.dir)}</h1>
-        <p className="pv-ct__quiet" aria-live="polite">
-          {countLine(v.counts)}
-        </p>
+        <Counts counts={v.counts} />
       </div>
-      <button type="button" className="pv-tests__btn" data-act="check-all" disabled={checking || running} title="Checks every import rule again, then runs the linked tests of every contract" onClick={() => void checkAll()}>
+      <Button size="xs" variant="outline" data-act="check-all" disabled={checking || running} title="Checks every import rule again, then runs the linked tests of every contract" onClick={() => void checkAll()}>
         <IconPlay size={13} /> {checking ? "Checking…" : "Check all"}
-      </button>
+      </Button>
     </header>
   );
 }
 
+/** How the lines stand, each count in its colour. */
+function Counts({ counts }: { counts: Partial<Record<ProofState, number>> }) {
+  const parts = countParts(counts);
+  return (
+    <p className="pv-ct__counts" aria-live="polite" title={countLine(counts)}>
+      {parts.map((p) => (
+        <span key={p.text} data-tone={p.tone}>
+          {p.text}
+        </span>
+      ))}
+      {!parts.length && countLine(counts)}
+    </p>
+  );
+}
+
+const stop = (e: SyntheticEvent) => e.stopPropagation();
+
 /** `bare`: its title stands above already; `hide`: the tag it is all about. */
 function Rows({ title, note, rows, picked, bare, hide }: { title: string; note?: string; rows: LineView[]; picked?: LineView; bare?: true; hide?: string }) {
+  const [folded, setFolded] = useState(false);
+  // the picked line is never folded away
+  const open = !folded || rows.some((l) => l === picked);
+  const Chevron = open ? IconChevronDown : IconChevronRight;
   return (
     <div role="group" aria-label={title} className="pv-ct__group">
       {!bare && (
         <h3>
-          {title} <span>{note}</span>
+          <button type="button" className="pv-ct__fold" aria-expanded={open} onClick={() => setFolded(open)}>
+            <Chevron size={14} aria-hidden /> {title}
+            <span>{note}</span>
+          </button>
         </h3>
       )}
-      {rows.map((l) => (
-        <div key={l.key} role="option" aria-selected={l === picked} tabIndex={0} data-key={l.key} data-id={l.line.id} data-state={l.state} data-menu="" className="pv-ct__row" onClick={() => pickLine(l.key)} onDoubleClick={() => openLine(l)} onKeyDown={(e) => e.key === "Enter" && pickLine(l.key)} onContextMenu={(e) => openMenu(e, () => lineMenu(l), l.line.id)}>
-          <span className="pv-ct__id">{l.line.id}</span>
-          <span className="pv-ct__text">
-            {l.line.text}
-            {!!l.line.tickets?.length && <span className="pv-ct__quiet"> {l.line.tickets.map((t) => t.replace(/^https?:\/\/.*\/(?=[^/]+\/?$)/, "")).join(", ")}</span>}
-            {l.from !== undefined && <span className="pv-ct__quiet"> from {folderName(l.from).toLowerCase() === "whole project" ? "the whole project" : l.from}</span>}
-            <Tags tags={l.line.tags?.filter((t) => tagKey(t) !== hide)} />
-          </span>
-          <span className="pv-ct__proof">{evidence(l)}</span>
-          <StateBadge state={l.state} />
-        </div>
-      ))}
+      {open && rows.map((l) => <LineRow key={l.key} l={l} on={l === picked} hide={hide} />)}
     </div>
+  );
+}
+
+/** A rule: what it says; its ID, what proves it, where it comes from, its tickets; its tags at the end. */
+function LineRow({ l, on, hide }: { l: LineView; on: boolean; hide?: string }) {
+  const tags = l.line.tags?.filter((t) => tagKey(t) !== hide);
+  return (
+    <ItemRow
+      role="option"
+      aria-selected={on}
+      tabIndex={0}
+      data-key={l.key}
+      data-id={l.line.id}
+      data-state={l.state}
+      data-menu=""
+      className="pv-ct__row"
+      onClick={() => pickLine(l.key)}
+      onDoubleClick={() => openLine(l)}
+      onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && pickLine(l.key)}
+      onContextMenu={(e) => openMenu(e, () => lineMenu(l), l.line.id)}
+      icon={<StateIcon state={l.state} />}
+      title={
+        <span className="pv-item__cut" title={l.line.text}>
+          {l.line.text}
+        </span>
+      }
+      now={!holds(l.state) && <StateBadge state={l.state} icon={false} />}
+      facts={[
+        <span key="id">{l.line.id}</span>,
+        <span key="proof" className="pv-item__cut" title={evidence(l)}>
+          {evidence(l)}
+        </span>,
+        l.from !== undefined && (
+          <span key="from" className="pv-item__cut">
+            from {folderName(l.from).toLowerCase() === "whole project" ? "the whole project" : l.from}
+          </span>
+        ),
+        ...(l.line.tickets ?? []).map((t) => (
+          <span key={t} onClick={stop} onDoubleClick={stop}>
+            <LineTicket t={t} />
+          </span>
+        )),
+      ]}
+      end={!!tags?.length && <Tags tags={tags} />}
+    />
   );
 }
 
@@ -337,7 +393,7 @@ function Notes({ title, notes }: { title: string; notes: readonly ContractNote[]
   );
 }
 
-const TEST_WORD = { passed: "passed", failed: "failed", outdated: "passed before the last change", notrun: "not run", skipped: "skipped", running: "running" } as const;
+const TEST_WORD = { passed: "Passed", failed: "Failed", outdated: "Out of date", notrun: "Not run", skipped: "Skipped", running: "Running" } as const;
 
 /** The picked line: what it says, what its state means, the proof, and what to do about it. */
 function Detail({ v, found }: { v: LineView; found?: true }) {
@@ -351,12 +407,10 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
         <span className="pv-ct__id">{line.id}</span>
         <StateBadge state={v.state} />
         <span className="pv-tests__spacer" />
-        <button type="button" className="pv-tests__link" onClick={() => pickLine(undefined)}>
-          Close
-        </button>
+        <ActionIconButton label="Close" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => pickLine(undefined)} />
       </div>
       <h2>{line.text}</h2>
-      <p>{explain(v)}</p>
+      <p className="pv-ct__quiet">{explain(v)}</p>
       {v.exempt && <p>Reason: {v.exempt}</p>}
       {line.how && (
         <Block title="How it works">
@@ -382,7 +436,7 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
               const [word, ...rest] = s.split(" ");
               return (
                 <li key={i}>
-                  <b>{word}</b> {rest.join(" ")}
+                  <b>{word}</b> <span>{rest.join(" ")}</span>
                 </li>
               );
             })}
@@ -411,61 +465,74 @@ function Detail({ v, found }: { v: LineView; found?: true }) {
       )}
       {proof.tests.length > 0 && (
         <Block title={proof.tests.length === 1 ? "Its test" : "Its tests"}>
-          {proof.tests.map((t) => (
-            <button key={t.test.id} type="button" className="pv-ct__place" data-tone={t.state === "failed" || t.didntRun ? "broken" : undefined} data-menu="" onClick={() => openInCode(t.test.file, t.failedLine ?? t.test.line)} onContextMenu={(e) => openMenu(e, () => testMenu(t))}>
-              {t.test.titles.at(-1)}
-              <span className="pv-ct__quiet">
-                {t.test.file.split("/").pop()}
-                {(t.failedLine ?? t.test.line) ? `:${t.failedLine ?? t.test.line}` : ""} · {t.didntRun ? "couldn't run" : t.old ? "failed before the last change" : TEST_WORD[t.state]}
-              </span>
-              {(t.state === "failed" || t.didntRun) && t.message && <pre>{t.message}</pre>}
-            </button>
-          ))}
+          {proof.tests.map((t) => {
+            const bad = t.state === "failed" || t.didntRun;
+            const line = t.failedLine ?? t.test.line;
+            const open = () => openInCode(t.test.file, line);
+            return (
+              <div key={t.test.id}>
+                <ItemRow
+                  role="button"
+                  tabIndex={0}
+                  className="pv-ct__place"
+                  data-menu=""
+                  title={<span className="pv-item__cut">{t.test.titles.at(-1)}</span>}
+                  icon={<StatusIcon status={t.didntRun ? "error" : t.state === "outdated" ? "passed" : t.state} stale={t.state === "outdated" || t.old} />}
+                  now={(bad || t.state === "running" || t.state === "notrun" || t.state === "skipped") && <span className="pv-ct__badge" data-tone={bad ? "broken" : undefined}>{t.didntRun ? "Couldn't run" : t.old ? "Failed before the last change" : TEST_WORD[t.state]}</span>}
+                  facts={[`${t.test.file.split("/").pop()}${line ? `:${line}` : ""}`, t.state === "outdated" && "passed before the last change"]}
+                  onClick={open}
+                  onKeyDown={(e) => e.key === "Enter" && open()}
+                  onContextMenu={(e) => openMenu(e, () => testMenu(t))}
+                />
+                {bad && t.message && <pre className="pv-ct__msg">{t.message}</pre>}
+              </div>
+            );
+          })}
         </Block>
       )}
       <div className="pv-ct__acts">
         {proof.tests.length > 0 && (
-          <button type="button" className="pv-tests__btn" data-act="run-line" disabled={busy} onClick={() => void runLines([v])}>
+          <Button size="xs" variant="outline" data-act="run-line" disabled={busy} onClick={() => void runLines([v])}>
             <IconPlay size={13} /> {proof.tests.length === 1 ? "Run its test" : "Run its tests"}
-          </button>
+          </Button>
         )}
         {ask && (
-          <button type="button" className="pv-tests__btn" data-act="ask-line" onClick={() => askClaudeAbout(askText(v))}>
+          <Button size="xs" variant="outline" data-act="ask-line" onClick={() => askClaudeAbout(askText(v))}>
             <IconAgent size={13} /> Ask {nameOf(engine)} to {v.state === "broken" ? "fix it" : "write the test"}
-          </button>
+          </Button>
         )}
         {engine && canAskWhy(v) && (
-          <button type="button" className="pv-tests__btn" data-act="ask-why" title={`${nameOf(engine)} looks in the git history and the docs, and writes the reason under the line`} onClick={() => askClaudeAbout(askWhyText(v))}>
+          <Button size="xs" variant="outline" data-act="ask-why" title={`${nameOf(engine)} looks in the git history and the docs, and writes the reason under the line`} onClick={() => askClaudeAbout(askWhyText(v))}>
             <IconAgent size={13} /> Ask {nameOf(engine)} why
-          </button>
+          </Button>
         )}
         {canChangeFiles() && v.from === undefined && (
-          <button type="button" className="pv-tests__btn" data-act="tag-line" onClick={() => tagLine(v)}>
+          <Button size="xs" variant="outline" data-act="tag-line" onClick={() => tagLine(v)}>
             <IconTag size={13} /> Tags
-          </button>
+          </Button>
         )}
         {canRecord(v) && !v.exempt && (
-          <button type="button" className="pv-tests__btn" data-act="record-known" title="Writes these imports into the contract. Only new ones break the rule then." onClick={() => void recordKnown(v)}>
+          <Button size="xs" variant="outline" data-act="record-known" title="Writes these imports into the contract. Only new ones break the rule then." onClick={() => void recordKnown(v)}>
             Record as known
-          </button>
+          </Button>
         )}
-        <button type="button" className="pv-tests__btn" data-act="open-line" onClick={() => openLine(v)}>
+        <Button size="xs" variant="outline" data-act="open-line" onClick={() => openLine(v)}>
           <IconOpen size={13} /> Open in the contract
-        </button>
+        </Button>
         {line.why && (
-          <button type="button" className="pv-tests__btn" data-act="open-why" onClick={() => openInCode(line.why!.file, line.why!.line)}>
+          <Button size="xs" variant="outline" data-act="open-why" onClick={() => openInCode(line.why!.file, line.why!.line)}>
             <IconOpen size={13} /> Open its reason
-          </button>
+          </Button>
         )}
         {found && (
-          <button type="button" className="pv-tests__btn" data-act="show-folder" onClick={() => (listBy("folders"), pickFolder(folderOfContract(v.file)), pickLine(v.key))}>
+          <Button size="xs" variant="outline" data-act="show-folder" onClick={() => (listBy("folders"), pickFolder(folderOfContract(v.file)), pickLine(v.key))}>
             Show in its contract
-          </button>
+          </Button>
         )}
         {v.from !== undefined && (
-          <button type="button" className="pv-tests__btn" onClick={() => (pickFolder(v.from!), pickLine(`${v.file}#${line.id}`))}>
+          <Button size="xs" variant="outline" onClick={() => (pickFolder(v.from!), pickLine(`${v.file}#${line.id}`))}>
             Show in {folderName(v.from)}
-          </button>
+          </Button>
         )}
       </div>
     </aside>

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.162
+- Better: A calmer Git log, Tests, Contracts and Agents & flows (#288)
+  What is fine is a green icon; only what is wrong, isn't proven or waits for you has a word, in its colour.
+  Run, Debug, Compare and the other buttons stand over the details, and a file and line is a link.
+  Right-click the Git log's column names to hide Author, Date or Hash.
+
 ## 0.8.161
 - Better: Calmer text, Files and Projects (#286)
   Four text sizes instead of some thirty, and no titles in capitals only.

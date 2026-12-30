@@ -105,7 +105,7 @@ function FolderRow({ v, picked, problems }: { v: FolderView; picked: boolean; pr
           ⚠ {problems}
         </span>
       )}
-      {h && <StateBadge state={h.state} text={h.text} />}
+      {h && <StateBadge state={h.state} text={h.text} quiet />}
     </div>
   );
 }
@@ -118,7 +118,7 @@ function Tag({ g, picked, file, first }: { g: TagGroup; picked: boolean; file?: 
     <div role="group" aria-label={g.name} className="pv-ct-side__tag">
       <div role="option" aria-selected={whole} tabIndex={whole || first ? 0 : -1} data-tag={g.key} data-menu="" className="pv-ct-side__row" data-quiet={g.key ? undefined : ""} onClick={() => (closeDraft(), pickTag(g.key))} onContextMenu={(e) => openMenu(e, () => tagMenu(g), g.name)}>
         <span className="pv-ct-side__name">{g.name}</span>
-        {h && <StateBadge state={h.state} text={h.text} />}
+        {h && <StateBadge state={h.state} text={h.text} quiet />}
       </div>
       {g.contracts.map((c) => (
         <TagContract key={c.file.file} c={c} tag={g.key} picked={picked && c.file.file === file} />

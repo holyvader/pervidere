@@ -1,6 +1,6 @@
 import { useEngine } from "../../lib/agent.ts";
 import { nameOf } from "../../lib/assistants.ts";
-import { ActionIconButton, EmptyState } from "@pervidere/design-system";
+import { ActionIconButton, Button, EmptyState } from "@pervidere/design-system";
 import { IconAgent, IconCopy, IconDebug, IconOpen, IconPlay } from "@pervidere/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult } from "@pervidere/schema/tests";
 import { useEffect, useMemo, useState } from "react";
@@ -40,7 +40,7 @@ function usePicked(): { pkg?: TestPackage; file?: TestFile; node?: TestNode } {
   }, [picked, info, c]);
 }
 
-/** The Tests workspace's main area (F4): Result · Output, the command line on the right. */
+/** The Tests workspace's main area (F4): Result · Output · Coverage, and what can be done with the picked test on the right of the same bar. */
 export function TestsWorkspace() {
   const tab = useTests((s) => s.tab);
   const run = useTests((s) => s.run);
@@ -52,20 +52,15 @@ export function TestsWorkspace() {
   ];
   return (
     <div className="pv-testsws" data-testid="tests-workspace">
-      {/* the strip's gaps and the Copy button (R3): Result · Output │ Copy command line; data-menu: ⇧F10 on the button */}
+      {/* the strip's gaps and the Copy button (R3): the views │ Copy command line; data-menu: ⇧F10 on a button */}
       <div className="pv-testsws__tabs" role="tablist" aria-label="Test detail" data-menu="" onContextMenu={menuOn(() => detailTabsMenu(tab, run?.command))}>
         {tabs.map((t) => (
-          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="pv-testsws__tab" onClick={() => setTestsTab(t.id)} onContextMenu={(e) => openMenu(e, () => tabMenu(t.id))}>
+          <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className="pv-line" onClick={() => setTestsTab(t.id)} onContextMenu={(e) => openMenu(e, () => tabMenu(t.id))}>
             {t.label}
           </button>
         ))}
         <span className="pv-tests__spacer" />
-        {run && (
-          <span className="pv-testsws__cmd" title={run.command} data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "copy-command", label: "Copy command line", onSelect: () => copyText(run.command, "the command line") }])}>
-            {run.command}
-          </span>
-        )}
-        {run && <ActionIconButton label="Copy the command line" icon={<IconCopy />} size="2xs" color="fg.subtle" onClick={() => copyText(run.command, "the command line")} />}
+        <Actions />
       </div>
       {tab === "result" ? (
         <ResultPane />
@@ -73,6 +68,13 @@ export function TestsWorkspace() {
         <CoverageTab />
       ) : (
         <div className="pv-testsws__output">
+          {run && (
+            // what was run, as the output's first line
+            <div className="pv-testsws__cmd" data-menu="" tabIndex={-1} onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "copy-command", label: "Copy command line", onSelect: () => copyText(run.command, "the command line") }])}>
+              <span title={run.command}>{run.command}</span>
+              <ActionIconButton label="Copy the command line" icon={<IconCopy />} size="2xs" color="fg.subtle" onClick={() => copyText(run.command, "the command line")} />
+            </div>
+          )}
           <RunLog
             log={output}
             label="Test output"
@@ -112,9 +114,9 @@ function ResultPane() {
     <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu(undefined))}>
       <EmptyState title={empty.title} description={empty.description}>
         {empty.run && (
-          <button type="button" className="pv-tests__btn" data-act="empty-run" onClick={() => void runAll()}>
+          <Button size="xs" variant="outline" data-act="empty-run" onClick={() => void runAll()}>
             <IconPlay size={13} /> Run
-          </button>
+          </Button>
         )}
       </EmptyState>
     </div>
@@ -148,26 +150,49 @@ function TestTable({ rows }: { rows: { key: string; name: string; status: Return
   );
 }
 
-function Actions({ file, node, result }: { file: TestFile; node?: TestNode; result?: TestResult }) {
+/** What the picked test (or file) offers, in the bar: Run · Debug · Open test · Ask to fix when it failed. */
+function Actions() {
+  const { file, node } = usePicked();
+  const c = useRunCtx();
   const engine = useEngine();
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
+  if (!file) return null;
+  const result = node && c.results[node.id];
   const why = busy ? "A run is in progress" : undefined;
+  const canDebug = canDebugPackage(file.package);
   return (
     <div className="pv-testsws__acts">
-      <button type="button" className="pv-tests__btn" data-act="detail-run" disabled={busy} title={why ?? "Run"} onClick={() => void (node ? runNodes([node.id]) : runFiles([file.file]))}>
-        <IconPlay size={13} /> Run
-      </button>
-      <button type="button" className="pv-tests__btn" data-act="detail-debug" disabled={busy || !canDebugPackage(file.package)} title={why ?? (canDebugPackage(file.package) ? "Debug: stops at your breakpoints" : (packageOfFile(useTests.getState().info, file)?.debugNote?.why ?? "This runner can't be debugged from here yet"))} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
-        <IconDebug size={13} /> Debug
-      </button>
-      <button type="button" className="pv-tests__btn" data-act="open-test" onClick={() => openInCode(file.file, node?.line)}>
-        <IconOpen size={13} /> Open test
-      </button>
+      <Button size="xs" variant="outline" data-act="detail-run" disabled={busy} title={why ?? "Run"} onClick={() => void (node ? runNodes([node.id]) : runFiles([file.file]))}>
+        <IconPlay size={13} /> <span>Run</span>
+      </Button>
+      <Button size="xs" variant="outline" data-act="detail-debug" disabled={busy || !canDebug} title={why ?? (canDebug ? "Debug: stops at your breakpoints" : (packageOfFile(useTests.getState().info, file)?.debugNote?.why ?? "This runner can't be debugged from here yet"))} onClick={() => void (node ? runNodes([node.id], "debug") : runFiles([file.file], "debug"))}>
+        <IconDebug size={13} /> <span>Debug</span>
+      </Button>
+      <Button size="xs" variant="outline" data-act="open-test" title="Open test" onClick={() => openInCode(file.file, node?.line)}>
+        <IconOpen size={13} /> <span>Open test</span>
+      </Button>
       {result?.status === "failed" && engine && (
-        <button type="button" className="pv-tests__btn" data-act="ask-fix" onClick={() => askClaudeAbout(failureText(result))}>
-          <IconAgent size={13} /> Ask {nameOf(engine)} to fix
-        </button>
+        <Button size="xs" variant="outline" data-act="ask-fix" title={`Ask ${nameOf(engine)} to fix`} onClick={() => askClaudeAbout(failureText(result))}>
+          <IconAgent size={13} /> <span>Ask {nameOf(engine)} to fix</span>
+        </Button>
       )}
+    </div>
+  );
+}
+
+/** What is looked at: its result as an icon, the name, a word only when something is wrong; where it is and how long it took below. */
+function DetailHead({ name, status, where, ms }: { name: string; status: ReturnType<typeof nodeStatus>; where: string; ms?: number }) {
+  const word = STATUS_WORD[status];
+  return (
+    <div className="pv-testsws__head">
+      <StatusIcon status={status} />
+      <span className="pv-testsws__title">{name}</span>
+      {status !== "passed" && (
+        <span className="pv-testsws__status" data-st={status}>
+          {word[0]!.toUpperCase() + word.slice(1)}
+        </span>
+      )}
+      <span className="pv-testsws__where">{[where, dur(ms)].filter(Boolean).join(" · ")}</span>
     </div>
   );
 }
@@ -178,15 +203,7 @@ function NodeDetail({ file, node, c }: { file: TestFile; node: TestNode; c: RunC
   const command = c.run?.command;
   return (
     <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file, node, ...(result ? { result } : {}) }, command))}>
-      <div className="pv-testsws__crumbs">{crumbs(file.file, node.titles).join(" › ")} ›</div>
-      <div className="pv-testsws__head">
-        <span className="pv-testsws__title">{node.title}</span>
-        <span className="pv-testsws__status" data-st={status}>
-          <StatusIcon status={status} /> {STATUS_WORD[status][0]!.toUpperCase() + STATUS_WORD[status].slice(1)}
-        </span>
-        {result?.durationMs !== undefined && <span className="pv-tests__dim">{dur(result.durationMs)}</span>}
-      </div>
-      <Actions file={file} node={node} {...(result ? { result } : {})} />
+      <DetailHead name={node.title} status={status} where={crumbs(file.file, node.titles).join(" › ")} {...(result?.durationMs !== undefined ? { ms: result.durationMs } : {})} />
       {status === "running" && <div className="pv-tests__dim">Running…</div>}
       {node.kind === "suite" || node.children?.length ? (
         <TestTable rows={(node.children ?? []).map((k) => ({ key: k.id, name: k.title, status: nodeStatus(k, file.file, c), ms: c.results[k.id]?.durationMs }))} />
@@ -213,13 +230,7 @@ function FileDetail({ file, c }: { file: TestFile; c: RunCtx }) {
   walk(fv.nodes, []);
   return (
     <div className="pv-testsws__detail" data-menu="" tabIndex={-1} onContextMenu={menuOn(() => detailMenu({ file }, run?.command))}>
-      <div className="pv-testsws__head">
-        <span className="pv-testsws__title">{file.file.split("/").pop()}</span>
-        <span className="pv-testsws__status" data-st={fv.status}>
-          <StatusIcon status={fv.status} /> {STATUS_WORD[fv.status]}
-        </span>
-      </div>
-      <Actions file={file} />
+      <DetailHead name={file.file.split("/").pop()!} status={fv.status} where={file.file} {...(fr?.durationMs !== undefined ? { ms: fr.durationMs } : {})} />
       {crashed && (
         <div className="pv-testsws__crash">
           {run!.note ?? "The run crashed"} ·{" "}
@@ -261,15 +272,19 @@ function ErrorView({ e }: { e: TestError }) {
           </tbody>
         </table>
       )}
-      {e.frames.length > 0 && <div className="pv-testsws__h">Stack</div>}
-      {(showOther ? e.frames : own).map((f, i) => (
-        <FrameRow key={i} f={f} />
-      ))}
-      {other > 0 && (
-        <button type="button" className="pv-tests__link" onClick={() => setShowOther(!showOther)}>
-          {showOther ? "▾" : "▸"} {other} {other === 1 ? "frame" : "frames"} in node_modules
-        </button>
+      {e.frames.length > 0 && (
+        <div className="pv-testsws__h">
+          <span>Where</span>
+          {other > 0 && (
+            <button type="button" className="pv-tests__link" aria-expanded={showOther} onClick={() => setShowOther(!showOther)}>
+              {showOther ? "Hide" : own.length ? `${other} more` : other} in node_modules
+            </button>
+          )}
+        </div>
       )}
+      {(showOther ? e.frames : own).map((f, i) => (
+        <FrameRow key={`${f.file}:${f.line}:${i}`} f={f} first={f === own[0]} />
+      ))}
     </div>
   );
 }
@@ -277,8 +292,9 @@ function ErrorView({ e }: { e: TestError }) {
 // snippet sources, read once per file until something is written (then read again: N4)
 const sources = new Map<string, Promise<string>>();
 let sourcesWritten: unknown;
-function FrameRow({ f }: { f: TestFrame }) {
-  const [open, setOpen] = useState(false);
+/** A place in the stack: its name opens it at the line, the row shows its code (the first one's is open). */
+function FrameRow({ f, first }: { f: TestFrame; first: boolean }) {
+  const [open, setOpen] = useState(first);
   const [text, setText] = useState<string>();
   const root = useExplorer((s) => s.snapshot?.rootDir);
   useEffect(() => {
@@ -304,16 +320,17 @@ function FrameRow({ f }: { f: TestFrame }) {
   const toggle = () => f.own && setOpen(!open);
   return (
     <div className="pv-testsws__frame" data-own={f.own || undefined}>
-      <div className="pv-testsws__frame-row" data-menu="" tabIndex={0} onClick={toggle} onKeyDown={(e) => e.key === "Enter" && toggle()} onContextMenu={(e) => openMenu(e, () => frameMenu(f, open, toggle))}>
+      <div className="pv-testsws__frame-row" data-menu="" tabIndex={0} onClick={toggle} onKeyDown={(e) => e.key === "Enter" && e.target === e.currentTarget && toggle()} aria-expanded={f.own ? open : undefined} onContextMenu={(e) => openMenu(e, () => frameMenu(f, open, toggle))}>
         <span className="pv-testsws__frame-at">
-          {f.file}:{f.line}
+          {f.own ? (
+            <button type="button" className="pv-link" data-act="open-at" title="Open at line" onClick={(e) => (e.stopPropagation(), openInCode(f.file, f.line))}>
+              {f.file}:{f.line}
+            </button>
+          ) : (
+            `${f.file}:${f.line}`
+          )}
           {f.fn ? <span className="pv-tests__dim"> in {f.fn}</span> : null}
         </span>
-        {f.own && (
-          <button type="button" className="pv-tests__btn" data-act="open-at" onClick={(e) => (e.stopPropagation(), openInCode(f.file, f.line))}>
-            Open at line
-          </button>
-        )}
       </div>
       {open && text !== undefined && (
         <pre className="pv-testsws__snippet">

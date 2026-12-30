@@ -93,6 +93,18 @@ export function countLine(counts: Partial<Record<ProofState, number>>): string {
   return parts.join(" · ") || "Nothing written yet";
 }
 
+/** Tested or checked: nothing to look at. */
+export const holds = (s: ProofState) => HELD.has(s);
+
+/** The page's summary: how many hold (tested and checked together), then what there is to look at, each in its colour. */
+export function countParts(counts: Partial<Record<ProofState, number>>): { tone: (typeof TONE)[ProofState]; text: string }[] {
+  const held = (counts.tested ?? 0) + (counts.checked ?? 0);
+  return [
+    ...(held ? [{ tone: "held" as const, text: `${held} ${held === 1 ? "holds" : "hold"}` }] : []),
+    ...STATE_ORDER.filter((s) => counts[s] && !HELD.has(s)).map((s) => ({ tone: TONE[s], text: `${counts[s]} ${STATE_WORD[s].toLowerCase()}` })),
+  ];
+}
+
 /** The one thing a folder's row says: its worst state with a count, or how many lines hold. */
 export function headline(counts: Partial<Record<ProofState, number>>): { state: ProofState; text: string } | undefined {
   const total = sum(counts);

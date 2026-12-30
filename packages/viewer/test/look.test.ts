@@ -98,6 +98,30 @@ test("LOOK-R27 every tree and list of changed files gives the name its change's 
   for (const c of ["added", "changed", "removed"]) expect(css).toContain(`.pv-tree__name[data-change="${c}"] { color: var(--chakra-colors-diff-${c}-fg);`);
 });
 
+test("LOOK-R31 good news is an icon alone, the rest has a word", async () => {
+  const { StateBadge, StateIcon } = await import("../src/components/contracts/StateBadge.tsx");
+  const text = (state: "tested" | "noproof" | "broken") => renderToStaticMarkup(createElement(StateBadge, { state, quiet: true })).replace(/<[^>]+>/g, "").trim();
+  expect([text("tested"), text("noproof"), text("broken")]).toEqual(["", "No proof", "Broken"]);
+  // told apart by shape too
+  const shape = (state: "tested" | "noproof" | "broken") => renderToStaticMarkup(createElement(StateIcon, { state })).replace(/aria-label="[^"]*"|data-tone="[^"]*"/g, "");
+  expect(new Set([shape("tested"), shape("noproof"), shape("broken")]).size).toBe(3);
+  const src = (f: string) => sources.find((s) => s.file.endsWith(`components/${f}`))!.text;
+  expect(src("tests/TestsWorkspace.tsx")).toContain('{status !== "passed" && (');
+  expect(src("contracts/ContractsWorkspace.tsx")).toContain("now={!holds(l.state) &&");
+  expect(src("flows/RunsColumn.tsx")).toContain('r.state === "passed" ? undefined : STATE_WORDS[r.state]');
+});
+
+test("LOOK-R32 what can be done stands over the details", () => {
+  const before = (f: string, a: string, b: string) => {
+    const s = sources.find((x) => x.file.endsWith(`components/${f}`))!.text;
+    expect(s.includes(a) && s.includes(b), `${f}: ${a}, ${b}`).toBe(true);
+    expect(s.indexOf(a), f).toBeLessThan(s.indexOf(b));
+  };
+  before("tests/TestsWorkspace.tsx", "<Actions />", "<ResultPane />");
+  before("gitlog/CommitPane.tsx", "pv-gitlog__dactions", "<CommitFiles");
+  before("flows/FlowsWorkspace.tsx", "Open flow", "pv-fl__cols");
+});
+
 test("IDE-86 what stands on the code's ground is in the code's font", () => {
   // a CSS rule, and a style object or an element's props on one line, that takes the ground and the app's `mono`
   const rules = (text: string) => [...text.matchAll(/\{([^{}]*)\}/g)].filter((m) => /syntax-bg|--pv-ed-bg/.test(m[1]!) && m[1]!.includes("fonts-mono")).length;

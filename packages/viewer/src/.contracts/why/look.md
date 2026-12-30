@@ -75,3 +75,11 @@ tickets: #286
 ## LOOK-R30 a table in a panel is never wider than the panel and never scrolls sideways: when its columns don't fit, each row is stacked, its first column over the others with their names, and it goes back to columns when there is room
 Bart (2026-12-30), on a tickets panel whose Priority column was cut by the panel's edge: "the content cannot be wider than wrapper". A side panel is narrow and its table's columns are chosen by a recipe, so they often won't fit; scrolling sideways hides columns without saying so, and squeezing every column cuts every value. Stacked rows keep every value in sight at any width.
 tickets: #280
+
+## LOOK-R31 a result that is good is a green icon alone in Tests, Contracts and Agents & flows; what is wrong, isn't proven, runs or waits for you has one word at the right, in its colour
+Bart (2026-12-30) asked for a UI that is less dense and easy to read. "Tested", "Passed" and "Checked" stood on almost every row, so the one row that needed a look was hard to find; colour alone would leave out who can't tell green from red, so the icons differ too
+tickets: #288
+
+## LOOK-R32 what can be done with the test, commit or run on screen is a row of named buttons beside its name or over its details, never at the end of them
+Bart (2026-12-30): "buttons must be above changes". Under a long failure or a long file list they were off the screen
+tickets: #288

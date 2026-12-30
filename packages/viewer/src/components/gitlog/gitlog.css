@@ -54,7 +54,7 @@
 .pv-gitlog__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* the log grid */
-.pv-gitlog__cols { display: flex; align-items: stretch; height: calc(22px * var(--pv-text-scale, 1)); flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); font-weight: 600; user-select: none; }
+.pv-gitlog__cols { display: flex; align-items: stretch; height: var(--pv-row-h); flex-shrink: 0; border-bottom: 1px solid var(--chakra-colors-border-muted); color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); font-weight: 600; user-select: none; }
 .pv-gitlog__col { position: relative; display: flex; align-items: center; padding: 0 8px; white-space: nowrap; overflow: hidden; }
 .pv-gitlog__col-grip { position: absolute; top: 0; bottom: 0; right: -3px; width: 6px; cursor: col-resize; z-index: 1; }
 .pv-gitlog__col-grip:hover, .pv-gitlog__col-grip[data-dragging] { background: var(--chakra-colors-selection-solid); opacity: 0.6; }
@@ -68,7 +68,7 @@
 @keyframes pv-gitlog-flash { from { background: var(--chakra-colors-selection-row-bg); } }
 .pv-gitlog__cell { overflow: hidden; text-overflow: ellipsis; padding: 0 8px; flex-shrink: 0; }
 /* overflow: a narrow log (docked, Commit pane open) clips here, never over the next column (re-check N1) */
-.pv-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 4px; height: 100%; overflow: hidden; }
+.pv-gitlog__subject { display: flex; align-items: center; flex: 1; min-width: 0; padding: 0 8px 0 0; gap: 6px; height: 100%; overflow: hidden; }
 .pv-gitlog__subject-text { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
 .pv-gitlog__row[data-merge] .pv-gitlog__subject-text { color: var(--chakra-colors-fg-subtle); }
 .pv-gitlog__author, .pv-gitlog__date { color: var(--chakra-colors-fg-muted); }
@@ -89,8 +89,8 @@
 /* ref pills */
 .pv-gitlog__pill { all: unset; display: inline-flex; align-items: center; gap: 3px; height: calc(18px * var(--pv-text-scale, 1)); padding: 0 5px; border-radius: 4px; border: 1px solid var(--chakra-colors-border-emphasized); font-size: var(--pv-text-note); font-family: var(--chakra-fonts-mono); white-space: nowrap; flex-shrink: 0; cursor: default; max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
 .pv-gitlog__pill-label { overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-/* in a log row the chips give way like the subject does: they truncate with an ellipsis (title = full name) */
-.pv-gitlog__subject > .pv-gitlog__pill { flex-shrink: 1; min-width: 0; }
+/* in a log row, after the subject, the chips give way first: they truncate with an ellipsis (title = full name) */
+.pv-gitlog__subject > .pv-gitlog__pill { flex-shrink: 3; min-width: 32px; }
 .pv-gitlog__pill:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .pv-gitlog__pill[data-kind="head"] { font-weight: 700; }
 .pv-gitlog__pill[data-kind="remote"] { color: var(--chakra-colors-fg-subtle); border-style: dashed; }
@@ -154,14 +154,16 @@
 .pv-gitlog__details { height: 100%; display: flex; flex-direction: column; min-height: 0; min-width: 0; outline: none; }
 .pv-gitlog__details:focus-visible { box-shadow: inset 0 0 0 1.5px var(--chakra-colors-selection-solid); }
 .pv-gitlog__dhead { padding: 10px 12px 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); display: flex; flex-direction: column; gap: 6px; user-select: text; }
-.pv-gitlog__dsubject { font-weight: 600; font-size: var(--pv-text-body); line-height: 1.35; overflow-wrap: anywhere; }
+.pv-gitlog__dsubject { padding-right: 24px; font-weight: 600; font-size: var(--pv-text-head); line-height: 1.35; overflow-wrap: anywhere; }
 .pv-gitlog__dbody { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--chakra-colors-fg-muted); line-height: 1.45; margin: 0; font: inherit; }
-/* labels as wide as the widest label, values take the rest and may shrink (never an auto column
-   that grows to a value's chips and pushes the values off the pane) */
-.pv-gitlog__dmeta { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 2px 10px; color: var(--chakra-colors-fg-muted); align-items: baseline; }
-.pv-gitlog__dmeta .pv-gitlog__pill { max-width: 100%; }
-.pv-gitlog__dmeta dt { color: var(--chakra-colors-fg-subtle); }
-.pv-gitlog__dmeta dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
+.pv-gitlog__dmeta { display: flex; align-items: center; min-width: 0; color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); white-space: nowrap; }
+.pv-gitlog__dmeta > span + span::before { content: "·"; margin: 0 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-gitlog__dauthor { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-gitlog__dhash { display: inline-flex; align-items: center; flex: none; }
+.pv-gitlog__dwhere { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; min-width: 0; color: var(--chakra-colors-fg-muted); font-size: var(--pv-text-note); }
+.pv-gitlog__dwhere > span:not(.pv-gitlog__pill, .pv-gitlog__dafter) { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.pv-gitlog__dwhere .pv-gitlog__pill { flex-shrink: 1; min-width: 0; }
+.pv-gitlog__dafter { display: inline-flex; gap: 6px; margin-left: auto; white-space: nowrap; }
 .pv-gitlog__link { all: unset; cursor: pointer; font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); color: var(--chakra-colors-accent-fg, var(--chakra-colors-fg)); text-decoration: underline; text-decoration-color: var(--chakra-colors-border-emphasized); }
 .pv-gitlog__link:hover { text-decoration-color: currentColor; }
 .pv-gitlog__link:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
@@ -169,7 +171,9 @@
 .pv-gitlog__dactions { display: flex; gap: 6px; flex-wrap: wrap; padding-top: 2px; }
 .pv-gitlog__files { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
 .pv-gitlog__fwrap { display: flex; flex-direction: column; flex: 1; min-height: 0; min-width: 0; }
-.pv-gitlog__fhead { display: flex; align-items: center; gap: 8px; padding: 6px 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }
+.pv-gitlog__fhead b { color: var(--chakra-colors-fg); font-weight: 600; }
+.pv-gitlog__fswitch { display: inline-flex; align-self: stretch; margin-left: auto; }
+.pv-gitlog__fhead { display: flex; align-items: center; gap: 8px; min-height: var(--pv-bar-h); padding: 0 12px; color: var(--chakra-colors-fg-subtle); border-bottom: 1px solid var(--chakra-colors-border-muted); flex-wrap: wrap; }
 .pv-gitlog__flist { overflow: auto; flex: 1; min-height: 60px; outline: none; }
 .pv-gitlog__frow { display: flex; align-items: center; gap: 6px; height: var(--gl-trow); padding-right: 10px; white-space: nowrap; cursor: default; }
 .pv-gitlog__frow:hover { background: var(--chakra-colors-bg-subtle); }
@@ -183,6 +187,10 @@
 .pv-gitlog__fletter[data-s="added"], .pv-gitlog__fletter[data-s="untracked"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-gitlog__fletter[data-s="deleted"] { color: var(--chakra-colors-diff-removed-fg); }
 .pv-gitlog__fname { font-family: var(--chakra-fonts-mono); font-size: var(--gl-mono); overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.pv-gitlog__fname[data-change="added"] { color: var(--chakra-colors-diff-added-fg); }
+.pv-gitlog__fname[data-change="changed"] { color: var(--chakra-colors-diff-changed-fg); }
+.pv-gitlog__fname[data-change="removed"] { color: var(--chakra-colors-diff-removed-fg); text-decoration: line-through; }
+.pv-gitlog__frow > svg { flex: none; color: var(--chakra-colors-fg-muted); }
 .pv-gitlog__fnums { margin-left: auto; font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); flex-shrink: 0; }
 .pv-gitlog__fnums [data-t="add"] { color: var(--chakra-colors-diff-added-fg); }
 .pv-gitlog__fnums [data-t="del"] { color: var(--chakra-colors-diff-removed-fg); }
@@ -190,7 +198,6 @@
 @media (prefers-reduced-motion: reduce) {
   .pv-gitlog__row[data-flash] { animation: none; }
 }
-.pv-gitlog__dmeta [data-full-hash] { word-break: break-all; min-width: 0; }
 
 /* the commit pane's host line (F9) */
 .pv-gitlog__host { margin: 2px 0 6px; color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); outline: none; }

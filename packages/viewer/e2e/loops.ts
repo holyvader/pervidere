@@ -524,9 +524,9 @@ async function flowsPart() {
   const m2 = await right(column.getByRole("option").first());
   check(m2.startsWith("Show the run, Open its flow, Stop"), `RUN right-click on a run (${m2})`);
   // ── the runs' column: every flow's, then one's ──
-  check(/^Runs\s+of all flows/.test(await column.getByRole("heading").innerText()) && /fix[\s\S]*look/.test(await column.innerText()), "COL the column lists every flow's runs");
+  check(/^Runs\s+\d+$/.test(await column.getByRole("heading").innerText()) && /fix[\s\S]*look/.test(await column.innerText()), "COL the column lists every flow's runs");
   await row("look").locator(".pv-fl-row__main").click();
-  check((await column.getByRole("heading").innerText()).includes("of look") && !(await column.innerText()).includes("fix") && (await main.getByRole("heading", { name: "Run of look" }).count()) === 1 && !(await dialog().isVisible()), "COL a press on a flow lists its runs, the newest open");
+  check((await column.getByRole("heading").innerText()).includes("of look") && !(await column.innerText()).includes("fix") && (await main.getByRole("heading", { name: "look", level: 1 }).count()) === 1 && !(await dialog().isVisible()), "COL a press on a flow lists its runs, the newest open");
   const m4 = await right(column.getByRole("heading"));
   check(m4 === "Run now, Open in the flow editor, Show the runs of all flows, Copy how they went", `COL right-click on the column (${m4})`);
   await shot("flows-column-one");
@@ -539,11 +539,11 @@ async function flowsPart() {
   await page.mouse.up();
   await page.waitForTimeout(400);
   check(Math.abs((await wide()) - was - 60) <= 2 && (await page.evaluate(() => localStorage.getItem("pervidere.flowRunsWidth"))) === String(Math.round(await wide())), `COL its edge is dragged and kept (${was} → ${await wide()})`);
-  await place.side.getByRole("radio", { name: /^Skills/ }).click();
+  await page.getByRole("radio", { name: /^Skills/ }).click();
   check((await column.count()) === 0, "COL agents and skills have no such column");
-  await place.side.getByRole("radio", { name: /^Flows/ }).click();
+  await page.getByRole("radio", { name: /^Flows/ }).click();
   await side.getByRole("button", { name: /^All flows/ }).click();
-  check(/of all flows/.test(await column.getByRole("heading").innerText()), "COL All flows lists every run again");
+  check(/^Runs\s+\d+$/.test(await column.getByRole("heading").innerText()), "COL All flows lists every run again");
   // ── the pill and its card, wherever you are ──
   await page.getByRole("tab", { name: /^Explorer/ }).first().click();
   await box().click();
@@ -566,9 +566,9 @@ async function flowsPart() {
   check((await pillCard.count()) === 0, "PILL Escape closes it");
   await pill.click();
   await pillCard.getByRole("button", { name: "Show the run" }).click();
-  await main.getByRole("heading", { name: "Run of fix" }).waitFor({ timeout: 5000 }).catch(() => {});
-  check((await main.getByRole("heading", { name: "Run of fix" }).count()) === 1 && (await pillCard.count()) === 0, "PILL Show the run goes to it");
-  const m3 = await right(main.getByRole("heading", { name: "Run of fix" }));
+  await main.getByRole("heading", { name: "fix", level: 1 }).waitFor({ timeout: 5000 }).catch(() => {});
+  check((await main.getByRole("heading", { name: "fix", level: 1 }).count()) === 1 && (await pillCard.count()) === 0, "PILL Show the run goes to it");
+  const m3 = await right(main.getByRole("heading", { name: "fix", level: 1 }));
   check(m3.startsWith("Show the run"), `RUN right-click on the run's page (${m3})`);
   await column.locator('[role=option]').first().focus();
   await page.keyboard.press("Shift+F10");

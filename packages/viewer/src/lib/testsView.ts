@@ -250,6 +250,15 @@ export function barStatus(files: readonly TestFile[], c: RunCtx, now = Date.now(
   const took = mineResults.reduce((n, r) => n + (r.durationMs ?? 0), 0);
   return [countWords(tally(mineResults)), took ? dur(took) : "", ago(last, now)].filter(Boolean).join(" · ");
 }
+/** The bar's finished result as counts, or nothing when words are needed (running, stopped, crashed, never run). */
+export function barCounts(files: readonly TestFile[], c: RunCtx): { passed: number; failed: number; notrun: number } | undefined {
+  const names = new Set(files.map((f) => f.file));
+  const run = c.run;
+  if (run && ["running", "stopped", "crashed"].includes(run.status) && run.files.some((f) => names.has(f))) return undefined;
+  if (!Object.values(c.results).some((r) => names.has(r.file))) return undefined;
+  const k = countLeaves(files, c);
+  return { passed: k.passed, failed: k.failed, notrun: k.skipped + k.todo + k.notrun };
+}
 export function tally(results: readonly TestResult[]): { passed: number; failed: number; skipped: number; todo: number } {
   const t = { passed: 0, failed: 0, skipped: 0, todo: 0 };
   for (const r of results) t[r.status]++;

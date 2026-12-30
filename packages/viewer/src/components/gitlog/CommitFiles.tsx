@@ -1,9 +1,10 @@
 import { SegmentedControl } from "@pervidere/design-system";
-import { IconChevronDown, IconChevronRight, IconFolder } from "@pervidere/design-system/icons";
+import { IconChevronDown, IconChevronRight, IconFile, IconFolder } from "@pervidere/design-system/icons";
 import type { GitCommitFile } from "@pervidere/schema";
 import { type KeyboardEvent, type MouseEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { fileNodeOf } from "../../lib/changedElements.ts";
-import { allDirs, type FileRow, fileRows, filesTitle, historyFile, LETTER, nextFileRow, OUTSIDE_KEY } from "../../lib/gitCommitFiles.ts";
+import { allDirs, countFiles, type FileRow, fileRows, filesTitle, historyFile, LETTER, nextFileRow, OUTSIDE_KEY } from "../../lib/gitCommitFiles.ts";
+import { FILE_TONE } from "../../lib/changesList.ts";
 import { useGitLog } from "../../lib/gitLog.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { scrollToRow, useRowHeight, useWindow } from "../../lib/useWindow.ts";
@@ -124,9 +125,12 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
   return (
     <div className="pv-gitlog__fwrap" data-files-list={follow ? "dialog" : "pane"}>
       <div className="pv-gitlog__fhead" onContextMenu={(e) => openMenu(e, filesListMenu({ flat, setFlat, expandAll, collapseAll }))}>
-        <span data-files-title="">{filesTitle(files.length, total)}</span>
-        <span style={{ marginLeft: "auto" }}>
-          <SegmentedControl compact label="Files as" value={flat ? "flat" : "tree"} options={[{ value: "tree", label: "Tree" }, { value: "flat", label: "Flat" }]} onValueChange={(v) => setFlat(v === "flat")} />
+        <span data-files-title="" title={filesTitle(files.length, total)}>
+          <b>{countFiles(total && total > files.length ? total : files.length)}</b>
+          {!!total && total > files.length && ` first ${files.length.toLocaleString("en-US")} shown`}
+        </span>
+        <span className="pv-gitlog__fswitch">
+          <SegmentedControl look="line" label="Files as" value={flat ? "flat" : "tree"} options={[{ value: "tree", label: "Tree" }, { value: "flat", label: "Flat" }]} onValueChange={(v) => setFlat(v === "flat")} />
         </span>
       </div>
       <div
@@ -191,12 +195,13 @@ export function CommitFiles({ sha, files, total, picked: pickedProp, onOpen, fol
                 title={f.from ? `${f.from} → ${f.path}` : f.path}
                 onDoubleClick={() => onOpen(f.path, rowEl(i))}
               >
-                <span className="pv-gitlog__fletter" data-s={f.status}>
-                  {LETTER[f.status]}
-                </span>
-                <span className="pv-gitlog__fname">{f.status === "renamed" && f.from ? `${flat ? f.from : f.from.slice(f.from.lastIndexOf("/") + 1)} → ${r.label}` : r.label}</span>
+                <IconFile size={13} />
+                <span className="pv-gitlog__fname" data-change={FILE_TONE[f.status]}>{f.status === "renamed" && f.from ? `${flat ? f.from : f.from.slice(f.from.lastIndexOf("/") + 1)} → ${r.label}` : r.label}</span>
                 <span className="pv-gitlog__fnums">
                   {f.additions > 0 && <span data-t="add">+{f.additions}</span>} {f.deletions > 0 && <span data-t="del">−{f.deletions}</span>}
+                </span>
+                <span className="pv-gitlog__fletter" data-s={f.status}>
+                  {LETTER[f.status]}
                 </span>
               </div>
             );

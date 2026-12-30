@@ -20,7 +20,7 @@ g.localStorage = {
 // what the theme layer touches when the plugins' themes are applied
 const el = () => ({ id: "", textContent: "", before: () => {} });
 g.document = {
-  documentElement: { style: {}, classList: { toggle: () => {}, contains: () => false }, setAttribute: () => {}, removeAttribute: () => {}, getAttribute: () => null },
+  documentElement: { style: { setProperty: () => {}, removeProperty: () => {} }, classList: { toggle: () => {}, contains: () => false }, setAttribute: () => {}, removeAttribute: () => {}, getAttribute: () => null },
   getElementById: () => null,
   createElement: el,
   head: { appendChild: () => {} },

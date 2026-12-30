@@ -189,6 +189,11 @@ try {
   check(git(root, "status", "--porcelain").split("\n").some((l) => l.endsWith(untick)), `the unticked ${untick} is still changed`);
   check(git(root, "show", "--name-only", "--format=", "HEAD").split("\n").length === 2, "the commit has exactly the 2 ticked files");
 
+  // the poll sees HEAD move, and origin/main has the commit by now
+  await page.waitForFunction((sha) => Object.values(localStorage).some((v) => v.includes(sha)), git(root, "rev-parse", "HEAD"), { timeout: 15000 }).catch(() => fail("the app should have seen HEAD move"));
+  await page.waitForTimeout(1500);
+  check((await page.getByText(/brought \d+ new commit/).count()) === 0, "IDE-130 your own pushed commit isn't announced as news from main");
+
   // ── Commit (no push) the rest, ⌘↵ in the message box ──
   await page.locator('[data-action="scm-commit"]').waitFor({ timeout: 10000 });
   await page.locator('[data-action="scm-commit"]').click();

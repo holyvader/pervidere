@@ -665,10 +665,25 @@ export function parseSynced(out: string): GitSyncedCommit[] {
   return list;
 }
 
+/** What HEAD's reflog says of a commit made in this checkout: a commit, one picked, reverted or replayed, a merge's own. */
+const MADE_HERE = /^(commit|cherry-pick|revert|am)\b|^(rebase|pull)\b.*\((pick|reword|edit|squash|fixup|continue)\)|: Merge made by\b/;
+
+/** The commits made in this checkout since HEAD was at `from`, by its reflog (`%H NUL %gs`, newest first). Pure. */
+export function madeHere(reflog: string, from: string): Set<string> {
+  const own = new Set<string>();
+  for (const line of reflog.split("\n")) {
+    const [sha = "", what = ""] = line.split("\0");
+    if (sha === from) break;
+    if (MADE_HERE.test(what)) own.add(sha);
+  }
+  return own;
+}
+
 /**
  * GET /api/git/synced: what a sync brought in from the target branch (What changed): the commits
  * reachable from `to` (the new HEAD) and from the target, but not from `from` (the HEAD before).
- * A rebase works too: the rewritten commits of the branch itself are not on the target. `target`:
+ * A rebase works too: the rewritten commits of the branch itself are not on the target. Commits made
+ * here since are left out: pushed from the target branch itself they are on it, yet no sync brought them. `target`:
  * a branch name, else the repository's default branch.
  */
 export async function gitSynced(path: string, from: string, to: string, target?: string): Promise<GitSynced> {
@@ -682,7 +697,10 @@ export async function gitSynced(path: string, from: string, to: string, target?:
       const t = name ? await syncTarget(at.root, name) : undefined;
       if (!t) return none(name ? `No branch ${name}` : "No target branch (origin's default branch is unknown)");
       const fromTarget = new Set((await git(at.root, ["rev-list", "--max-count=5000", "--end-of-options", t.sha, `^${from}`])).split("\n").map((x) => x.trim()).filter(Boolean));
-      const brought = (await git(at.root, ["rev-list", "--max-count=1000", "--end-of-options", to, `^${from}`])).split("\n").map((x) => x.trim()).filter((x) => x && fromTarget.has(x));
+      let brought = (await git(at.root, ["rev-list", "--max-count=1000", "--end-of-options", to, `^${from}`])).split("\n").map((x) => x.trim()).filter((x) => x && fromTarget.has(x));
+      // (no reflog, e.g. turned off: nothing is known to be made here)
+      const own = brought.length ? madeHere(await git(at.root, ["log", "--walk-reflogs", "--max-count=1000", "--format=%H%x00%gs", "--end-of-options", "HEAD"]).catch(() => ""), from) : new Set<string>();
+      brought = brought.filter((x) => !own.has(x));
       const shown = brought.slice(0, SYNC_MAX);
       if (!shown.length) return { target: t.name, commits: [], more: false };
       const out = await git(at.root, ["log", ...LOG_PREFIX.slice(0, 5), "--no-walk=unsorted", "--numstat", "--format=%x1e%H%x00%P%x00%an%x00%ae%x00%aI%x00%cI%x00%s%x00%b%x00", "--end-of-options", ...shown], undefined, logTimeout);

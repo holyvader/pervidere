@@ -98,6 +98,11 @@ function matches(i: FakeIssue, f: Record<string, unknown> | undefined): boolean 
     return true;
   };
   const st = (f.state as { type?: Cmp } | undefined)?.type;
+  // a custom panel's ask (the plugin's source): statuses by name, teams by key
+  const stName = (f.state as { name?: Cmp } | undefined)?.name;
+  const teams = (f.team as { key?: { in?: string[] } } | undefined)?.key?.in;
+  if (stName && !cmp(i.state.name, stName)) return false;
+  if (teams && !teams.includes(i.identifier.split("-")[0]!)) return false;
   // a search by number (`ENG-101`, or `101` in any team)
   const n = (f.number as { eq?: number } | undefined)?.eq;
   const team = (f.team as { key?: { eq?: string } } | undefined)?.key?.eq;
@@ -105,7 +110,7 @@ function matches(i: FakeIssue, f: Record<string, unknown> | undefined): boolean 
   if (team !== undefined && i.identifier.split("-")[0] !== team) return false;
   return person(i.assignee, f.assignee) && person(i.creator, f.creator) && cmp(i.state.type, st);
 }
-const node = (i: FakeIssue) => ({ id: `id-${i.identifier}`, identifier: i.identifier, title: i.title, url: `https://linear.app/acme/issue/${i.identifier}/${i.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, branchName: i.branchName, priority: i.priority, description: i.description, state: i.state, team: { key: "ENG" }, updatedAt: i.updatedAt });
+const node = (i: FakeIssue) => ({ id: `id-${i.identifier}`, identifier: i.identifier, title: i.title, url: `https://linear.app/acme/issue/${i.identifier}/${i.title.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, branchName: i.branchName, priority: i.priority, description: i.description, state: i.state, team: { key: "ENG", name: "Engineering" }, updatedAt: i.updatedAt, priorityLabel: i.priorityLabel, project: i.identifier === "ENG-101" ? { name: "Web app" } : null, assignee: i.assignee ? { name: i.assignee.name, isMe: i.assignee.id === VIEWER.id } : null, creator: { name: i.creator.name, isMe: i.creator.id === VIEWER.id } });
 
 function detail(id: string) {
   const i = FAKE_ISSUES.find((x) => x.identifier === id || `id-${x.identifier}` === id);
@@ -154,6 +159,7 @@ function linear(body: string | undefined): { entry: Pick<FakeLogEntry, "query" |
   const text = q.query ?? "";
   const vars = q.variables ?? {};
   if (/\bissue\s*\(/.test(text)) return { entry: { query: "issue", variables: vars }, answer: detail(String(vars.id ?? "")) };
+  if (/\bworkflowStates\s*\(/.test(text)) return { entry: { query: "names", variables: vars }, answer: { data: { workflowStates: { nodes: Object.values(ST).map((x) => ({ name: x.name })) }, teams: { nodes: [{ key: "ENG" }] } } } };
   if (/\bsearchIssues\s*\(/.test(text)) {
     const words = String(vars.term ?? "").toLowerCase().split(/\s+/).filter(Boolean);
     const nodes = FAKE_ISSUES.filter((i) => words.every((w) => `${i.title} ${i.description}`.toLowerCase().includes(w))).map(node);

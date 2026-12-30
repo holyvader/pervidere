@@ -1,4 +1,4 @@
-// Linear for Pervidere (host API v4). Lists issues in a side view with filters and a search, opens one in
+// Linear for Pervidere (host API v5). Lists issues in a side view with filters and a search, opens one in
 // a ticket tab, and creates a branch or starts an assistant thread from it. The API key never reaches this
 // code: requests name the secret ("api-key") and the app's server adds the header.
 // Calm: one request per user action (start, Refresh, a filter pick, a search, opening a ticket); no polling, no retry.
@@ -404,6 +404,86 @@ function withMentions(md, you) {
     })
     .join("\n");
 }
+
+// ── Tickets for the user's custom panels (host API v5) ─────────────────────────────────────────────
+
+const STAGE = { triage: "triage", backlog: "backlog", unstarted: "to do", started: "in progress", completed: "done", canceled: "canceled" };
+const PANEL_ISSUES = `query PanelIssues($filter: IssueFilter!) {
+  issues(first: 100, orderBy: updatedAt, filter: $filter) {
+    nodes { identifier title url priorityLabel updatedAt state { name type } team { key name } project { name } assignee { name isMe } creator { name isMe } }
+    pageInfo { hasNextPage }
+  }
+}`;
+/** The names a panel can ask for: every team's statuses and the teams' keys. */
+const PANEL_NAMES = `query PanelNames {
+  workflowStates(first: 250) { nodes { name } }
+  teams(first: 100) { nodes { key } }
+}`;
+let namesAt = null;
+const NAMES_TTL = 10 * 60_000;
+async function panelNames() {
+  if (namesAt && Date.now() - namesAt.at < NAMES_TTL) return namesAt.hints;
+  const r = await ask(PANEL_NAMES, {});
+  if (r.message) return namesAt ? namesAt.hints : {};
+  const list = (x) => [...new Set(((x && x.nodes) || []).map((n) => n && (n.name || n.key)).filter((s) => typeof s === "string" && s))];
+  namesAt = { at: Date.now(), hints: { status: list(r.data.workflowStates), team: list(r.data.teams) } };
+  return namesAt.hints;
+}
+/** Linear's IssueFilter for what a panel's block wants equal (`where`: field → values). The values travel as variables, never in the query's text. */
+function panelFilter(where) {
+  const f = {};
+  const texts = (k) => (Array.isArray(where[k]) ? where[k].filter((x) => typeof x === "string" && x.trim()).map((x) => x.trim().slice(0, 80)) : []);
+  const wants = (k, v) => Array.isArray(where[k]) && where[k].length === 1 && where[k][0] === v;
+  const state = {};
+  if (texts("status").length) state.name = { in: texts("status") };
+  const types = texts("stage").flatMap((w) => Object.keys(STAGE).filter((t) => STAGE[t] === w.toLowerCase()));
+  if (types.length) state.type = { in: types.includes("canceled") ? [...types, "duplicate"] : types };
+  else if (wants("open", true)) state.type = { in: ["triage", "backlog", "unstarted", "started"] };
+  if (Object.keys(state).length) f.state = state;
+  if (texts("team").length) f.team = { key: { in: texts("team").map((k) => k.toUpperCase()) } };
+  if (wants("mine", true)) f.assignee = { isMe: { eq: true } };
+  if (wants("authored", true)) f.creator = { isMe: { eq: true } };
+  return f;
+}
+function panelRow(n) {
+  const type = typeOf(n.state.type);
+  const l = look(type);
+  return {
+    id: n.identifier,
+    url: n.url,
+    icon: l.icon,
+    tone: l.tone,
+    values: {
+      key: n.identifier,
+      title: n.title,
+      status: n.state.name,
+      stage: STAGE[type] || "backlog",
+      open: type !== "completed" && type !== "canceled",
+      team: n.team && n.team.key,
+      project: n.project ? n.project.name : undefined,
+      priority: n.priorityLabel || undefined,
+      assignee: n.assignee ? n.assignee.name : undefined,
+      author: n.creator ? n.creator.name : undefined,
+      mine: !!(n.assignee && n.assignee.isMe),
+      authored: !!(n.creator && n.creator.isMe),
+      updated: n.updatedAt,
+    },
+  };
+}
+/**
+ * A panel asks: the 100 most recently updated tickets that match what its block wants equal (status,
+ * stage, team, mine, authored, open), in one request; `hints`: only the names a panel can ask for.
+ */
+pervidere.sources.provide("issues", async (asked) => {
+  if (!(await pervidere.secrets.has("api-key"))) return { rows: [], note: "Linear isn't connected. Open Linear in the activity bar and connect it." };
+  if (asked && asked.hints) return { rows: [], hints: await panelNames() };
+  const r = await ask(PANEL_ISSUES, { filter: panelFilter((asked && asked.where) || {}) });
+  if (r.message) return { rows: [], note: r.message.description ? `${r.message.title}. ${r.message.description}` : r.message.title };
+  const page = r.data.issues;
+  const nodes = ((page && page.nodes) || []).filter((n) => n && typeof n.identifier === "string" && n.state);
+  for (const n of nodes) known.set(n.identifier, { ...(known.get(n.identifier) || {}), identifier: n.identifier, title: n.title, url: n.url });
+  return { rows: nodes.map(panelRow), ...(page.pageInfo && page.pageInfo.hasNextPage ? { note: "Showing the 100 most recently updated" } : {}) };
+});
 
 /** Markdown with the app's mention links back to plain `@Name` (a thread's prompt has no use for them). */
 function plainMentions(s) {

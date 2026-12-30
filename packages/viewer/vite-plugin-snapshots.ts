@@ -33,7 +33,7 @@ import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
 import { PANELS_BODY_MAX, panelsRequest } from "../scanner/src/panels.ts";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "../scanner/src/flowFiles.ts";
-import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor } from "../scanner/src/plugins.ts";
+import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor, pluginSourcesOf } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
 import { prepareBranchRun, removeBranchRun } from "../scanner/src/branchRun.ts";
 import { removeTrees } from "../scanner/src/git.ts";
@@ -990,7 +990,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
         }
         const gone = new AbortController();
         res.on("close", () => gone.abort());
-        const r = await panelsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) }, gone.signal);
+        const r = await panelsRequest(url.pathname === "/" ? "" : url.pathname, req.method, url.searchParams, req.headers["content-type"] ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d), pluginSources: () => pluginSourcesOf(pluginsDir, builtin && resolve(repoRoot, builtin)) }, gone.signal);
         return json(res, r.status, r.body);
       });
       server.middlewares.use("/api/backends", async (req, res) => {

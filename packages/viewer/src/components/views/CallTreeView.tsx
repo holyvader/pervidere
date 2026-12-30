@@ -22,7 +22,7 @@ import { showDetails } from "../../lib/showDetails.ts";
 import { pinEntry, viewMenuEntries } from "./viewMenu.tsx";
 import { ElementMenuTitle } from "../menus/ElementMenuTitle.tsx";
 import { TreeChangeStrip } from "./ChangeStrip.tsx";
-import { type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
+import { isWholeChange, type RowMark, rowMarks, type StripRow } from "../../lib/changeStrip.ts";
 import "./views.css";
 import { BaseCallsStrip, BaseLetter } from "../compare/BaseCompare.tsx";
 import { baseDelta, useBaseCompare } from "../../lib/baseCompare.ts";
@@ -326,8 +326,10 @@ export function CallTreeView({ file }: { file?: string } = {}) {
   // the change marks beside the scrollbar (contract IDE-101): the changed calls, and the folds that hide one
   const scroller = useRef<HTMLDivElement>(null);
   const baseChanges = useBaseCompare((s) => (s.base ? s.changes : undefined));
+  const baseFiles = useBaseCompare((s) => (s.base ? s.files : undefined));
   const strip = useMemo(() => {
-    if (!snapshot) return new Map<string, RowMark>();
+    // (a new or deleted file has none)
+    if (!snapshot || isWholeChange(file, snapshot.diff?.files, baseFiles)) return new Map<string, RowMark>();
     const flat = all.map((f): StripRow => {
       const n = f.row.kind === "el" || f.row.kind === "query" ? snapshot.nodes[f.row.id] : undefined;
       // (the file's own top-level code isn't a change of its own: it has no letter)
@@ -336,7 +338,7 @@ export function CallTreeView({ file }: { file?: string } = {}) {
       return { key: f.key, depth: f.depth, name, ...(el ? { id: el } : {}) };
     });
     return rowMarks(flat, new Set(rows.map((f) => f.key)), (id) => changeOf(snapshot, id) ?? baseChanges?.get(id));
-  }, [snapshot, all, rows, root, baseChanges]);
+  }, [snapshot, all, rows, root, baseChanges, baseFiles, file]);
 
   if (!snapshot || !index) return null;
   const rootNode = root ? snapshot.nodes[root] : undefined;

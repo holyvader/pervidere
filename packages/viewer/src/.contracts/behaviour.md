@@ -191,7 +191,7 @@ IDE-96 files cut or copied in Files paste into any project or worktree of the ap
   tags: your project's files, saving
 IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
   tags: git
-IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it
+IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it; a new or deleted file has none
   tags: git, menus
 IDE-100 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
   tags: assistants, designs

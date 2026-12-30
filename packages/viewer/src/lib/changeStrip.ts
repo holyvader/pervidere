@@ -1,5 +1,5 @@
 import type { Text } from "@codemirror/state";
-import type { ChangeKind } from "@pervidere/schema";
+import type { ChangeKind, GitStatusFile } from "@pervidere/schema";
 
 /*
  * The change marks beside the scrollbar (components/views/ChangeStrip.tsx; contracts IDE-101 and
@@ -59,6 +59,13 @@ export function placeMarks(items: readonly StripItem[], content: number, view: n
 
 /** "3 of 9", or "3 to 5 of 9" for a mark that stands for several. */
 export const markPlace = (m: Pick<StripMark, "first" | "last">, count: number) => `${m.first + 1}${m.last > m.first ? ` to ${m.last + 1}` : ""} of ${count}`;
+
+/**
+ * Is `file` new or deleted in one of these lists of changed files (git's, a comparison's)? All of it
+ * changed then: one mark as long as the view would say nothing about where to scroll, so it has none.
+ */
+export const isWholeChange = (file: string | undefined, ...lists: (readonly Pick<GitStatusFile, "path" | "status">[] | undefined)[]): boolean =>
+  !!file && lists.some((l) => l?.some((f) => f.path === file && (f.status === "added" || f.status === "untracked" || f.status === "deleted")));
 
 // ── code ─────────────────────────────────────────────────────────────────────────────────────────
 

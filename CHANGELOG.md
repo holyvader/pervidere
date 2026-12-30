@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.153
+- Better: New and deleted files have no change marks beside the scrollbar (#279)
+  Everything in them changed, so the marks said nothing. Files you modified keep theirs, in Code, Call tree and Render tree.
+
 ## 0.8.152
 - Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
   Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.

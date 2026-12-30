@@ -4,8 +4,8 @@ import { join } from "node:path";
 import type { MenuEntry } from "@pervidere/design-system";
 import { PANEL_SWITCHES, PANEL_SWITCHES_HELD, panelFormat, parsePanel } from "@pervidere/schema/panels";
 import { switchMenu } from "../src/components/panels/panelMenus.tsx";
-import { useEditorPrefs } from "../src/lib/editorPrefs.ts";
 import { liveSwitch, liveSwitches, SWITCH_BINDINGS } from "../src/lib/panelSwitches.ts";
+import { useUpdatesSettings } from "../src/lib/updatesSettings.ts";
 import { useExplorer } from "../src/store.ts";
 
 const settings = readFileSync(join(import.meta.dir, "../src/components/settings/SettingsModal.tsx"), "utf8");
@@ -30,11 +30,11 @@ describe("switches of the app's settings in a panel", () => {
   });
 
   test("IDE-170 the switch in a panel is the setting itself: it writes the store Settings reads", () => {
-    const wrap = liveSwitch("code-wrap")!;
-    const before = useEditorPrefs.getState().wrap;
-    wrap.set(!before);
-    expect(useEditorPrefs.getState().wrap).toBe(!before);
-    wrap.set(before);
+    const news = liveSwitch("what-changed")!;
+    const before = useUpdatesSettings.getState().whatChanged;
+    news.set(!before);
+    expect(useUpdatesSettings.getState().whatChanged).toBe(!before);
+    news.set(before);
     const animate = liveSwitch("animate")!;
     const was = useExplorer.getState().animateEdges;
     animate.set(!was);

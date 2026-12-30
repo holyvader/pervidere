@@ -75,7 +75,9 @@ try {
   const callNames = (await names(calls)).filter((n) => /^(Filter|Expand all|Collapse all)$/.test(n));
   check(callNames.join() === "Filter,Expand all,Collapse all", `LOOK-R21 the Call tree has them in the same order (${callNames})`);
   await calls.getByRole("button", { name: /^Filter/ }).click();
-  check(await editor.getByRole("textbox").first().isVisible(), "LOOK-R21 Filter opens the Call tree's filter");
+  // (typing goes there: an Escape before it has the focus is the window's, which clears the selection)
+  const typing = await page.waitForFunction(() => document.activeElement?.matches(".pv-workbench__editor input"), null, { timeout: 5000 }).then(() => true, () => false);
+  check(typing, "LOOK-R21 Filter opens the Call tree's filter, ready to type in");
   await page.keyboard.press("Escape");
 
   // ── LOOK-R23: Details ──

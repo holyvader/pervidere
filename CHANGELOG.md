@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.142
-- New: JSON files show where you are in them, as YAML files do
+- New: JSON files show where you are in them, as YAML files do (#271)
   The breadcrumb goes on after the file's name with the keys and list items around the caret: click one for what stands beside it, right-click to copy its path.
   Scrolling keeps the lines of the keys you are inside on top, up to five.
 

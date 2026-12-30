@@ -1,4 +1,4 @@
-import type { YamlLevel } from "./yamlLevels.ts";
+import type { KeyLevel } from "./keyLevels.ts";
 import { draftFiles, keepDraft, readDraft } from "./editorDrafts.ts";
 import { opensInCode, projectFile } from "./codeFiles.ts";
 import type { GraphNode, NodeId, Snapshot } from "@pervidere/schema";
@@ -69,8 +69,8 @@ interface CodeEditorState {
   caret: Record<string, CodePos>;
   /** The lines selected in an open file (none: only a caret). They go with a message to Claude (lib/pointed.ts). */
   picked: Record<string, [number, number]>;
-  /** In an open YAML file: the keys and list items around the caret (lib/yamlLevels.ts). */
-  yaml: Record<string, YamlLevel[]>;
+  /** In an open YAML or JSON file: the keys and list items around the caret (lib/keyLevels.ts). */
+  levels: Record<string, KeyLevel[]>;
   /** Bumped on each jump: the editor scrolls the caret's line into view. */
   reveal: number;
   eol?: "LF" | "CRLF";
@@ -244,7 +244,7 @@ const fetchCodeNav: typeof askCodeNav = async (...args) => {
 const tabsKey = (root: string) => `pervidere.codeTabs:${root}`;
 const HISTORY_MAX = 100;
 
-export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], yaml: {}, caret: {}, picked: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
+export const useCodeEditor = create<CodeEditorState>(() => ({ tabs: [], levels: {}, caret: {}, picked: {}, reveal: 0, past: [], future: [], closed: [], problems: {}, written: 0, dirty: {}, side: "left", pinned: [], diff: {}, preview: {}, recent: [] }));
 
 let tabsPersisted = true;
 /** Off while a read-only workspace (a comparison) is open: its tabs aren't the project's saved ones (lib/workspace.ts). */
@@ -279,7 +279,7 @@ function loadProject(root: string | undefined) {
   const drafts = root && ex.snapshot && checkerAnswers(ex.snapshot) ? strings(draftFiles(root)) : [];
   for (const file of drafts) if (!tabs.includes(file) && !otherTabs.includes(file)) tabs.push(file);
   const other = tabs.length && otherTabs.length ? { tabs: otherTabs, active: otherTabs.includes(saved.other?.active ?? "") ? saved.other!.active : otherTabs[0] } : undefined;
-  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", yaml: {}, caret: {}, picked: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
+  useCodeEditor.setState({ root, tabs, active: tabs.includes(saved.active ?? "") ? saved.active : tabs[0], other, side: other && saved.side === "right" ? "right" : "left", levels: {}, caret: {}, picked: {}, past: [], future: [], results: undefined, busy: undefined, closed: [], palette: undefined, peek: undefined, problems: {}, rename: undefined, dirty: Object.fromEntries(drafts.map((file) => [file, true as const])), conflict: undefined, closing: undefined, pinned: strings(saved.pinned), diff: {}, preview: { left: projectFile(root, saved.preview?.left), right: projectFile(root, saved.preview?.right) }, recent: root ? strings(readSetting<unknown>(recentKey(root), [])) : [] });
   if (root) for (const file of drafts) {
     keepTab(file);
     markBuffer(file, readDraft(root, file)!.text);
@@ -603,10 +603,10 @@ export function setCaret(pos: CodePos, lines?: [number, number]) {
   useCodeEditor.setState({ caret: { ...s.caret, [pos.file]: pos }, ...(same ? {} : { picked: lines ? { ...rest, [pos.file]: lines } : rest }) });
 }
 
-/** The levels around the caret of a YAML file. */
-export function setYamlLevels(file: string, levels: YamlLevel[]) {
-  const { yaml } = useCodeEditor.getState();
-  if (JSON.stringify(yaml[file]) !== JSON.stringify(levels)) useCodeEditor.setState({ yaml: { ...yaml, [file]: levels } });
+/** The levels around the caret of a YAML or JSON file. */
+export function setKeyLevels(file: string, levels: KeyLevel[]) {
+  const all = useCodeEditor.getState().levels;
+  if (JSON.stringify(all[file]) !== JSON.stringify(levels)) useCodeEditor.setState({ levels: { ...all, [file]: levels } });
 }
 
 export const canCodeBack = () => useCodeEditor.getState().past.length > 0;

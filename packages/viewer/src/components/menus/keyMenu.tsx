@@ -3,19 +3,19 @@ import { IconAgent, IconCopy, IconOpen } from "@pervidere/design-system/icons";
 import type { EditorState } from "@codemirror/state";
 import { useAgent } from "../../lib/agent.ts";
 import { openCode } from "../../lib/codeEditor.ts";
-import { type YamlLevel, yamlPath } from "../../lib/yamlLevels.ts";
+import { type KeyLevel, keyPathOf } from "../../lib/keyLevels.ts";
 import { copyText, groups, I } from "./menuParts.ts";
 
 /*
- * A YAML file's keys and list items as menus: the right-click of one (the breadcrumb, a pinned
+ * A YAML or JSON file's keys and list items as menus: the right-click of one (the breadcrumb, a pinned
  * line), and the breadcrumb's picker, which lists what stands beside one.
  */
 
 /** The right-click menu of the last of `levels` (the ones around it come first). */
-export function yamlLevelEntries(file: string, levels: readonly YamlLevel[]): MenuEntry[] {
+export function keyLevelEntries(file: string, levels: readonly KeyLevel[]): MenuEntry[] {
   const at = levels.at(-1);
   if (!at) return [];
-  const path = yamlPath(levels);
+  const path = keyPathOf(levels);
   return groups(
     [{ type: "item", value: "go", label: "Go to it", hint: `:${at.line}`, icon: <IconOpen size={I} />, onSelect: () => openCode({ file, line: at.line, col: at.col }) }],
     [
@@ -38,8 +38,18 @@ export function yamlLevelEntries(file: string, levels: readonly YamlLevel[]): Me
 /** A lockfile's map has thousands of keys: the ones around the caret's. */
 const PICKER_MAX = 100;
 
-/** Keys or items to go to; an item is told by its own first line. `at`: the offset of the one the caret is in. */
-export function yamlPickEntries(file: string, state: EditorState, levels: readonly YamlLevel[], at?: number): MenuEntry[] {
+/** How a list item starts: YAML's first line, without its dash; JSON's first fields, on one line, without its brackets. */
+function itemText(state: EditorState, l: KeyLevel): string {
+  const text = state.sliceDoc(l.from, Math.min(l.to, l.from + 200));
+  if (text.startsWith("- ")) return text.slice(2).split("\n")[0]!.trim();
+  const line = text.replace(/\s+/g, " ").trim();
+  if (!/^[{[]/.test(line) || /^[{[] ?[}\]]/.test(line)) return line;
+  const inside = l.to - l.from > 200 ? line.slice(1) : line.slice(1).replace(/[}\]]$/, "");
+  return inside.trim();
+}
+
+/** Keys or items to go to; an item is told by how it starts. `at`: the offset of the one the caret is in. */
+export function keyPickEntries(file: string, state: EditorState, levels: readonly KeyLevel[], at?: number): MenuEntry[] {
   const here = Math.max(0, levels.findIndex((l) => l.from === at));
   const first = Math.max(0, Math.min(here - PICKER_MAX / 2, levels.length - PICKER_MAX));
   const shown = levels.slice(first, first + PICKER_MAX);
@@ -47,7 +57,7 @@ export function yamlPickEntries(file: string, state: EditorState, levels: readon
   return [
     ...more(first, "above"),
     ...shown.map((l): MenuEntry => {
-      const text = l.item ? state.doc.line(l.line).text.slice(l.col).replace(/^-\s*/, "").trim() : "";
+      const text = l.item ? itemText(state, l) : "";
       return { type: "item", value: `level:${l.from}`, label: text ? `${l.label} ${text.length > 48 ? `${text.slice(0, 47)}…` : text}` : l.label, hint: `:${l.line}`, onSelect: () => openCode({ file, line: l.line, col: l.col }) };
     }),
     ...more(levels.length - first - shown.length, "below"),

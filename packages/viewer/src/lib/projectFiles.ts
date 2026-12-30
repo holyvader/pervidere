@@ -52,6 +52,16 @@ export async function makeTree(s: Snapshot): Promise<void> {
   await inSlices(filesTreeWork(s, relationFilterOf(useExplorer.getState()).libraries, files && { ...files, loaded: useLoadedDirs.getState().byRoot[s.rootDir] }), new AbortController().signal);
 }
 
+/** What .gitignore ignores in the working tree, files inside ignored folders too (not packages or caches): asked for when quick open opens. */
+export async function fetchIgnoredFiles(root: string): Promise<string[]> {
+  const res = await fetch(`/api/code/ignored?path=${encodeURIComponent(root)}`);
+  const data = (await res.json()) as { files?: unknown };
+  return res.ok ? strings(data.files) : [];
+}
+
+/** A path the project's .gitignore ignores, alone or by a folder it's in. */
+export const isIgnored = (list: ProjectFiles, file: string) => list.ignoredFiles.includes(file) || list.ignoredDirs.some((d) => file.startsWith(`${d}/`));
+
 /** One level of an ignored folder, as read when the tree opened it. */
 export interface DirListing {
   files: string[];

@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.149
+## 0.8.152
 - Better: Changes, the trees, the Diagram, the Live preview and Details show less at once (#276)
   Changes has its buttons above the files: Commit, with Commit and push under its arrow, and All changes. One Revert button says what it puts back.
   The Diagram and the Live preview no longer cut off tools in a narrow panel, and the Call tree has a Filter button.
   Details start short: closed lists say in one line what is in them, and the ones you open stay open. Show in is one icon beside Copy.
+
+## 0.8.150
+
+- Fixed: search (⌘P) finds the files .gitignore ignores, such as .env.local, generated code or dist (#278)
+  - They say "ignored" and come after your project's own files that match as well. Recent files (⌘E) keeps them too.
+  - Left out: node_modules, tool caches such as .next, and worktrees kept inside the project.
 
 ## 0.8.148
 

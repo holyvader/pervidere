@@ -4,6 +4,7 @@ import { atomicText, projectFile, under } from "./projectAccess.ts";
 import { CONTRACTS_DIR } from "@pervidere/schema/contracts";
 import { execFile } from "node:child_process";
 import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { readdir } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { homedir } from "node:os";
 import { promisify } from "node:util";
@@ -1651,6 +1652,35 @@ export async function treeFiles(root: string, rev?: string): Promise<TreeFiles> 
   return done(out, [], skipped);
 }
 
+const IGNORED_MAX = 10_000;
+/** Ignored folders nobody looks for a file in: installed packages, a tool's cache. Quick open leaves their contents out. */
+const NOT_SEARCHED = new Set(["node_modules", "bower_components", ".pnpm-store", ".yarn", ".git", ".explorer", ".next", ".nuxt", ".output", ".svelte-kit", ".angular", ".turbo", ".cache", ".parcel-cache", ".vite", ".gradle", ".venv", "venv", "__pycache__"]);
+
+/**
+ * The files .gitignore ignores, for quick open: `.env.local`, and what's inside ignored folders
+ * (generated code, `dist`), the ones nearest the root first. Left out: `NOT_SEARCHED` folders, and a
+ * checkout of its own inside the project (a worktree kept in an ignored folder: every file twice).
+ */
+export async function ignoredFiles(root: string, signal?: AbortSignal): Promise<{ files: string[]; truncated?: boolean }> {
+  const { ignoredFiles: single, ignoredDirs } = await treeFiles(root);
+  const searched = (path: string) => isOpenableFile(path) && !path.split("/").some((part) => NOT_SEARCHED.has(part));
+  // (git lists a link to a folder as a file: a worktree's `node_modules` linked to the main one's)
+  const files = single.filter((f) => searched(f) && !lstatSync(join(root, f), { throwIfNoEntry: false })?.isSymbolicLink());
+  const dirs = ignoredDirs.filter(searched);
+  for (let i = 0; i < dirs.length && files.length <= IGNORED_MAX && !signal?.aborted; i++) {
+    const dir = dirs[i]!;
+    const entries = await readdir(join(root, dir), { withFileTypes: true }).catch(() => []);
+    if (entries.some((e) => e.name === ".git")) continue;
+    for (const e of entries) {
+      const path = `${dir}/${e.name}`;
+      if (!searched(path)) continue;
+      if (e.isDirectory()) dirs.push(path);
+      else if (e.isFile()) files.push(path);
+    }
+  }
+  return { files: files.slice(0, IGNORED_MAX), ...(files.length > IGNORED_MAX ? { truncated: true } : {}) };
+}
+
 /**
  * One level of a project folder (an ignored one the tree opens: node_modules, build output): its
  * files and folders by name. Only inside the project (its real path too), never `.git` or a
@@ -2092,6 +2122,16 @@ export async function codeRequest(op: string, q: URLSearchParams, method = "GET"
       return { status: 400, body: { error: `Not a folder: ${root}` } };
     }
     return { status: 200, body: await treeFiles(resolve(root), rev ?? undefined) };
+  }
+  if (op === "ignored") {
+    // what .gitignore ignores, inside ignored folders too (quick open)
+    if (!root) return { status: 400, body: { error: "path is required" } };
+    try {
+      if (!statSync(resolve(root)).isDirectory()) throw new Error();
+    } catch {
+      return { status: 400, body: { error: `Not a folder: ${root}` } };
+    }
+    return { status: 200, body: await ignoredFiles(resolve(root), signal) };
   }
   if (op === "dir") {
     if (!root) return { status: 400, body: { error: "path is required" } };

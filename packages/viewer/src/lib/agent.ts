@@ -905,6 +905,9 @@ export interface AgentState extends Conversation {
 /** A loop runs in the thread on screen (`key`): its composer, Stop and pill belong to the loop (S1). */
 export const loopHere = (s: Pick<AgentState, "loopAt">, key = threadHooks.key()): boolean => !!s.loopAt && !!key && s.loopAt.root === key.root && s.loopAt.thread === key.thread;
 
+/** Stops the flow that runs in a chat (lib/agentLoop.ts sets it: it knows the threads, they don't know it). */
+export const loopHooks: { stop?: () => Promise<void> } = {};
+
 /** Texts put in the composer so far (each `insert` is told apart by its number). */
 let inserts = 0;
 
@@ -1519,7 +1522,7 @@ export function showOnDiagram(id: string) {
 // ── Kept with the project (the servers' /api/agent/history) ──────────────────────────────────────
 
 /** Past conversations kept per project (as the server keeps them). */
-const HISTORY_KEPT = 50;
+export const HISTORY_KEPT = 50;
 
 function newId(): string {
   return typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `c-${Date.now()}-${Math.random().toString(36).slice(2)}`;

@@ -1,11 +1,11 @@
 import { ActionIconButton, Alert, Box, Button, ContextMenu, Flex, FormField, Input, type MenuEntry, Modal, Spinner, StateDot, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { labelOf } from "../../lib/projectLabels.ts";
-import { IconBranch, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
+import { IconBranch, IconClose, IconNewChat, IconOpen, IconPlugin, IconPlus } from "@pervidere/design-system/icons";
 import type { AgentEngine, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import { MODE_LABEL, pickAssistant, stopAgent, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
-import { cancelDraft, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
+import { cancelDraft, closeThread, closingStops, convOf, createThread, endDraft, finishThread, laneWaiting, openWorkspace, REORDER_LOCK_MS, screenKey, selectThread, stripOrder, type ThreadDraft, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import "../tabs.css";
 import { useWheelScrollX } from "../../lib/wheelScroll.ts";
@@ -48,10 +48,17 @@ function useStripOrder(threads: ReturnType<typeof threadsWithState>, strip: Reac
   return kept;
 }
 
-/** The thread's menu (right-click, ⇧F10): Open workspace · Stop · Apply · Keep as branch · Discard… */
-export function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, onDiscard: () => void, discarding = false): MenuEntry[] {
+/** Main goes on with a new conversation, the one there goes to its History: what closing is to the other chats. */
+function newInMain() {
+  selectThread("main");
+  if (screenKey()?.thread === "main") useAgent.getState().reset();
+}
+
+/** The thread's menu (right-click, ⇧F10): Open workspace · Stop · Apply · Keep as branch · Close · Discard…; Main, which stays, has New conversation. */
+export function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, onDiscard: () => void, discarding = false, onClose: () => void = () => {}): MenuEntry[] {
   if (discarding) return [{ type: "item", value: "discarding", label: "Discarding…", disabled: true, onSelect: () => {} }];
   const out: MenuEntry[] = [];
+  const close: MenuEntry = { type: "item", value: "close", label: "Close", hint: "Del", icon: <IconClose size={14} />, onSelect: onClose };
   if (rec.isolated && !rec.archived) out.push({ type: "item", value: "open", label: "Open workspace", icon: <IconOpen size={14} />, onSelect: () => void openWorkspace(root, rec.id) });
   if (state === "working") out.push({ type: "item", value: "stop", label: "Stop", onSelect: () => void stopAgent(root, rec.id) });
   if (rec.isolated) {
@@ -60,9 +67,15 @@ export function threadMenu(root: string, rec: ThreadRecord, state: ThreadState, 
       out.push({ type: "item", value: "apply", label: "Apply to my working tree", disabled: state === "working", onSelect: () => void finishThread(root, rec.id, "apply") });
       out.push({ type: "item", value: "keep", label: "Keep as branch", disabled: state === "working", onSelect: () => void finishThread(root, rec.id, "keep") });
     }
+    out.push(close);
     out.push({ type: "item", value: "discard", label: "Discard…", disabled: state === "working", onSelect: onDiscard });
   }
-  return out.length ? out : [{ type: "item", value: "none", label: "No actions", disabled: true, onSelect: () => {} }];
+  else {
+    if (out.length) out.push({ type: "separator" });
+    if (rec.id === "main") out.push({ type: "item", value: "new", label: "New conversation (this one goes to History)", icon: <IconNewChat size={14} />, disabled: closingStops(root, "main") || !convOf(root, "main")?.items.length, onSelect: newInMain });
+    else out.push(close);
+  }
+  return out;
 }
 
 /**
@@ -76,6 +89,7 @@ export function ThreadStrip() {
   const creating = useThreads((s) => s.creating);
   const [menu, setMenu] = useState<{ at: { x: number; y: number }; id: string }>();
   const [discarding, setDiscarding] = useState<ThreadRecord>();
+  const [closing, setClosing] = useState<ThreadRecord>();
   const strip = useRef<HTMLDivElement>(null);
   const order = useStripOrder(threads, strip);
   useWheelScrollX(strip);
@@ -98,6 +112,12 @@ export function ThreadStrip() {
     e.preventDefault();
     tabs[(to + tabs.length) % tabs.length]?.focus();
   };
+  const closeNow = (rec: ThreadRecord) => {
+    // the keys stay in the strip when its tab goes
+    const focused = strip.current?.contains(document.activeElement);
+    void closeThread(key.root, rec.id).then((ok) => ok && focused && strip.current?.querySelector<HTMLElement>('[role="tab"][aria-selected="true"]')?.focus());
+  };
+  const close = (rec: ThreadRecord) => (!rec.flow && (rec.isolated || closingStops(key.root, rec.id)) ? setClosing(rec) : closeNow(rec));
   const menuThread = threads.find((t) => t.rec.id === menu?.id);
   return (
     <Flex h={textPx(28)} flexShrink={0} bg="panel.bg" borderBottomWidth="1px" borderColor="border" align="stretch">
@@ -106,6 +126,7 @@ export function ThreadStrip() {
           const lost = rec.archived === "lost";
           const selected = rec.id === key.thread;
           const word = going ? "Discarding…" : lost ? STATE_WORD.lost : STATE_WORD[state];
+          const closable = rec.id !== "main" && !going;
           const tip = [rec.title, word, rec.branch ?? "Working tree"].join(" · ");
           return (
             <Tooltip key={rec.id} content={tip}>
@@ -126,12 +147,18 @@ export function ThreadStrip() {
                     e.preventDefault();
                     selectThread(rec.id);
                   }
+                  if (closable && (e.key === "Delete" || e.key === "Backspace")) {
+                    e.preventDefault();
+                    close(rec);
+                  }
                   if ((e.key === "F10" && e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey) || e.key === "ContextMenu") {
                     e.preventDefault();
                     const r = e.currentTarget.getBoundingClientRect();
                     setMenu({ at: { x: r.left, y: r.bottom }, id: rec.id });
                   }
                 }}
+                onMouseDown={(e) => e.button === 1 && e.preventDefault()}
+                onAuxClick={(e) => e.button === 1 && closable && close(rec)}
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setMenu({ at: { x: e.clientX, y: e.clientY }, id: rec.id });
@@ -141,6 +168,20 @@ export function ThreadStrip() {
                 <span>
                   {rec.title.length > 18 ? `${rec.title.slice(0, 17)}…` : rec.title}
                 </span>
+                {closable && (
+                  <button
+                    type="button"
+                    className="pv-threadtabs__x"
+                    tabIndex={-1}
+                    aria-label={`Close ${rec.title}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      close(rec);
+                    }}
+                  >
+                    <IconClose size={11} />
+                  </button>
+                )}
               </div>
             </Tooltip>
           );
@@ -149,7 +190,7 @@ export function ThreadStrip() {
       <Flex align="center" px="1" flexShrink={0}>
         <ActionIconButton label="New thread" icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => useThreads.setState({ creating: true })} />
       </Flex>
-      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menuThread ? threadMenu(key.root, menuThread.rec, menuThread.state, () => setDiscarding(menuThread.rec), menuThread.discarding) : []} title={menuThread?.rec.title} />
+      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(undefined)} entries={menuThread ? threadMenu(key.root, menuThread.rec, menuThread.state, () => setDiscarding(menuThread.rec), menuThread.discarding, () => close(menuThread.rec)) : []} title={menuThread?.rec.title} />
       {creating && (
         <NewThread
           draft={typeof creating === "object" ? creating : undefined}
@@ -157,7 +198,61 @@ export function ThreadStrip() {
         />
       )}
       <DiscardConfirm rec={discarding} onDone={() => setDiscarding(undefined)} />
+      <CloseConfirm rec={closing} onDone={() => setClosing(undefined)} onClose={closeNow} />
     </Flex>
+  );
+}
+
+/** Asked only when closing would cut something off: work that goes on, or a copy of the project the thread has. */
+function CloseConfirm({ rec, onDone, onClose }: { rec?: ThreadRecord; onDone: () => void; onClose: (rec: ThreadRecord) => void }) {
+  const cancel = useRef<HTMLButtonElement>(null);
+  if (!rec) return null;
+  const act = (fn: () => void) => () => (onDone(), fn());
+  const lost = rec.archived === "lost";
+  // the server refuses to end a copy an assistant works in
+  const busy = rec.isolated && closingStops(rec.rootDir, rec.id);
+  return (
+    <Modal
+      open
+      onOpenChange={(o) => !o && onDone()}
+      size="sm"
+      title={`Close ${rec.title}?`}
+      initialFocusEl={cancel}
+      footer={
+        <Flex gap="2" justify="flex-end">
+          <Button ref={cancel} size="sm" variant="ghost" onClick={onDone}>
+            Cancel
+          </Button>
+          {rec.isolated ? (
+            <>
+              <Button size="sm" variant="ghost" color="diff.removed.fg" disabled={busy} onClick={act(() => void finishThread(rec.rootDir, rec.id, "discard"))}>
+                {lost ? "Close" : "Discard"}
+              </Button>
+              {!lost && (
+                <Button size="sm" colorPalette="accent" disabled={busy} onClick={act(() => void finishThread(rec.rootDir, rec.id, "keep"))}>
+                  Keep as branch
+                </Button>
+              )}
+            </>
+          ) : (
+            <Button size="sm" colorPalette="accent" onClick={act(() => onClose(rec))}>
+              Stop and close
+            </Button>
+          )}
+        </Flex>
+      }
+    >
+      <Text fontSize="sm">
+        {!rec.isolated
+          ? "It is still at work or has messages waiting. Closing stops it and drops those messages. What it changed in your files stays."
+          : busy
+            ? "It is still at work: stop it first."
+            : lost
+              ? "Its folder is missing."
+              : `Its work is in its own copy of the project. Keep it as the branch ${rec.branch ?? ""}, or discard it.`}{" "}
+        The conversation goes to Main’s History.
+      </Text>
+    </Modal>
   );
 }
 

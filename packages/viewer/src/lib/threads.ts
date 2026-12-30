@@ -1,7 +1,7 @@
-import type { AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
+import type { AgentConversationRecord, AgentHistory, ThreadRecord, ThreadState } from "@pervidere/schema";
 import { create } from "zustand";
 import { useExplorer } from "../store.ts";
-import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, flushSave, isWorking, keptHistory, loadedFor, skillsOffFor, threadHooks, toRecord, useAgent } from "./agent.ts";
+import { aiName, type AgentItem, type AgentState, type Conversation, EMPTY_CONVERSATION, ensureHistory, flushSave, HISTORY_KEPT, isWorking, keptHistory, loadedFor, loopHere, loopHooks, skillsOffFor, threadHooks, toRecord, turnRunning, useAgent } from "./agent.ts";
 import { applyAiToComposer } from "./aiSettings.ts";
 import { busyRoots, goingFolders, hasUnsavedDocuments, useClaudeTabStates, workspaceLabels } from "./openProjects.ts";
 import { labelOf } from "./projectLabels.ts";
@@ -161,9 +161,11 @@ export function selectThread(thread: string) {
   if (!key) return;
   // a workspace tab shows its own thread: another one is shown in the origin project's tab
   if (useThreads.getState().self[useExplorer.getState().snapshot!.rootDir] && thread !== key.thread) return;
-  if (isDiscarding(key.root, thread)) return;
+  if (isDiscarding(key.root, thread) || isClosed(key.root, thread)) return;
   setActive(key.root, thread);
 }
+/** A chat put away: a notification or a flow that still names it opens nothing. */
+const isClosed = (root: string, id: string) => useThreads.getState().byProject[root]?.list.find((t) => t.id === id)?.archived === "closed";
 /** The thread a project shows, on screen or not. */
 function setActive(root: string, thread: string) {
   patchProject(root, () => ({ active: thread }));
@@ -280,6 +282,61 @@ async function discardThread(root: string, id: string): Promise<boolean> {
   }
 }
 
+/** Whether closing the thread cuts something off: a turn, a flow in it, or messages that wait to be sent. */
+export const closingStops = (root: string, id: string) => turnRunning(root, id) || loopHere(useAgent.getState(), { root, thread: id }) || !!convOf(root, id)?.queue?.length;
+
+/**
+ * Closes a chat in the project's folder (IDE-89): what it does is stopped, its tab goes, and its
+ * conversations are in Main's History. One with its own copy ends with `finishThread` instead. A flow's run
+ * is only put back: the Flows view still has it.
+ */
+export async function closeThread(root: string, id: string): Promise<boolean> {
+  const rec = useThreads.getState().byProject[root]?.list.find((t) => t.id === id);
+  if (!rec || id === "main" || rec.archived || isDiscarding(root, id)) return false;
+  const toMain = () => useThreads.getState().byProject[root]?.active === id && setActive(root, "main");
+  if (rec.flow) {
+    toMain();
+    return true;
+  }
+  if (rec.isolated) return false;
+  const refused = (why: string) => {
+    useExplorer.getState().notify(`The chat wasn't closed: ${why}`);
+    return false;
+  };
+  try {
+    const flowing = () => loopHere(useAgent.getState(), { root, thread: id });
+    if (flowing()) await loopHooks.stop?.();
+    else if (turnRunning(root, id)) await useAgent.getState().stop({ root, thread: id });
+    for (let i = 0; i < 100 && (flowing() || turnRunning(root, id)); i++) await new Promise((ok) => setTimeout(ok, 100));
+    if (flowing() || turnRunning(root, id)) return refused("it is still working");
+    const res = await fetch("/api/threads/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, id, action: "close" }) });
+    const data = (await res.json().catch(() => ({}))) as { ok?: boolean; error?: string };
+    if (!res.ok || !data.ok) return refused(data.error ?? `the server answered ${res.status}`);
+  } catch (e) {
+    return refused((e as Error).message);
+  }
+  // nothing of it is sent any more, and no tab shows it
+  updateConv(root, id, () => ({ queue: undefined }));
+  patchProject(root, (p) => ({ list: p.list.map((t) => (t.id === id ? { ...t, archived: "closed" as const } : t)) }));
+  toMain();
+  await toMainHistory(root, rec);
+  return true;
+}
+
+/** An ended thread's conversations go on top of Main's History, the last one under the thread's name. */
+async function toMainHistory(root: string, rec: ThreadRecord) {
+  await Promise.all([ensureHistory(root, rec.id), ensureHistory(root, "main")]);
+  const c = convOf(root, rec.id);
+  if (!c) return;
+  const ended: AgentConversationRecord[] = [...(c.items.some((it) => it.kind === "user" || it.kind === "text") ? [{ ...toRecord(c), title: rec.title, endedAt: new Date().toISOString() }] : []), ...(c.past ?? [])];
+  if (!ended.length) return;
+  const at = (r: AgentConversationRecord) => Date.parse(r.endedAt ?? r.startedAt) || 0;
+  updateConv(root, "main", (m) => {
+    const have = new Set(ended.map((r) => r.id));
+    return { past: [...ended, ...(m.past ?? []).filter((r) => !have.has(r.id))].sort((a, b) => at(b) - at(a)).slice(0, HISTORY_KEPT) };
+  });
+}
+
 /** Apply / Keep as branch / Discard (POST /api/threads/finish): said in the thread's conversation. */
 export const finishThread = async (root: string, id: string, action: "apply" | "keep" | "discard"): Promise<boolean> => (action === "discard" ? discardThread(root, id) : (await finish(root, id, action)).ok);
 
@@ -288,6 +345,8 @@ async function finish(root: string, id: string, action: "apply" | "keep" | "disc
   const res = await fetch("/api/threads/finish", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: root, id, action }) });
   const data = (await res.json().catch(() => ({}))) as { ok?: boolean; note?: string; error?: string; conflicts?: string[] };
   const n = convOf(root, id)?.changed.length ?? 0;
+  // (a thread never shown yet: its conversation first, or the note would be one of its own)
+  if (rec && !rec.flow) await ensureHistory(root, id);
   const say = (text: string) => updateConv(root, id, (c) => ({ items: [...c.items, { kind: "note", text } as AgentItem] }));
   if (!res.ok) {
     const error = data.conflicts?.length ? `These files didn't apply: ${data.conflicts.join(", ")}. Keep as branch instead?` : (data.error ?? `Couldn't finish the thread (${res.status})`);
@@ -307,6 +366,8 @@ async function finish(root: string, id: string, action: "apply" | "keep" | "disc
     setTimeout(() => void removeProjects([dir]).catch(() => {}), 4000);
   }
   if (screenKey()?.root === root && useThreads.getState().byProject[root]?.active === id) selectThread("main");
+  // its tab goes, so its conversation is in Main's History (a flow's run stays in the Flows view)
+  if (rec && !rec.flow) await toMainHistory(root, rec);
   await loadThreads(root);
   if (action === "apply" && useExplorer.getState().snapshot?.rootDir === root) void import("./projects.ts").then(({ read }) => read(root, {}, true));
   return { ok: true, ...(data.note ? { note: data.note } : {}) };
@@ -358,8 +419,8 @@ function saveStash(root: string, thread: string, keepalive = false) {
   stashTimers.delete(k);
   const c = useThreads.getState().byProject[root]?.conv[thread];
   // never an empty past over a history that hasn't been read yet (B1): send loads it first
-  if (!c?.items.length || !loadedFor(c, root, thread)) return;
-  const history = keptHistory(toRecord(c), c.past ?? []);
+  if (!c || (!c.items.length && !c.past?.length) || !loadedFor(c, root, thread)) return;
+  const history = keptHistory(c.items.length ? toRecord(c) : undefined, c.past ?? []);
   const body = JSON.stringify({ path: root, thread, history });
   void fetch("/api/agent/history", { method: "PUT", headers: { "Content-Type": "application/json" }, body, keepalive: keepalive && body.length < 60_000 }).catch(() => {});
 }

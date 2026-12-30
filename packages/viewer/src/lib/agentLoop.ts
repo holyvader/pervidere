@@ -2,7 +2,7 @@ import { asksText } from "./questions.ts";
 import { addOutput, type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { shownName } from "./shownName.ts";
 import { sayAs } from "./assistants.ts";
-import { type AgentItem, drainHeld, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
+import { type AgentItem, drainHeld, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, loopHooks, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
 import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "./forks.ts";
 import { readLibrary, useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
@@ -81,6 +81,7 @@ export async function stopLoop() {
   if (checking) await useScripts.getState().stop(checking);
   waiting?.({ stopped: true });
 }
+loopHooks.stop = stopLoop;
 
 /** Runs a script and waits for it to end: its exit code and output. */
 export async function runCheckScript(script: string): Promise<{ code: number | null; log: string; stopped: boolean }> {

@@ -9,6 +9,27 @@ import { APPLY, applyConflicts, captureTree, createThread, finishing, HttpError,
 
 /* How a thread ends (applied, kept or discarded), and /api/threads. Apart from threads.ts, which the parallel steps' copies (forks.ts) use. */
 
+/** Puts a chat that works in the project's own folder away: no file, branch or folder is touched. */
+export async function closeThread(ctx: ThreadsCtx, path: string, id: string): Promise<{ ok: true }> {
+  const root = real(path);
+  const k = `${root}\n${id}`;
+  if (finishing.has(k)) throw new HttpError(409, "This thread is being finished already");
+  if (ctx.running?.(root, id)) throw new HttpError(409, "An assistant is working in this thread: stop it first");
+  if (openForkOf(ctx, root, id)) throw new HttpError(409, FORK_OPEN_TEXT);
+  finishing.add(k);
+  try {
+    await withRecords(ctx, root, (l) => {
+      const rec = l.find((t) => t.id === id);
+      if (!rec) throw new HttpError(404, "No such thread in this project");
+      if (rec.isolated) throw new HttpError(409, "This thread has its own copy of the project: apply, keep or discard it");
+      rec.archived = "closed";
+    });
+    return { ok: true };
+  } finally {
+    finishing.delete(k);
+  }
+}
+
 /** Apply (as uncommitted changes in the checkout), Keep as branch, or Discard (A13, A26). `tidy`: Discard, but only a copy nothing was changed in; else it stays (`kept`). */
 export async function finishThread(ctx: ThreadsCtx, path: string, id: string, action: "apply" | "keep" | "discard" | "tidy"): Promise<{ ok: true; note?: string; kept?: true }> {
   const root = real(path);
@@ -145,7 +166,8 @@ export async function threadsRequest(subPath: string, method: string, query: URL
     if (sub === "") return { status: 200, body: await createThread(ctx, b.path, b.title as string, b.isolated === true, b.flow === true, b.uncommitted === true) };
     if (typeof b.id !== "string" || !THREAD_ID.test(b.id)) return { status: 400, body: { error: "id must be a thread id" } };
     if (sub === "/finish") {
-      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard or tidy" } };
+      if (b.action === "close") return { status: 200, body: await closeThread(ctx, b.path, b.id) };
+      if (b.action !== "apply" && b.action !== "keep" && b.action !== "discard" && b.action !== "tidy") return { status: 400, body: { error: "action must be apply, keep, discard, close or tidy" } };
       return { status: 200, body: await finishThread(ctx, b.path, b.id, b.action) };
     }
     return { status: 404, body: { error: "not found" } };

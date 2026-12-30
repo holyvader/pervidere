@@ -409,6 +409,30 @@ try {
   check(!existsSync(copy.dir), "its folder is gone");
   await page.unroute("**/api/threads/finish");
 
+  // ── closing a chat (IDE-89) ──────────────────────────────────────────────────────────────────
+  const chatTab = strip.getByRole("tab", { name: /^Header work/ });
+  await chatTab.click();
+  await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("fake-where"), 5000);
+  await say("[[sleep 20000]]");
+  await until(() => agent<boolean>("a.running"), 5000);
+  const chatMenu = await menuText(chatTab);
+  check(chatMenu.includes("Stop") && chatMenu.includes("Close"), `the chat's menu (${chatMenu})`);
+  check((await strip.getByRole("button", { name: "Close Main" }).count()) === 0, "IDE-89 Main has no close");
+  await shot("chat-tabs");
+  await chatTab.getByRole("button", { name: "Close Header work", includeHidden: true }).click();
+  const ask = page.getByRole("dialog", { name: "Close Header work?" });
+  await ask.waitFor();
+  await shot("close-working-chat");
+  await ask.getByRole("button", { name: "Stop and close" }).click();
+  check(await until(async () => (await chatTab.count()) === 0, 12000), "IDE-89 closed, its tab goes");
+  await page.getByRole("button", { name: /^History/ }).click();
+  const kept = page.getByRole("list", { name: "Past conversations" }).getByRole("listitem").filter({ hasText: "Header work" });
+  check(await until(async () => (await kept.count()) === 1, 5000), "IDE-89 its conversation is in Main's History");
+  await shot("closed-chat-in-history");
+  // (not a reload: what comes next needs the Projects panel as it is)
+  const saved = () => page.evaluate(async (path) => (await (await fetch(`/api/agent/history?path=${encodeURIComponent(path)}&thread=main`)).json()) as { past: { title: string }[] }, web);
+  check(await until(async () => (await saved()).past.some((r) => r.title === "Header work"), 5000), "IDE-89 …and saved there");
+
   // ── no project open ──────────────────────────────────────────────────────────────────────────
   await row(web).click({ button: "right" });
   await page.getByRole("menuitem", { name: "Close", exact: true }).click();

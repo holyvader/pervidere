@@ -268,3 +268,13 @@ test("SEC-7 another folder at the same path isn't trusted, nor worktrees made fr
   policy.inherit(root, tree);
   expect(run()).toBe(403);
 });
+
+test("FILE-5 files are pasted from another folder only when that one is a project of the app too", () => {
+  const worktree = join(tmp, "worktree");
+  mkdirSync(worktree);
+  const paste = (from: unknown) => policy.check(new URL("http://localhost/api/code/file"), "POST", { path: root, from, action: "copy", file: "a.ts", to: "a.ts" });
+  policy = new WorkspacePolicy((p) => p === root || p === worktree);
+  expect(paste(worktree)).toBeUndefined();
+  expect(paste(undefined)).toBeUndefined();
+  for (const from of [home, join(tmp, "gone"), "", 1]) expect(paste(from)?.status).toBe(403);
+});

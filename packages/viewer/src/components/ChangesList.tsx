@@ -12,7 +12,7 @@ export interface ChangesListProps {
   selectedId?: string;
   /** Rows picked to add together (see ElementTree). */
   picked?: ReadonlySet<string>;
-  onPick?: (keys: string[], how: "toggle" | "range" | "clear") => void;
+  onPick?: (keys: string[], how: "toggle" | "range" | "set" | "clear") => void;
   /** Rows can be dragged onto the canvas (the diagram is the main view). */
   canAdd?: boolean;
   /** Rows greyed out, with why (the call tree view: what has none). */

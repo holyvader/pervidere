@@ -13,3 +13,4 @@ FILE-1 reading a project writes nothing into it
 FILE-2 nothing outside the project, or in its .git folder, is created, moved or deleted
 FILE-3 a new, renamed or moved file never replaces another
 FILE-4 a deleted file goes to the Trash when the computer has one
+FILE-5 a file is pasted from another folder only when that folder is a project of the app too

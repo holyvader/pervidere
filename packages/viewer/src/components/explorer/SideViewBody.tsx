@@ -8,9 +8,11 @@ import { type KeyboardEvent, useCallback, useEffect, useMemo, useRef, useState }
 
 /** The project's root folder, for the menu off the rows. */
 const ROOT: FileTarget = { path: "", folder: true };
+const NONE: ReadonlySet<string> = new Set();
 import { plainFileKey, type TreeNode } from "../../graph/tree.ts";
-import { relationFilterOf, useExplorer, diagramOpen } from "../../store.ts";
-import { withContents } from "../../graph/folder.ts";
+import { useExplorer, diagramOpen } from "../../store.ts";
+import { drawable, pickedFiles, pickKeys, topPicks } from "../../graph/picks.ts";
+import { addPicked as addToDiagram } from "../../lib/addPicked.ts";
 import { ChangesList } from "../ChangesList.tsx";
 import { followInView } from "../../lib/follow.ts";
 import { fileNodeId, keepTab, openNodeInCode, openPlainFile, useCodeEditor } from "../../lib/codeEditor.ts";
@@ -22,7 +24,8 @@ import { fileRowKey, plainRowMenu } from "../menus/fileTreeMenu.tsx";
 import { askDelete, canDelete } from "../../lib/deleteFile.ts";
 import { nameGroupEntries } from "../menus/nameGroupMenu.tsx";
 import { setNameGroups, useNameGroups } from "../../lib/nameGroups.ts";
-import type { FileTarget } from "../../lib/fileOps.ts";
+import { type FileTarget, fileTargetOf, useFilesGone } from "../../lib/fileOps.ts";
+import { selectionMenu } from "../menus/selectionMenu.tsx";
 import { ChangesView } from "../git/ChangesView.tsx";
 import { ExplorerSection } from "./ExplorerSection.tsx";
 import { Outline } from "./Outline.tsx";
@@ -71,11 +74,25 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   const [filtering, setFiltering] = useState(false);
   const comparing = !!snapshot && isComparison(snapshot);
   const showChanges = view === "diff" && comparing;
-  // rows picked to add together (⌘ / ⇧-click), then added at once from the bar at the foot (or ⏎)
-  const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
-  const onPick = useCallback((keys: string[], how: "toggle" | "range" | "clear") => {
+  // rows picked together (⌘ / ⇧-click): added to the diagram at once from the bar at the foot (or ⏎), cut,
+  // copied or deleted. They end with their project, and when files moved or went.
+  const [picked, setPicked] = useState<ReadonlySet<string>>(NONE);
+  const gone = useFilesGone((s) => s.n);
+  const picksOf = `${snapshot?.rootDir ?? ""}|${gone}`;
+  const [pickedIn, setPickedIn] = useState(picksOf);
+  if (pickedIn !== picksOf) {
+    setPickedIn(picksOf);
+    setPicked(NONE);
+  }
+  const clearPicked = useCallback(() => setPicked(NONE), []);
+  const pickedNow = useMemo(() => {
+    if (!snapshot || !picked.size) return undefined;
+    return { count: topPicks(snapshot, picked).length, files: pickedFiles(snapshot, picked), drawable: drawable(snapshot, picked).length };
+  }, [snapshot, picked]);
+  const onPick = useCallback((keys: string[], how: "toggle" | "range" | "set" | "clear") => {
     setPicked((prev) => {
-      if (how === "clear") return new Set();
+      if (how === "clear") return NONE;
+      if (how === "set") return new Set(keys);
       const next = new Set(prev);
       for (const k of keys) {
         if (how === "range" || !next.has(k)) next.add(k);
@@ -86,24 +103,26 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
   }, []);
   const addPicked = useCallback(() => {
     if (!picked.size) return;
-    const st = useExplorer.getState();
-    const ids = st.snapshot ? withContents(st.snapshot, [...picked], relationFilterOf(st).libraries) : [...picked];
-    st.requestAdd(ids, `${picked.size} elements from the tree`);
-    setPicked(new Set());
+    addToDiagram(picked);
+    setPicked(NONE);
   }, [picked]);
   // a row's right-click menu (or the panel's own, off the rows: just the routes)
   // (off the rows: `place` "files" is the project's root folder, "routes" the routes on the diagram)
-  const [menu, setMenu] = useState<{ node?: TreeNode; place?: "files" | "routes"; at: { x: number; y: number } } | null>(null);
+  const [menu, setMenu] = useState<{ node?: TreeNode; place?: "files" | "routes" | "picked"; at: { x: number; y: number } } | null>(null);
   const onRowMenu = useCallback((node: TreeNode, at: { x: number; y: number }) => setMenu({ node, at }), []);
+  // on one of several picked rows (or the bar that counts them): the menu of them all
+  const menuKeys = menu?.node ? pickKeys(menu.node) : [];
+  const pickedMenu = !!pickedNow && (menu?.place === "picked" || (picked.size > 1 && menuKeys.length > 0 && menuKeys.every((k) => picked.has(k))));
   const menuEntries = useMemo(() => {
     if (!menu) return [];
+    if (pickedMenu) return selectionMenu(picked, { on: menu.node && fileTargetOf(menu.node), clear: clearPicked });
     if (menu.node) return treeMenuEntries(menu.node, showChanges);
     if (menu.place === "files") return plainRowMenu(ROOT, nameGroupEntries());
     const routes = diagramView ? routesEntry(showChanges) : null;
     return routes ? [routes] : [];
-  }, [menu, showChanges, diagramView]);
+  }, [menu, showChanges, diagramView, picked, pickedMenu, clearPicked]);
   // a focused row's file keys (⌘C / ⌘X / ⌘V, ⌘D, F2, ⌘⌫): a scanned file's delete asks with its users listed
-  const onRowKey = useCallback((n: TreeNode, e: KeyboardEvent) => fileRowKey(n, e, n.id && canDelete(n.id) ? () => askDelete(n.id!) : undefined), []);
+  const onRowKey = useCallback((n: TreeNode, e: KeyboardEvent) => fileRowKey(n, e, n.id && canDelete(n.id) ? () => askDelete(n.id!) : undefined, pickedNow?.files), [pickedNow]);
   useEffect(() => {
     if (filtering) inputRef.current?.focus();
   }, [filtering]);
@@ -209,15 +228,15 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           setMenu({ place, at: { x: e.clientX, y: e.clientY } });
         }}
         onKeyDownCapture={(e) => {
-          // with rows picked, ⏎ adds them (not the focused row's own action), Esc lets them go
+          // with rows picked, ⏎ adds them to the open diagram (not the focused row's own action), Esc lets them go
           if (!picked.size || (e.target as HTMLElement).matches("input")) return;
-          if (e.key === "Enter") {
+          if (e.key === "Enter" && diagramView) {
             e.preventDefault();
             e.stopPropagation();
             addPicked();
           } else if (e.key === "Escape") {
             e.stopPropagation();
-            setPicked(new Set());
+            clearPicked();
           }
         }}
         onKeyDown={(e) => {
@@ -237,7 +256,7 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           // the Explorer: its sections (VS Code's), the project's files first
           <div className="pv-xsections">
             <ExplorerSection id="files" title={projectName} grow={3} menu={() => plainRowMenu(ROOT, nameGroupEntries())}>
-              <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={diagramView ? picked : undefined} onPick={diagramView ? onPick : undefined} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
+              <ElementTree mode="browse" section="files" onRowKey={onRowKey} onActivate={activate} drawn={drawn} selectedId={selectedId} revealNonce={(located?.n ?? 0) + revealed} onRowMenu={onRowMenu} picked={picked} onPick={onPick} canAdd={diagramView} inactive={noCalls} inputRef={inputRef} placeholder="Filter files…" hideFilter={!filtering} />
             </ExplorerSection>
             {hasRoutes && (
               <ExplorerSection
@@ -267,20 +286,26 @@ export function SideViewBody({ view }: { view: "project" | "search" | "diff" }) 
           </div>
         )}
       </Flex>
-      {diagramView && picked.size > 0 && (
-        <Flex align="center" gap="2" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" bg="bg.subtle" role="toolbar" aria-label="Picked elements">
+      {pickedNow && (diagramView || pickedNow.files.length > 0) && (
+        <Flex
+          onContextMenu={(e) => {
+            e.preventDefault();
+            e.stopPropagation();
+            setMenu({ place: "picked", at: { x: e.clientX, y: e.clientY } });
+          }}
+          align="center" gap="2" px="3" py="2" flexShrink={0} borderTopWidth="1px" borderColor="border" bg="bg.subtle" role="toolbar" aria-label="Picked elements">
           <Text flex="1" minW="0" fontSize={textPx(12)} fontWeight="medium" truncate>
-            {picked.size} selected
+            {pickedNow.count} selected
           </Text>
-          <Button size="2xs" variant="ghost" onClick={() => setPicked(new Set())}>
+          <Button size="2xs" variant="ghost" onClick={clearPicked}>
             Clear
           </Button>
-          <Button size="2xs" colorPalette="accent" onClick={addPicked} title="Add them to the diagram (⏎); or drag them onto it">
-            Add to canvas <Kbd size="sm">⏎</Kbd>
+          <Button size="2xs" colorPalette="accent" onClick={addPicked} disabled={!pickedNow.drawable} title={!pickedNow.drawable ? "The diagram draws only the code files the app reads" : diagramView ? "Add them to the diagram (⏎); or drag them onto it" : "Open the diagram with them on it"}>
+            Add to diagram {diagramView && <Kbd size="sm">⏎</Kbd>}
           </Button>
         </Flex>
       )}
-      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} entries={menuEntries} title={menu?.node?.name ?? (menu?.place === "files" ? projectName : undefined)} />
+      <ContextMenu at={menu?.at ?? null} onClose={() => setMenu(null)} entries={menuEntries} title={pickedMenu ? `${pickedNow!.count} selected` : menu?.node?.name ?? (menu?.place === "files" ? projectName : undefined)} />
     </ViewBody>
   );
 }

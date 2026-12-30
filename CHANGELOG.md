@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.155
+- Better: On a Mac the window has no white title bar any more
+  The red, yellow and green buttons are in the app's top bar, in your theme's colours; drag the window by any empty place in that bar.
+  The Live preview's own window has a thin bar with its name, in the same colours.
+
 ## 0.8.153
 - Better: New and deleted files have no change marks beside the scrollbar (#279)
   Everything in them changed, so the marks said nothing. Files you modified keep theirs, in Code, Call tree and Render tree.

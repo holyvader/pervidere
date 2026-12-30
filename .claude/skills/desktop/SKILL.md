@@ -64,6 +64,10 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `instanceof HTMLElement` (another realm), and posts to the frame with that window's `pvPost`. `debugPreviewIn` moves the debugger with it; the
   place is kept in `<userData>/preview-window.json`. e2e: `bun packages/desktop/e2e/previewWindow.ts` (starts the sidecar from source through `PERVIDERE_SIDECAR_BIN`).
   A window destroyed while its page stands on a breakpoint hangs the app: `closesLater` lets the debugger go, waits for the page, then closes (`ONLY=quit REPEAT=4`).
+- **The Mac's title bar** (`titleBar.cjs`, pure; the page's side is viewer `components/titleBar.css`; DESK-7): the app's window and the live preview's are made with
+  `titleBarStyle: "hidden"`, so the window buttons stand in the app's own bar. The shell marks `<body data-window-buttons="app|preview">` while they are over the page (not in
+  full screen); under that mark the bar makes room and moves the window. Whatever can be pressed in the top 38 px needs `-webkit-app-region: no-drag` (buttons in `[data-topbar]`,
+  dialogs and menus have it), or a click there moves the window. A claude.ai design keeps the system's bar. e2e on Linux: `bun packages/desktop/e2e/titleBar.ts [outDir]` (`PERVIDERE_TITLE_BAR=darwin`, from source only).
 - **claude.ai designs' windows** (`designWindow.cjs`, pure; the page's side is viewer `lib/designs.ts`; DESK-6): claude.ai can't be framed, so a design's
   link opens the real page in a window per design, with a session of its own (`persist:claude-ai`). The page asks with an `<a target="pervidere-design"
   referrerpolicy="origin">`: the shell knows the app by the referrer, which the server's `Referrer-Policy: no-referrer` hides from a plain `window.open`.

@@ -9,10 +9,10 @@ import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/bra
 import { activityWord, type Chip, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
-import { doPrune, openRow, readAgain, refreshNow, viaOf } from "./projectActions.ts";
+import { readAgain, refreshNow } from "./projectActions.ts";
 import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
-import { forget, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { forget, groupActions, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
 import { runName, type RunningScript, runsLabel, stopRuns, useRunning } from "../../lib/runningScripts.ts";
 import { ProjectTip } from "./ProjectTip.tsx";
 import { RequestNumber } from "./RequestNumber.tsx";
@@ -152,20 +152,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
               <GroupHeader
                 g={g}
                 collapsed={isCollapsed}
-                onMenu={(e) =>
-                  openMenu(
-                    e,
-                    () =>
-                      groupMenuEntries(g, isCollapsed, {
-                        open: () => void openRow({ dir: g.path, state: "closed" }),
-                        newWorktree: () => newWorktree(g.path),
-                        prune: () => void doPrune(viaOf(g)),
-                        refresh: readAgain,
-                        forget: () => void forget(g.rows.filter((r) => r.kind === "main").map((r) => r.dir)),
-                      }),
-                    g.title,
-                  )
-                }
+                onMenu={(e) => openMenu(e, () => groupMenuEntries(g, isCollapsed, groupActions(g)), g.title)}
               />
               {!isCollapsed && g.rows.map((r) => <Row key={r.dir} row={r} nested={r.kind === "parallel"} actions={rowActions(g, r)} project={g.title} remote={g.remoteUrl} />)}
               {!isCollapsed && g.more ? <div className="pv-proj__note">{g.more} more worktrees aren't listed</div> : null}
@@ -210,19 +197,28 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
   );
 }
 
-function GroupHeader({ g, collapsed, onMenu }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void }) {
+/** In the top bar's project list (FolderSwitcher.tsx), where the search field keeps the keys: the row ↑ ↓ are on, and the pointer moving them there. */
+export interface Picked {
+  id: string;
+  on: boolean;
+  onHover: () => void;
+}
+const pickedProps = (p: Picked | undefined) => (p ? { id: p.id, "data-picked": p.on ? "" : undefined, onMouseMove: () => !p.on && p.onHover() } : {});
+
+export function GroupHeader({ g, collapsed, onMenu, picked }: { g: PanelGroup; collapsed: boolean; onMenu: (e: ReactMouseEvent) => void; picked?: Picked }) {
   // folded, its rows can't say it
   const running = collapsed ? g.rows.filter((r) => r.runs).length : 0;
   return (
     <ProjectTip tip={groupTip(g)}>
       <div
         className="pv-proj__repo"
+        {...pickedProps(picked)}
         role="treeitem"
         aria-label={`${g.title}${g.version ? ` ${g.version}` : ""}${g.hint ? `, ${g.hint}` : ""}${g.remote ? `, ${g.remote}` : ""}${running ? `, ${running} running` : ""}`}
         data-group={g.path}
         data-label={`${g.title}${g.version ? ` ${g.version}` : ""}`}
         aria-expanded={!collapsed}
-        tabIndex={0}
+        tabIndex={picked ? -1 : 0}
         data-proj-item=""
         data-menu=""
         onClick={() => toggleGroup(g.key)}
@@ -307,7 +303,7 @@ function RunningNow({ rows }: { rows: { group?: PanelGroup; row: PanelRow }[] })
 }
 const newest = (runs: readonly RunningScript[]) => runs[runs.length - 1]!;
 
-export function Row({ row, nested, actions, project, remote }: { row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
+export function Row({ row, nested, actions, project, remote, picked }: { picked?: Picked; row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
   const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
   const request = row.state === "missing" ? undefined : requestOf(requests, row.branch, row.head);
   const word = activityWord(row);
@@ -326,13 +322,14 @@ export function Row({ row, nested, actions, project, remote }: { row: PanelRow; 
     <ProjectTip tip={rowTip(row, project)}>
       <div
         className="pv-proj__row"
+        {...pickedProps(picked)}
         role="treeitem"
         aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : row.state === "open" ? ", open" : ""}${row.runs ? `, running ${row.runs.map(runName).join(", ")}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
         aria-disabled={row.discarding}
         aria-busy={row.discarding}
         aria-current={row.state === "screen" ? "true" : undefined}
-        tabIndex={row.state === "screen" ? 0 : -1}
+        tabIndex={row.state === "screen" && !picked ? 0 : -1}
         data-proj-item=""
         data-menu=""
         data-dir={row.dir}

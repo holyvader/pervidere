@@ -271,6 +271,22 @@ export function chipCounts(m: PanelModel): Record<Exclude<Chip, "all">, number> 
   return { running: rows.filter((r) => r.runs).length, open: rows.filter((r) => r.state === "open" || r.state === "screen").length, needs: rows.filter((r) => r.activity === "needs-input").length, tickets: rows.filter((r) => !!r.issue).length };
 }
 
+export interface Reached {
+  key: string;
+  group?: PanelGroup;
+  row?: PanelRow;
+}
+/** What the top bar's list reaches with ↑ ↓: a folded repository's header, else its rows; then the folders. Nothing that can't open. */
+export function reachable(m: PanelModel, folded: (g: PanelGroup) => boolean): Reached[] {
+  const rows = (rs: PanelRow[], group?: PanelGroup): Reached[] => rs.filter((r) => r.state !== "missing" && !r.discarding).map((row) => ({ key: row.dir, group, row }));
+  return [...m.groups.flatMap((g): Reached[] => (folded(g) ? [{ key: g.key, group: g }] : rows(g.rows, g))), ...rows(m.folders)];
+}
+/** Where it starts: the first thing found by a search, else the project shown before this one, else the first other one. */
+export function startOf(keys: readonly string[], searching: boolean, mru: readonly string[], onScreen?: string): string {
+  if (searching) return keys[0]!;
+  return mru.find((r) => r !== onScreen && keys.includes(r)) ?? keys.find((k) => k !== onScreen) ?? keys[0]!;
+}
+
 /** A thread's state → the row's one word. */
 export const activityOfThread = (s: ThreadState | undefined, seen = false): Activity => (s === "needs-input" ? "needs-input" : s === "working" ? "working" : s === "done" && !seen ? "done" : undefined);
 

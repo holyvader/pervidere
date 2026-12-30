@@ -10,7 +10,7 @@ import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts"
 import { isDiscarding, threadsWithState, useThreads } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showRun, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
-import type { RowMenuActions } from "./projectsMenus.tsx";
+import type { GroupMenuActions, RowMenuActions } from "./projectsMenus.tsx";
 
 /* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
 
@@ -42,6 +42,15 @@ export const rowActions = (g: PanelGroup | undefined, r: PanelRow): RowMenuActio
     void openRow(r).then(() => {
       if (useExplorer.getState().snapshot?.rootDir === r.dir) void newTerminal();
     }),
+});
+
+/** What a repository header's menu does. */
+export const groupActions = (g: PanelGroup): GroupMenuActions => ({
+  open: () => void openRow({ dir: g.path, state: "closed" }),
+  newWorktree: () => newWorktree(g.path),
+  prune: () => void doPrune(viaOf(g)),
+  refresh: readAgain,
+  forget: () => void forget(g.rows.filter((r) => r.kind === "main").map((r) => r.dir)),
 });
 
 /** The app's state the rows need, as one context (recomputed when any of it changes). */

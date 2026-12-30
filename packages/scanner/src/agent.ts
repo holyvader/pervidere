@@ -24,6 +24,7 @@ import { claudeEnv, ENGINE_MODE_RULES, findEngine, modeWith, type OtherEngine, r
 import { geminiModels } from "./geminiQuery.ts";
 import { pickSnapshot, type RefreshResult } from "./refresh.ts";
 import { createBaseline, getBaseline, sessionDiff, sessionFiles, type Baseline } from "./sessionDiff.ts";
+import { DESIGN_ENV, DESIGN_RULE, DESIGN_TOOLS, designHook, readsDesigns } from "./designs.ts";
 import { awaitSuggestion, dropSuggestion, takeSuggestion } from "./suggestion.ts";
 import { watchTree } from "./watch.ts";
 import { alwaysOf, answersSaid, ASK_RULE, claudeAnswers, claudeQuestions, type FormAnswer, formContent, formQuestions, type FormRequest, parseAnswers, SKIPPED, webPage } from "./questions.ts";
@@ -99,6 +100,8 @@ export interface AgentRequest {
   attachments?: AgentAttachment[];
   /** Work out what the user may write next, once it has answered (suggestion.ts): asked for with `suggestionFor`. */
   suggest?: boolean;
+  /** The conversation has a link to a claude.ai design (designs.ts): Claude may read it. */
+  designs?: boolean;
 }
 
 export const EFFORTS = ["low", "medium", "high", "xhigh", "max"] as const;
@@ -1107,11 +1110,20 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     }
   }
 
+  const designs = engine === "claude" && readsDesigns(req);
+  const guards = [
+    // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
+    ...(turn.scope !== undefined ? [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope, turn.configRoot)] }] : []),
+    // a writer's own copy (spec 3.5): absolute paths into the host, the project or a sibling's copy are denied
+    ...(turn.fork ? [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)] }] : []),
+    // claude.ai designs are read, never published
+    ...(designs ? [{ matcher: DESIGN_TOOLS, hooks: [designHook] }] : []),
+  ].map((h) => ({ ...h, onFailure: "block" as const, timeout: 10 }));
   const options: Options = {
     cwd: dir,
     ...(!fake ? { pathToClaudeCodeExecutable: claude! } : {}),
     // the SDK takes this as the whole environment; the other assistants make their own (engineEnv)
-    ...(!fake && engine === "claude" ? { env: await claudeEnv(claude) } : {}),
+    ...(!fake && engine === "claude" ? { env: { ...(await claudeEnv(claude)), ...(designs ? DESIGN_ENV : {}) } } : {}),
     abortController: session.abort,
     canUseTool,
     onElicitation: (r, { signal }) => askForm(r, signal),
@@ -1119,13 +1131,10 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
     toolConfig: { askUserQuestion: { previewFormat: "markdown" } },
     hooks: {
       PostToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [onEdited] }],
-      // a lane's scope (A2): fails closed, so a hook that throws or times out blocks the edit
-      ...(turn.scope !== undefined ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [scopeHook(dir, turn.scope, turn.configRoot)], onFailure: "block" as const, timeout: 10 }] } : {}),
-      // a writer's own copy (spec 3.5): absolute paths into the host, the project or a sibling's copy are denied
-      ...(turn.fork ? { PreToolUse: [{ matcher: [...EDIT_TOOLS].join("|"), hooks: [treeHook(turn.fork.tree, turn.fork.guarded, dir)], onFailure: "block" as const, timeout: 10 }] } : {}),
+      ...(guards.length ? { PreToolUse: guards } : {}),
     },
     includePartialMessages: true,
-    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}\n\n${WORKTREE_RULE}`) + (role ? `\n\n${roleText(role)}` : "") + (roles.length ? `\n\n${roleSkillsText(roles.map((s) => s.name), engine === "codex" ? "$" : "")}` : "") + (builtin ? `\n\n${builtin}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
+    systemPrompt: { type: "preset", preset: "claude_code", append: appendPrompt(req.mode, engine) + (turn.fork ? `\n\n${treeLine(dir, turn.fork.branch)}` : turn.lane ? `\n\n${laneLine(turn.scope)}` : `\n\n${flowRule(engine)}\n\n${WORKTREE_RULE}`) + (role ? `\n\n${roleText(role)}` : "") + (roles.length ? `\n\n${roleSkillsText(roles.map((s) => s.name), engine === "codex" ? "$" : "")}` : "") + (builtin ? `\n\n${builtin}` : "") + (designs ? `\n\n${DESIGN_RULE}` : "") + (own.text ? `\n\n${own.text}` : "") + (req.instructions?.trim() ? `\n\n${INSTRUCTIONS_MARK}\n${req.instructions.trim()}` : "") },
     // mode, agent, skills
     ...modeOptions(req, dir),
     // a writer: no worktree switch, and Claude Code's own rule against writes outside its folders (A3, not a hook)
@@ -1290,6 +1299,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
   if (b.scope !== undefined && (typeof b.scope !== "string" || !!handoffProblem(b.scope))) return { error: appSent("scope", "a project-relative path outside .git, .claude and node_modules") };
   if (b.fork !== undefined && (typeof b.fork !== "string" || !THREAD_ID.test(b.fork))) return { error: appSent("fork", "a fork id") };
   if (b.suggest !== undefined && typeof b.suggest !== "boolean") return { error: appSent("suggest", "true or false") };
+  if (b.designs !== undefined && typeof b.designs !== "boolean") return { error: appSent("designs", "true or false") };
   const attachments = b.attachments === undefined ? undefined : parseAttachments(b.attachments);
   if (attachments && "error" in attachments) return { error: attachments.error };
   const fileRules = b.fileRules === undefined ? undefined : parseRules(b.fileRules);
@@ -1315,6 +1325,7 @@ export function parseAgentRequest(body: unknown): AgentRequest | { error: string
     ...(attachments?.length ? { attachments } : {}),
     ...(fileRules?.length ? { fileRules } : {}),
     ...(b.suggest ? { suggest: true } : {}),
+    ...(b.designs ? { designs: true } : {}),
   };
 }
 

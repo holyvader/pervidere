@@ -185,3 +185,5 @@ IDE-93 a row of a panel opens in the app and has the menu of what it is: a merge
   tags: panels, menus
 IDE-94 after an answer the empty message box offers what you may write next, with every assistant: Tab writes it there and nothing is sent by itself; it gives way to anything else the box is for, and Settings turns it off
   tags: assistants
+IDE-98 a link to a claude.ai design in the chat, yours or the assistant's, opens in a window of its own; its menu has the browser too, and Build this with Claude, which puts the ask in the message box and sends nothing
+  tags: assistants, designs

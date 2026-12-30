@@ -29,7 +29,7 @@ import "./messageRow.css";
 import { Answer, Bubble, type LinkOf, Markdown } from "./Markdown.tsx";
 import { openLite } from "../../lib/claudeLite.ts";
 import { useProjectRemote } from "../../lib/chatRemote.ts";
-import { TicketText } from "./TicketLink.tsx";
+import { SaidText } from "./DesignLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
 import { BOX_BUTTON } from "./boxButton.ts";
@@ -503,7 +503,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
               To {item.agent}
             </Text>
           )}
-          <TicketText text={item.text} plain />
+          <SaidText text={item.text} />
           {item.files && <SentFiles files={item.files} />}
           {item.refs && (
             <Flex gap="1" wrap="wrap" mt="1.5">

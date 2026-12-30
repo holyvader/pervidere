@@ -1,4 +1,5 @@
 import { WORKTREE_FENCE } from "@pervidere/schema";
+import { hasDesignLink } from "@pervidere/schema/designs";
 import type { AgentConversationRecord, AgentEngine, AgentEvent, AgentHistory, AgentLimit, AgentMode, AgentAlways, AgentForm, AgentQuestion, AgentStatus, AgentTodo, AgentTokens, ForkLane, McpCommand } from "@pervidere/schema";
 import { create } from "zustand";
 import { chooseAssistant, nameOf, TOOL_NAME, useAssistants } from "./assistants.ts";
@@ -71,6 +72,8 @@ export interface AgentTurn {
   turn?: string;
   /** Work out what may be written next, once it has answered (lib/suggestion.ts asks for it). */
   suggest?: boolean;
+  /** The conversation has a link to a claude.ai design: Claude may read it (the message alone is looked at by the server). */
+  designs?: boolean;
 }
 
 /**
@@ -1158,6 +1161,7 @@ export const useAgent = create<AgentState>((set, get) => ({
           ...(id ? { turn: id } : {}),
           // (a flow writes its own messages, and Claude Code's reports are followed by nothing)
           ...(keeps && !report && get().suggestNext ? { suggest: true } : {}),
+          ...(cur().items.some((it) => "text" in it && hasDesignLink(it.text ?? "")) ? { designs: true } : {}),
         },
         (e) => {
           if (e.type === "refresh" && follow) void followRefresh(e);

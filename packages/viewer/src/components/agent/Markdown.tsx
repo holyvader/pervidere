@@ -9,8 +9,10 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { FitPath } from "./FitPath.tsx";
 import { WORKTREE_FENCE } from "@pervidere/schema";
+import { designId } from "@pervidere/schema/designs";
 import { FlowCard } from "./FlowCard.tsx";
 import { WorktreeCard } from "./WorktreeCard.tsx";
+import { DesignLink } from "./DesignLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { TicketCode, TicketLink, TicketText } from "./TicketLink.tsx";
 import { ticketOfUrl, useTicketSites } from "../../lib/ticketLinks.ts";
@@ -23,11 +25,12 @@ const PATH = /((?:\.{0,2}\/)?(?:[\w@()[\].-]+\/)+[\w@()[\].-]+\.[a-z]{1,5}(?::\d
 
 /**
  * A web link in a reply (AI5): a pull / merge request of the project's own remote opens in the Compare
- * dialog, a ticket's page in its plugin while that is on (TicketLink.tsx), any other link in the browser; right-click: Open in browser, Copy link.
+ * dialog, a claude.ai design in its own window (DesignLink.tsx), a ticket's page in its plugin while that is on (TicketLink.tsx), any other link in the browser; right-click: Open in browser, Copy link.
  */
 function ChatLink({ url, children, remote }: { url: string; children: ReactNode; remote?: ChatRemote }) {
   const request = requestOfUrl(url, remote);
   const sites = useTicketSites((s) => s.sites);
+  if (designId(url)) return <DesignLink url={url}>{children}</DesignLink>;
   const ticket = request ? undefined : ticketOfUrl(url, sites);
   if (ticket) return <TicketLink ticket={ticket} page={url}>{children}</TicketLink>;
   return (

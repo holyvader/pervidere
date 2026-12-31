@@ -1,3 +1,4 @@
+import type { MenuEntry } from "@pervidere/design-system";
 import type { HostCiState, HostRequestRow } from "@pervidere/schema";
 import { nameOf } from "../../lib/assistants.ts";
 import { requestWord } from "../../lib/branchRequests.ts";
@@ -15,7 +16,8 @@ import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts"
 import { isDiscarding, threadsWithState, useThreads, whoAsks } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showRun, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
-import type { GroupMenuActions, RowMenuActions } from "./projectsMenus.tsx";
+import { badgeMenuEntries, type GroupMenuActions, type RowMenuActions, runMenuEntries } from "./projectsMenus.tsx";
+import { requestNumberMenu } from "./requestMenu.tsx";
 
 /* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
 
@@ -114,6 +116,8 @@ export interface TipFact {
   tone?: "changed" | "running";
   /** What a click on it does: the value is a link. */
   open?: () => void;
+  /** The link's right-click menu. */
+  menu?: () => MenuEntry[];
   /** Copied by the button after it. */
   copy?: string;
 }
@@ -122,6 +126,7 @@ export interface Tip {
   /** The ticket key before the title, in its tracker's colour (`origin`). */
   ticket?: string;
   openTicket?: () => void;
+  ticketMenu?: () => MenuEntry[];
   origin?: PanelRow["origin"];
   version?: string;
   facts: TipFact[];
@@ -145,20 +150,20 @@ const CHECKS: Partial<Record<HostCiState, string>> = { passed: "checks passed", 
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
 const KIND: Record<PanelRow["kind"], string> = { main: "Main checkout", thread: "Assistant thread", parallel: "Parallel step's copy", worktree: "Worktree", folder: "Folder without git" };
 /** The row's tooltip: everything that identifies it, one fact a line. */
-export function rowTip(r: PanelRow, project?: string, request?: HostRequestRow, openTicket?: () => void): Tip {
+export function rowTip(r: PanelRow, project?: string, request?: HostRequestRow, actions?: RowMenuActions): Tip {
   const facts: TipFact[] = [{ label: "Type", value: KIND[r.kind], ...(r.kind === "worktree" && r.app ? { tail: " made by the app" } : r.thread ? { tail: ` “${r.thread.title}”` } : {}) }];
-  for (const run of r.runs ?? []) facts.push({ label: "Running", value: runName(run), tone: "running", ...(run.url ? { open: () => openInBrowser(run.url!) } : {}) });
+  for (const run of r.runs ?? []) facts.push({ label: "Running", value: runName(run), tone: "running", ...(run.url ? { open: () => openInBrowser(run.url!), menu: () => runMenuEntries(run, actions) } : {}) });
   if (r.chat) facts.push({ label: "From the chat", value: r.chat });
   if (project) facts.push({ label: "Project", value: project });
   if (r.branch) facts.push({ label: "Branch", value: r.branch, code: true, copy: r.branch, ...(r.upstream ? { tail: ` → ${r.upstream}` } : {}) });
   else if (r.head) facts.push({ label: "Detached at", value: r.head, code: true });
-  if (request) facts.push({ label: cap(mrNoun(request.provider)), value: `${mrMark(request)}${request.title ? ` ${request.title}` : ""}`, tail: ` ${[requestWord(request) || "open", request.ci && CHECKS[request.ci]].filter(Boolean).join(", ")}`, ...(request.url ? { open: () => openInBrowser(request.url!) } : {}) });
+  if (request) facts.push({ label: cap(mrNoun(request.provider)), value: `${mrMark(request)}${request.title ? ` ${request.title}` : ""}`, tail: ` ${[requestWord(request) || "open", request.ci && CHECKS[request.ci]].filter(Boolean).join(", ")}`, ...(request.url ? { open: () => openInBrowser(request.url!), menu: () => requestNumberMenu(request, r.dir) } : {}) });
   if (r.changed) facts.push({ label: "Changes", value: `${r.changed} ${r.changed === 1 ? "file" : "files"}`, tone: "changed" });
   else if (r.changed === 0) facts.push({ label: "Changes", value: "None" });
   if (r.ahead || r.behind) facts.push({ label: "Commits", value: [r.ahead && `${r.ahead} ahead`, r.behind && `${r.behind} behind`].filter(Boolean).join(", ") });
   if (r.locked) facts.push({ label: "Locked", value: "Yes" });
   facts.push({ ...pathFact("Folder", tilde(r.dir)), copy: r.dir });
-  return { title: r.title, ...(r.issue ? { ticket: r.issue.kicker, origin: r.origin, ...(openTicket ? { openTicket } : {}) } : {}), version: r.version, facts };
+  return { title: r.title, ...(r.issue ? { ticket: r.issue.kicker, origin: r.origin, ...(actions ? { openTicket: () => actions.ticket(false), ticketMenu: () => badgeMenuEntries(r, actions) } : {}) } : {}), version: r.version, facts };
 }
 
 /** A missing folder's tooltip. */

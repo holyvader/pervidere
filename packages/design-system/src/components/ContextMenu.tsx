@@ -51,6 +51,9 @@ if (typeof window !== "undefined")
     true,
   );
 
+/** Over everything on screen: also the tooltip or card the right-click was in (the library's menus are under its tooltips). */
+const OVER_ALL = { "--menu-z-index": "calc(var(--chakra-z-index-tooltip) + 1)" };
+
 /** A right-click menu at a point, with nested submenus. One instance serves the whole canvas. */
 export function ContextMenu({ at, onClose, entries, title, container }: ContextMenuProps) {
   // a click into a frame (Live preview's page) never reaches this document as an outside click; the
@@ -98,7 +101,7 @@ export function ContextMenu({ at, onClose, entries, title, container }: ContextM
     >
       <Portal container={container}>
         <Menu.Positioner>
-          <Menu.Content minW="64" maxW="sm" rounded="l3" shadow="popover">
+          <Menu.Content css={OVER_ALL} minW="64" maxW="sm" rounded="l3" shadow="popover">
             {title && (
               <Box px="2" py="1.5" borderBottomWidth="1px" borderColor="border" mb="1">
                 {title}
@@ -157,7 +160,7 @@ function Entries({ entries }: { entries: MenuEntry[] }) {
                 </Menu.TriggerItem>
                 <Portal>
                   <Menu.Positioner>
-                    <Menu.Content minW="64" maxW="md" maxH="70vh" overflowY="auto" rounded="l3" shadow="popover">
+                    <Menu.Content css={OVER_ALL} minW="64" maxW="md" maxH="70vh" overflowY="auto" rounded="l3" shadow="popover">
                       <Entries entries={e.entries} />
                     </Menu.Content>
                   </Menu.Positioner>

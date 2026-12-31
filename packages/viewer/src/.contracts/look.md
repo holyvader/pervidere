@@ -45,3 +45,4 @@ LOOK-R39 a flow's connections run at right angles round the steps, never behind 
   tags: flows
 LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
   tags: flows
+LOOK-R41 a right-click menu opens over everything on screen, also over the card or tooltip it was asked for in; a link in a Projects card has its own menu, the rest of the card has its row's

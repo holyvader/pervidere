@@ -11,6 +11,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.171
+- Fixed: A right-click on a link in a project's card opens its menu over the card, not under it (#295)
+  The merge request, the ticket and a running script's address each have their own menu there; the rest of the card has its row's.
+
 ## 0.8.170
 - Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)
   It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.

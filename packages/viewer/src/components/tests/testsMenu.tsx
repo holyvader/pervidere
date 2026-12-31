@@ -1,3 +1,4 @@
+import { foldContainer, whereIs } from "../../lib/viewContainers.ts";
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconAgent, IconCheck, IconCopy, IconCoverage, IconDebug, IconFile, IconOpen, IconPlay, IconRescan, IconStop, IconTests, IconWatch } from "@pervidere/design-system/icons";
 import type { TestError, TestFile, TestFrame, TestNode, TestPackage, TestResult, TestRunSummary } from "@pervidere/schema/tests";
@@ -373,7 +374,7 @@ export function tabMenu(tab: TestsTab): MenuEntry[] {
 
 /** The side panel's "TESTS" bar and its Hide button (impl review R3): the tree area's menu + Hide the side panel. */
 export function panelBarMenu(): MenuEntry[] {
-  return treeAreaMenu([item("hide-side", "Hide the side panel", () => useExplorer.getState().setTreeOpen(false))]);
+  return treeAreaMenu([item("hide-side", "Hide the side panel", () => foldContainer(whereIs("tests") ?? "left"))]);
 }
 
 /** The Result / Output / Coverage strip's gaps and its Copy button (impl review R3): the tabs │ Copy command line. */

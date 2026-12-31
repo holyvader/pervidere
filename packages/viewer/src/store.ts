@@ -869,6 +869,11 @@ export const useExplorer = create<ExplorerState>((set, get) => {
     enterPluginSpace: (view) => {
       const s = get();
       const back = s.pluginSpace?.back ?? { treeView: s.treeView, treeOpen: s.treeOpen };
+      // its list lives in another place than the left panel's top (contract IDE-200): the left panel keeps its view, and that place shows the list
+      if (!spaceHooks.onTop(view)) {
+        set({ pluginSpace: { view, back }, ...(s.pluginSpace ? back : {}) });
+        return spaceHooks.reveal();
+      }
       set({ pluginSpace: { view, back }, treeView: view });
       if (!get().treeOpen) set({ treeOpen: true });
     },
@@ -1144,6 +1149,8 @@ export const saveSidebarWidth = (width: number) => writeSetting(KEYS.sidebar, wi
 export const detailsShown = (s: ColumnState) => s.detailsOpen && columnsIn(s).sidebar;
 /** The live preview is on screen (its panel on the right). */
 export const previewShown = (s: ShownState & { previewOut?: boolean }) => s.panels.preview || !!s.previewOut;
+/** lib/viewContainers.ts fills this in: whether a full view's list is the left panel's top view, and bringing its place out when it isn't. */
+export const spaceHooks = { onTop: (_view: SpaceView): boolean => true, reveal: () => {} };
 /** lib/previewWindow.ts fills this in. */
 export const previewWindowHooks = { show: () => {} };
 /** The focused editor group's view of its file. */

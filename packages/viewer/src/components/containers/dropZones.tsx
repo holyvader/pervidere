@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { endDrag, moveViewTo, placeOfView, useViewLayout, viewInfo } from "../../lib/viewContainers.ts";
 import { viewDropProps } from "./viewDrop.ts";
-import { type Place, PLACE_LABEL, PLACES } from "../../lib/viewLayout.ts";
+import { type Place, PLACE_LABEL, atFoot, placesFor } from "../../lib/viewLayout.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import "./containers.css";
 
@@ -12,7 +12,7 @@ import "./containers.css";
  * (`viewDropProps`, viewDrop.ts).
  */
 
-/** The five targets while a view is dragged (the one it's in is marked "here"). */
+/** The targets while a view is dragged, five for a view, the side panels' four for an icon that isn't one (the one it's in is marked "here"). */
 export function DropZones() {
   const dragging = useViewLayout((s) => s.dragging);
   const [over, setOver] = useState<Place>();
@@ -32,10 +32,10 @@ export function DropZones() {
   // (read while a drag runs: the workbench doesn't move under it)
   const box = dragging ? document.querySelector("[data-workbench]")?.getBoundingClientRect() : undefined;
   if (!dragging || !box || !view) return null;
-  const from = placeOfView(dragging);
+  const from = atFoot(useViewLayout.getState().layout, view) ? undefined : placeOfView(dragging);
   return (
     <div className="pv-dropzones" style={{ left: box.left, top: box.top, width: box.width, height: box.height }} aria-hidden>
-      {PLACES.map((c) => (
+      {placesFor(view).map((c) => (
         <div
           key={c}
           className={`pv-dropzone pv-dropzone--${c}`}

@@ -27,7 +27,10 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
   const content = host.container === "right" ? rightContent() : undefined;
   const shown: ViewId[] = content ? ("split" in content ? content.split : [content.view]) : [host.view];
   const v = viewInfo(host.view) ?? { id: host.view, title: title ?? host.view, home: host.container, movable: false };
+  // a full view's list and Projects have a bar menu of their own (run, refresh, clone…): their Move to is on the icon
+  const ownMenu = v.kind === "space" || v.id === "projects";
   const menu = (e: React.MouseEvent, id: ViewId) => {
+    if (ownMenu) return;
     e.stopPropagation();
     openMenu(e, () => {
       const st = tabMenuState(host.container, id, shown);
@@ -45,7 +48,7 @@ export function SidebarTabs({ title }: { title?: string } = {}) {
   });
   return (
     <span className="pv-sidetabs" data-view-title={v.id} data-menu="" tabIndex={-1} onContextMenu={(e) => menu(e, v.id)}>
-      <span className="pv-sidetabs__tab pv-sidetabs__title" title={v.movable ? `${v.title} (drag to move; right-click: Move to)` : v.title} {...dragProps(v.id, v.movable)}>
+      <span className="pv-sidetabs__tab pv-sidetabs__title" title={v.movable ? `${v.title} (drag to move${ownMenu ? "" : "; right-click: Move to"})` : v.title} {...dragProps(v.id, v.movable)}>
         {/* (the bottom panel's tab already names it) */}
         {host.container === "bottom" ? null : viewInfo(v.id) ? v.title : (title ?? v.title)}
         {v.id === "claude" && running && <span className="pv-sidetabs__dot" aria-label="working" />}

@@ -1,10 +1,10 @@
-import { ActionIconButton, FilterChoices, FilterField, FilterRow, PanelBar, Popover, TagChip } from "@pervidere/design-system";
-import { IconCollapseAll, IconCoverage, IconDebug, IconPanelClose, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
+import { ActionIconButton, FilterChoices, FilterField, FilterRow, Popover, TagChip } from "@pervidere/design-system";
+import { ViewBar } from "../containers/ViewBar.tsx";
+import { IconCollapseAll, IconCoverage, IconDebug, IconPlay, IconRescan, IconStop } from "@pervidere/design-system/icons";
 import type { TestFile, TestNode, TestPackage } from "@pervidere/schema/tests";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { defaultPackage, fileKey, installRunner, loadTests, pickRow, pkgRowKey, runAll, runFailed, runFiles, runNodes, setTestsFilter, stopTests, toggleRow, useNow, usePausedSite, useRunCtx, useTests } from "../../lib/tests.ts";
 import { rovingKey, countLeaves, dur, fileShown, fileView, filterNodes, filesOf, isStale, packageOfFile, packageShown, nodeStatus, type RunCtx, type Status, STATUS_WORD, type StatusFilter, shownPackages, summaryLine } from "../../lib/testsView.ts";
-import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { alsoChangedMenu, unlinkedMenu, bannerMenu, chipMenu, collapseAll, evidenceMenu, fileMenu, nodeMenu, openInCode, packageMenu, panelBarMenu, runnerMenu, treeAreaMenu } from "./testsMenu.tsx";
 import "./tests.css";
@@ -108,7 +108,7 @@ export function TestsSidePanel() {
     <>
       {/* the bar's label, gaps and Hide button (R3); data-menu: ⇧F10 on the Hide button */}
       <div style={{ display: "contents" }} data-menu="" data-testid="tests-panelbar" onContextMenu={menuOn(panelBarMenu)}>
-      <PanelBar label="Tests">
+      <ViewBar title="Tests">
         {/* the runner of the package Run all means; the others are in the tree (and their setup) */}
         {chip && (
           <span className="pv-tests__runner">
@@ -120,8 +120,7 @@ export function TestsSidePanel() {
         )}
         <ActionIconButton label="Refresh tests" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadTests(true)} />
         <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="2xs" color="fg.subtle" onClick={collapseAll} />
-        <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
-      </PanelBar>
+      </ViewBar>
       </div>
       {info?.fake && (
         <div className="pv-tests__banner" role="note" onContextMenu={menuOn(bannerMenu)}>

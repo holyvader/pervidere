@@ -5,6 +5,11 @@ import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
 import { SideViewBody } from "../explorer/SideViewBody.tsx";
 import { PanelView } from "../panels/PanelView.tsx";
+import { ContractsSidePanel } from "../contracts/ContractsSidePanel.tsx";
+import { FlowsSidePanel } from "../flows/FlowsSidePanel.tsx";
+import { ProjectsPanel } from "../projects/ProjectsPanel.tsx";
+import { TestsSidePanel } from "../tests/TestsSidePanel.tsx";
+import { openFolderDialog } from "../../lib/openFolder.ts";
 import { PluginSidePanel } from "../plugins/PluginView.tsx";
 import { isPanelView, keyOfView, usePanels } from "../../lib/panels.ts";
 import { sideViewItem } from "../../lib/pluginBridge.ts";
@@ -15,7 +20,7 @@ import { ViewHostContext } from "./viewHostContext.ts";
 
 /**
  * One view's body, in whichever container holds it (R1 / R5): Details, Claude, the side views
- * (Explorer, Search, Changes), the plugins' views and the custom panels. Each keeps its own error boundary.
+ * (Projects, Explorer, Search, Changes), the plugins' views, the custom panels and the full views' lists. Each keeps its own error boundary.
  */
 export function HostedView({ id, container, half }: { id: ViewId; container: ContainerId; half?: 0 | 1 }) {
   const snapshot = useExplorer((s) => s.snapshot);
@@ -37,9 +42,35 @@ export function HostedView({ id, container, half }: { id: ViewId; container: Con
       </ErrorBoundary>
     );
   else if (id === "project" || id === "search" || id === "diff") body = <SideViewBody view={id} />;
+  else if (id === "projects")
+    body = (
+      <ErrorBoundary area="Projects" kind="panel" recovery={RECOVERY.projects}>
+        <ProjectsPanel onOpenFolder={() => openFolderDialog.open()} />
+      </ErrorBoundary>
+    );
+  // a full view's list (contract IDE-200): in the place its icon lives in, while the view is on
+  else if (id === "tests")
+    body = (
+      <ErrorBoundary area="Tests" kind="panel" recovery={RECOVERY.tests}>
+        <TestsSidePanel />
+      </ErrorBoundary>
+    );
+  else if (id === "contracts")
+    body = (
+      <ErrorBoundary area="Contracts" kind="panel" recovery={RECOVERY.contracts}>
+        <ContractsSidePanel />
+      </ErrorBoundary>
+    );
+  else if (id === "flows")
+    body = (
+      <ErrorBoundary area="Flows" kind="panel" recovery={RECOVERY.loops}>
+        <FlowsSidePanel />
+      </ErrorBoundary>
+    );
   else if (id.startsWith("plugin:")) {
     const item = sideViewItem(id.slice("plugin:".length));
-    if (item)
+    if (item?.decl.tabs) body = <PluginSidePanel key={item.key} item={item} />;
+    else if (item)
       body = (
         <ViewBody display="flex" flexDirection="column" overflowY="hidden">
           <PluginSidePanel key={item.key} item={item} />

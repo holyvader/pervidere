@@ -80,7 +80,8 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   const [baseTree, headTree, changes, baseInfo, headInfo] = await Promise.all([
     exportCommit(repo.root, compared, opts.treesDir),
     opts.worktree ? Promise.resolve(repo.root) : exportCommit(repo.root, headSha, opts.treesDir),
-    changedFiles(repo.root, compared, opts.worktree ? undefined : headSha),
+    // whitespace too, as GitHub and GitLab list them (GIT-7); no element counts as changed by it
+    changedFiles(repo.root, compared, opts.worktree ? undefined : headSha, { whitespace: true }),
     commitInfo(repo.root, baseTip),
     commitInfo(repo.root, headSha),
   ]);

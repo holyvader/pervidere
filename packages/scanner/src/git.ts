@@ -389,14 +389,14 @@ export interface FileChange {
 }
 
 export interface ChangedFilesOptions {
-  /** Count whitespace-only changes too (an editor's Source Control does; a diff scan doesn't). */
+  /** Count whitespace-only changes too (comparisons and the Changes list do; an assistant's own changes don't). */
   whitespace?: boolean;
   /** Only under this folder (relative to the repo root, `/`-separated). */
   scope?: string;
 }
 
 /**
- * Files changed between two commits, renames detected (`-M`), with line counts. Whitespace is
+ * Files changed between two commits, renames detected (`-M`), with line counts. Without `whitespace` it is
  * ignored (`-w --ignore-blank-lines`): a file whose only changes are spaces, indentation or blank
  * lines isn't listed (declarations are compared the same way: `codeHash`). Without `head`:
  * between `base` and the working tree (uncommitted changes included), untracked files (not ignored) as added.

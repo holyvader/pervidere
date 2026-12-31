@@ -12,7 +12,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
 ## 0.8.167
-- New: Move any icon on the left and right bars
+- New: Move any icon on the left and right bars (#292)
   Drag an icon along its bar or to the other one, or right-click it: Move to, Move icon up, Move icon down.
   Projects, Git, Tests, Contracts, Agents & flows, Scripts and Settings move too. Tests' list, for example, then opens where its icon is, and Tests itself still fills the main area.
   "Reset all view locations" puts everything back.

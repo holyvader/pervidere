@@ -7,6 +7,7 @@ import { AGENT_ENGINES, type AgentEngine, ENGINE_NAME } from "@pervidere/schema"
 import { type GitWriteCtx, writable } from "./gitWrite.ts";
 import { withRepoLock } from "./repoLock.ts";
 import { NOHOOKS } from "./threads.ts";
+import { userPath } from "./userPath.ts";
 
 /*
  * The Changes panel's Commit dialog (Bart 2026-12-18): commit the files ticked there, optionally push,
@@ -38,14 +39,23 @@ export interface CommitFile {
 }
 
 const short = (e: unknown) => String((e as Error)?.message ?? e).trim();
-/** git's own words, its "hint:" lines dropped, up to 600 characters. */
-const gitWords = (m: string) =>
-  m
+/** The end of a hook's output is where it says what's wrong. */
+const WORDS_MAX = 4000;
+/** git's (or its hook's) own words, colours and "hint:" lines dropped; of a long output its end. */
+function gitWords(m: string): string {
+  const words = m
+    // oxlint-disable-next-line no-control-regex -- a terminal's colour codes
+    .replace(/\x1b\[[0-9;?]*[ -/]*[@-~]/g, "")
     .split("\n")
     .filter((l) => !/^hint:/.test(l))
     .join("\n")
-    .trim()
-    .slice(0, 600);
+    .trim();
+  if (words.length <= WORDS_MAX) return words;
+  const end = words.slice(-WORDS_MAX);
+  return `…\n${end.slice(end.indexOf("\n") + 1)}`;
+}
+/** Hooks find npx, node or pnpm as in your terminal: opened from the Finder, the app has a bare PATH. */
+const hookEnv = async (hooks: unknown) => (hooks === false ? undefined : { PATH: await userPath() });
 
 /** A project-relative path the commit may name: no absolute path, no `..`, never inside .git. */
 export function pathProblem(p: unknown): string | undefined {
@@ -127,7 +137,7 @@ export async function gitCommit(ctx: GitWriteCtx, path: unknown, files: unknown,
       return err(400, "invalid", commitFailure(short(e)));
     }
     try {
-      await git(r.root, [...noHooks, "commit", "--quiet", "--cleanup=whitespace", "-F", "-", "--only", "--", ...specs], undefined, HOOK_TIMEOUT, String(message));
+      await git(r.root, [...noHooks, "commit", "--quiet", "--cleanup=whitespace", "-F", "-", "--only", "--", ...specs], await hookEnv(hooks), HOOK_TIMEOUT, String(message));
     } catch (e) {
       return err(400, "commit_failed", commitFailure(short(e)));
     }
@@ -161,7 +171,7 @@ export async function gitPush(ctx: GitWriteCtx, path: unknown, hooks: unknown): 
     // an upstream: a plain push (push.default decides, as in a terminal); none: publish the branch under its name
     const args = upstream ? [...noHooks, "push", "--porcelain"] : [...noHooks, "push", "--porcelain", "-u", "--", remote, `refs/heads/${branch}:refs/heads/${branch}`];
     try {
-      await git(w.repo, args, undefined, PUSH_TIMEOUT);
+      await git(w.repo, args, await hookEnv(hooks), PUSH_TIMEOUT);
     } catch (e) {
       return err(400, "push_failed", pushFailure(short(e), remote));
     }

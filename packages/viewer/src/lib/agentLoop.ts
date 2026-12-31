@@ -656,6 +656,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
         }, halt.signal);
         r = { kind: "action", ok: done.ok, stopped: stopped() };
         if (!r.stopped) divider(n, visit, done.ok ? "approved" : "failed", done.title);
+        if (!r.stopped && done.why) add({ kind: "note", text: done.why, output: true });
         prev = { label: n.label, kind: "action", outcome: done.ok ? "passed" : "failed", text: done.text };
       } else if (n.kind === "human") {
         divider(n, visit, "wait", "waiting for you");

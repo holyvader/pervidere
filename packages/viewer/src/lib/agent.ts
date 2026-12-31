@@ -335,7 +335,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
 export type AgentItem =
   | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[]; /** Contracts that went with it. */ contracts?: SentContracts; /** When it was sent (ms). */ at?: number }
   /** Something the app did (Keep, Discard), said in the conversation. */
-  | { kind: "note"; text: string }
+  | { kind: "note"; text: string; /** What a tool printed: shown as it is. */ output?: boolean }
   /** Claude's text (whole: streamed text is `draft` until it is). */
   | { kind: "text"; text: string }
   | { kind: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "failed" }

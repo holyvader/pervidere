@@ -188,6 +188,7 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
   if (a.phase === "max") return `Stopped at the maximum of ${plural(g.max, "round")} at "${label(a.at)}"`;
   if (a.reason === "failed-end") return `Flow ended at "${label(a.at)}" after "${label(a.from)}" failed`;
   if (a.reason === "no-route" && nodeOf(g, a.at)?.kind === "human") return `Flow ended at "${label(a.at)}": you asked for changes and no step before or after it can make them`;
+  if (a.reason === "no-route" && nodeOf(g, a.at)?.kind === "action") return `Flow ended at "${label(a.at)}": it wasn't done, and no "if not" connection says what comes next`;
   if (a.reason === "no-route") return `Flow ended at "${label(a.at)}": it failed and no connection says what comes next`;
   if (a.reason === "conflict") return `Flow stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
   if (a.reason === "turn") return a.branch ? `Flow stopped: "${label(a.branch)}" didn't finish` : "Flow stopped: the assistant's turn didn't finish";

@@ -15,6 +15,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Fixed: A flow no longer ends when you ask for changes at a question that only has an Approve connection (#291)
   What you write goes to the step that can make the changes, and the question names that step before you answer.
   The step also gets the findings the question was about, not only your answer. Flows you already saved work this way too.
+- Fixed: When a git hook refuses a commit, you see what the hook said (#291)
+  In a flow it is under the failed step, and the next step gets it too; the Commit dialog shows the end of a long output.
+  Hooks now find npx, node and pnpm as in your terminal, also when the app is opened from the Finder.
+- Fixed: A long conversation no longer pushes the assistant panel's title out of view (#291)
+- Better: The flow editor's right panel can be made wider or narrower by dragging its edge (#291)
 
 ## 0.8.165
 - New: Custom panels get buttons for the app's commands, sharing in a project, and six ready-made panels (#290)

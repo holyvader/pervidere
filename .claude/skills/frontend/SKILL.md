@@ -285,7 +285,7 @@ e2e/gitInit.ts          Initialize Git Repository (own server on 5249, a fixture
   tree) navigates **within that context**: it picks, scopes, reveals or scrolls there. It never closes
   the dialog, never switches the main view, and never opens the Code view or changes the main
   diagram's selection, unless the user asked for that. Example: in the Show all changes dialog
-  (components/git/ChangesModal.tsx), clicking an added / changed element in its Call tree, Render
+  (components/git/ChangesModal.tsx; its Code: `firstRows` cuts a diff at 300 lines, `FileFolds` collapses files; its diagram's Add files: AddUnmodified.tsx), clicking an added / changed element in its Call tree, Render
   tree or Diagram picks it in the dialog's own changed-files tree and focuses the views on it.
 - A pick **focuses**, it doesn't filter: the views keep showing everything and go to the pick (zoom to
   it and dim the rest, scroll to its rows / its diff). Cutting a view down to one item is an explicit

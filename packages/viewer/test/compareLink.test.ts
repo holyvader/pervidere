@@ -20,11 +20,13 @@ const problem = (text: string, at = github) => {
 };
 
 describe("a link pasted into Compare", () => {
-  test("IDE-98 a request of this repository, from any of its pages, against the newest default branch", () => {
+  test("IDE-98 a request of this repository, from any of its pages, against the newest commit of the branch it goes into", () => {
     const want = { base: "master", request: "refs/pull/12/head", latest: true, against: "merge-base" };
     for (const tail of ["", "/", "/files", "/commits/0a1b2c3", "/files#diff-1", "?w=1"]) expect(diff(`https://github.com/acme/shop/pull/12${tail}`)).toMatchObject(want);
     expect(diff(" github.com/Acme/Shop/pull/12 ")).toMatchObject(want);
     expect(compareLink("https://github.com/acme/shop/pull/12", github)).toMatchObject({ label: "#12 Fix the header", diff: { requestInfo: { title: "Fix the header", author: "ann", url: "https://github.com/acme/shop/pull/12" } } });
+    // one that goes into another branch: that one
+    expect(diff("https://github.com/acme/shop/pull/12", { ...github, requests: [{ ...github.requests![0]!, baseBranch: "develop" }] })).toMatchObject({ base: "develop", latest: true });
     // one that isn't in the list (closed, or not listed yet): its number
     expect(compareLink("https://github.com/acme/shop/pull/7", github)).toMatchObject({ label: "#7" });
     expect(compareLink("https://git.acme.dev/web/shop/app/-/merge_requests/3/diffs?commit_id=1", gitlab)).toMatchObject({ label: "!3", diff: { base: "main", request: "refs/merge-requests/3/head", latest: true } });

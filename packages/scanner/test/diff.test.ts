@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import type { Snapshot } from "@pervidere/schema";
 import { scanDiff } from "../src/diffScan.ts";
-import { gitOverview, gitRequests, parseDiffRequest } from "../src/gitApi.ts";
+import { gitOverview, gitRequests, gitStatus, parseDiffRequest } from "../src/gitApi.ts";
+import { gitBranchFlow } from "../src/gitLog.ts";
 import { runScanJob, type ScanEvent } from "../src/job.ts";
 import { changedFiles, exportCommit, fetchRequest, git, gitPath, listBranches, listRequests, mergeBase, pruneTrees, repoOf, resetGitPath, resolveRef } from "../src/git.ts";
 
@@ -213,6 +214,66 @@ describe("scanDiff: against the newest base (a pasted link)", () => {
     await expect(scanDiff(repo, { ...opts, head: "gone" })).rejects.toThrow("Couldn't fetch gone from origin");
     await sh(["remote", "remove", "origin"]);
   });
+});
+
+describe("what a branch changed when the copy of its target here is behind", () => {
+  // main here stops at `old`; origin's got `theirs.ts` since, which the request took in
+  test("GIT-6 a request, a branch and the Changes list count from where the branch left origin's newest main", async () => {
+    const host = join(tmp, "behind.git");
+    const here = join(tmp, "behind");
+    const there = join(tmp, "behind-there");
+    const run = (dir: string, ...args: string[]) => git(dir, args, ENV).then((s) => s.trim());
+    const save = async (dir: string, file: string, text = `export const x = ${JSON.stringify(file)};\n`) => {
+      writeFileSync(join(dir, file), text);
+      await run(dir, "add", "-A");
+      await run(dir, "commit", "-qm", file);
+      return run(dir, "rev-parse", "HEAD");
+    };
+    await run(tmp, "init", "-q", "--bare", "-b", "main", host);
+    await run(tmp, "clone", "-q", host, there);
+    await run(there, "checkout", "-q", "-B", "main");
+    await save(there, "package.json", `{ "name": "behind" }`);
+    await run(there, "push", "-q", "origin", "main");
+    await run(tmp, "clone", "-q", host, here);
+    await run(there, "checkout", "-q", "-b", "feat");
+    await save(there, "mine.ts");
+    await run(there, "checkout", "-q", "main");
+    const theirs = await save(there, "theirs.ts");
+    await run(there, "checkout", "-q", "feat");
+    await run(there, "merge", "-q", "--no-edit", "main");
+    const head = await run(there, "rev-parse", "HEAD");
+    await run(there, "push", "-q", "origin", "main", "feat", "feat:refs/merge-requests/5/head");
+
+    const opts = { types: false, cache: false, treesDir: trees, mergeSingleExport: false } as const;
+    const paths = (s: Awaited<ReturnType<typeof scanDiff>>) => s.diff!.files.map((f) => f.path);
+    const refs = await run(here, "for-each-ref");
+    const request = await scanDiff(here, { ...opts, base: "main", request: "refs/merge-requests/5/head" });
+    expect(paths(request)).toEqual(["mine.ts"]);
+    expect(request.diff).toMatchObject({ compared: theirs, base: { ref: "main", sha: theirs } });
+    expect(await run(here, "for-each-ref")).toBe(refs); // GIT-1: nothing here moved
+    // a target gone from origin and from here: the default branch, said so
+    expect((await scanDiff(here, { ...opts, base: "gone", request: "refs/merge-requests/5/head" })).diff!.base.ref).toBe("origin/main");
+
+    // fetched, the local main still behind: a branch, the checkout and the Changes list say the same
+    await run(here, "fetch", "-q", "origin");
+    await run(here, "checkout", "-q", "feat");
+    expect(paths(await scanDiff(here, { ...opts, base: "main", head: "feat" }))).toEqual(["mine.ts"]);
+    expect(paths(await scanDiff(here, { ...opts, base: "main", worktree: true }))).toEqual(["mine.ts"]);
+    const status = await gitStatus(here, "base");
+    expect(status.files.map((f) => f.path)).toEqual(["mine.ts"]);
+    expect(status.compared?.sha).toBe(theirs);
+    expect((await gitBranchFlow(here, "feat")).forkPoint?.sha).toBe(theirs);
+    // the base's tip asked for: that one, as it is here
+    expect(paths(await scanDiff(here, { ...opts, base: "main", head: "feat", against: "base" })).sort()).toEqual(["mine.ts", "theirs.ts"]);
+
+    // merged since: still what it changed, not nothing
+    await run(there, "checkout", "-q", "main");
+    await run(there, "merge", "-q", "--no-ff", "--no-edit", "feat");
+    await run(there, "push", "-q", "origin", "main");
+    const merged = await scanDiff(here, { ...opts, base: "main", request: "refs/merge-requests/5/head" });
+    expect(merged.diff!.head.sha).toBe(head);
+    expect(paths(merged)).toEqual(["mine.ts"]);
+  }, 30_000);
 });
 
 describe("scanDiff: a monorepo app using a workspace package", () => {

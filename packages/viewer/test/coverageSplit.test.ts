@@ -303,10 +303,10 @@ describe("menus (CLAUDE.md: a unit test for each new menu's entries)", () => {
     expect(labels(coverageHeaderMenu({ key: "branches", desc: false }, () => {}))).toEqual(["Sort by", "Reset sort"]);
   });
   const ctx = (extra: Partial<ChangesMenuContext> = {}): ChangesMenuContext =>
-    ({ snapshot: { rootDir: "/p", nodes: {} }, scope: { kind: "all" }, view: "code", views: [], pick: () => {}, showIn: () => {}, go: () => {}, allFiles: false, setAllFiles: () => {}, worktree: true, changed: new Set(), ...extra }) as ChangesMenuContext;
+    ({ snapshot: { rootDir: "/p", nodes: {} }, scope: { kind: "all" }, view: "code", views: [], pick: () => {}, showIn: () => {}, go: () => {}, addFiles: () => {}, worktree: true, changed: new Set(), ...extra }) as ChangesMenuContext;
   test("the All changes window: Coverage (✓) and Run tests for my changes in its own menu", () => {
     const es = windowEntries(ctx({ coverage: { on: true, toggle: () => {} }, runChanged: () => {} }));
-    expect(labels(es)).toEqual(["Show all changes", "Back", "Forward", "|", "View", "List all files", "Coverage", "Run tests for my changes"]);
+    expect(labels(es)).toEqual(["Show all changes", "Back", "Forward", "|", "View", "Add files to the diagram…", "Coverage", "Run tests for my changes"]);
     expect(labels(windowEntries(ctx({ coverage: { on: false, reason: NOT_WORKTREE, toggle: () => {} } })))).not.toContain("Run tests for my changes");
   });
   test("a marked diff row: Coverage ▸ Show what's missing · Run its tests · Copy \"fees.ts:5 never ran\" · Ask Claude; none on an unmarked row", () => {

@@ -195,7 +195,7 @@ IDE-95 several rows of Files are picked with ⌘- or Ctrl-click, ⇧-click or �
   tags: menus, your project's files
 IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
   tags: your project's files, saving
-IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
+IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the branch the request goes into, or of the default branch, read from origin; a link of another repository says whose it is
   tags: git
 IDE-101 beside the scrollbar of a file's Code, Call tree and Render tree every change the view marks has a mark at its place in the whole file or tree; a click goes there, and a hollow mark is a closed branch with a change in it; a new or deleted file has none
   tags: git, menus
@@ -249,6 +249,9 @@ IDE-164 closing a chat, discarding its copy or turning its assistant off ends it
   tags: assistants
 IDE-170 Show what's inside files, in Settings, in Project, and in the Files menu, is kept for each project and on at first; off, a file in Files, in Changes and in the changes dialogs is one row with nothing to open
 IDE-171 a right-click on the Git log's column names hides and shows Author, Date and Hash, kept for next time; branch and tag names come after a commit's subject
+IDE-172 All changes and Compare list only the files that changed; files the change didn't touch are added to its diagram with Add files, drawn there beside the changes and taken off again, and never counted among them
+IDE-173 the diff of a file starts with its first 300 lines and Show all, which says how many more there are; a line that was picked or has a comment is always shown
+IDE-174 a file in a list of diffs is collapsed and opened again with its arrow, or all of them from the right-click menu; a lock file starts collapsed, and picking a file opens it
 IDE-190 a panel can hold switches of the app's own settings: each is the setting itself, under the name and in the section Settings has for it, and changes only when you click it; the panel's file names which, never what one is called or set to
   tags: panels, settings
 IDE-191 only settings that change how the app looks or what it tells you can be a switch in a panel; one that lets an assistant or the project do more by itself, as Bypass or tests without asking, stays in Settings, and a panel that names it is listed with why and never drawn

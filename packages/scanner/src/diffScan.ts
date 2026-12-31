@@ -2,7 +2,7 @@ import { realpathSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { diffSnapshots } from "./diff.ts";
-import { changedFiles, commitInfo, exportCommit, fetchBranch, fetchRequest, GitError, mergeBase, readOnlyGit, repoOf, resolveRef } from "./git.ts";
+import { changedFiles, commitInfo, exportCommit, fetchBranch, fetchRequest, forkPoint, GitError, isBranchName, readOnlyGit, repoOf, resolveRef, splitFrom } from "./git.ts";
 import { addTypes, type ScanOptions, scanStructure } from "./scan.ts";
 
 export interface DiffScanOptions extends ScanOptions {
@@ -44,7 +44,7 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   if (!repo) throw new GitError(`Not in a git repository: ${dir}`);
   const onOrigin = (name: string) => name.replace(/^origin\//, "");
   const named = opts.base ?? repo.defaultBranch;
-  const baseRef = opts.latest && named ? `origin/${onOrigin(named)}` : named;
+  let baseRef = opts.latest && named ? `origin/${onOrigin(named)}` : named;
   if (!baseRef) throw new GitError("No base branch: pass one (no origin/HEAD, main or master)");
   // the checkout is named by its branch (when it's on one)
   const asked = opts.worktree ? "HEAD" : (opts.request ?? opts.head ?? "HEAD");
@@ -52,9 +52,24 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   opts.onProgress?.(opts.request ? `fetching ${opts.request}` : `resolving ${headRef}`);
   const headSha = opts.request ? await fetchRequest(repo.root, { ref: opts.request }) : opts.latest && opts.head ? await fetchBranch(repo.root, onOrigin(opts.head)) : await resolveRef(repo.root, asked);
   if (opts.latest) opts.onProgress?.(`fetching ${baseRef}`);
-  const baseTip = opts.latest ? await fetchBranch(repo.root, onOrigin(baseRef)) : await resolveRef(repo.root, baseRef);
+  // a request changes what its page on the host lists: since it left its branch as that is on origin now.
+  // The copy here may be behind, and what the request took in from the branch since would count as its own
+  const newest = opts.request && !opts.latest && isBranchName(onOrigin(baseRef)) ? await fetchBranch(repo.root, onOrigin(baseRef)).catch(() => undefined) : undefined;
+  const here = opts.latest ? undefined : await resolveRef(repo.root, baseRef).catch((e: unknown) => {
+    if (newest) return undefined;
+    // the branch it went into is gone everywhere (a stacked request's): the default branch instead
+    if (!opts.request || !repo.defaultBranch || onOrigin(baseRef!) === repo.defaultBranch) throw e;
+    baseRef = `origin/${repo.defaultBranch}`;
+    return fetchBranch(repo.root, repo.defaultBranch);
+  });
+  const baseTip = opts.latest ? await fetchBranch(repo.root, onOrigin(baseRef)) : (newest ?? here)!;
   const against = opts.against ?? "merge-base";
-  const compared = against === "merge-base" ? await mergeBase(repo.root, baseTip, headSha) : baseTip;
+  let compared = baseTip;
+  if (against === "merge-base") {
+    compared = opts.request || opts.latest ? await forkPoint(repo.root, baseTip, headSha) : await splitFrom(repo.root, baseRef, baseTip, headSha);
+    // merged by a fast-forward: only an older copy here still tells where it began
+    if (compared === headSha && here && here !== baseTip) compared = await forkPoint(repo.root, here, headSha);
+  }
   opts.onProgress?.(`diff ${baseRef} (${compared.slice(0, 8)}) → ${headRef} (${headSha.slice(0, 8)})`);
   opts.signal?.throwIfAborted();
 

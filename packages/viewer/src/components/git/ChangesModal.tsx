@@ -29,7 +29,7 @@ import { compareElementMenu, type CompareFilter, type CompareMenuContext, compar
 import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
 import { CoverageCompare } from "./CoverageCompare.tsx";
 import type { CoverageSummary } from "@pervidere/schema/coverage";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, type ListedFile, listedFiles, projectFiles, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, takeOff, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -55,7 +55,8 @@ import { DiagramCovProvider } from "../coverage/diagramCovStore.tsx";
 import { CardNode } from "../nodes/CardNode.tsx";
 import { FrameNode } from "../nodes/FrameNode.tsx";
 import type { ElementFlowNode } from "../nodes/types.ts";
-import { ChangesCode } from "./ChangesCode.tsx";
+import { AddUnmodified } from "./AddUnmodified.tsx";
+import { ChangesCode, type FileFolds } from "./ChangesCode.tsx";
 import { ComparePreview } from "./ComparePreview.tsx";
 import { staticPageOf } from "../../lib/comparePreview.ts";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
@@ -80,7 +81,8 @@ import "./git.css";
  * what the pick uses and what uses it, so one file still has company). The views:
  *   Diagram     the changed declarations in their files, drawn and laid out as the diagram draws
  *               a comparison (its cards, its layout in its mode; cards can be dragged here),
- *               optionally with what they use and what uses them, unchanged ones dimmed; the
+ *               optionally with what they use and what uses them, unchanged ones dimmed, and with
+ *               files the change didn't touch, added by hand (AddUnmodified.tsx); the
  *               relations it draws follow the diagram's own filter (the same RelationFilters button);
  *   Render tree every entry point's render tree cut down to the branches that reach a change (routes
  *               under one shared layout drawn once), then the changes no route reaches (Next's error
@@ -108,8 +110,6 @@ const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const dirName = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 /** Most changed declarations drawn at once (the rest: "Only this" on a file). */
 const DIAGRAM_MAX = 160;
-/** With All files: the changes first, then the rest of the project, up to this many. */
-const DIAGRAM_MAX_ALL = 600;
 const SIDE_WIDTH = 300;
 const clampSide = (w: number) => Math.min(640, Math.max(200, Math.round(w)));
 
@@ -481,23 +481,26 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const back = useCallback(() => setHistory(goBackIn), []);
   const forward = useCallback(() => setHistory(goForwardIn), []);
   useOwnHistoryKeys(back, forward);
-  // All files: every scanned file of the project listed, drawn and shown too (unchanged ones plain)
-  const [allFiles, setAllFiles] = usePersistentState("pervidere.allChangesAllFiles", false);
-  const everyFile = useMemo(() => (allFiles ? projectFiles(snapshot) : undefined), [allFiles, snapshot]);
-  const listed = useMemo(() => listedFiles(files, everyFile), [files, everyFile]);
-  const unchangedFiles = useMemo(() => listed.filter((f) => f.status === "unchanged").map((f) => f.path), [listed]);
-  // the file of each change: a click on an added or changed element in a view goes to it here (with
-  // All files, any element of the project)
+  // files the change didn't touch, added to this window's diagram by hand (contract IDE-172)
+  const [added, setAdded] = useState<ReadonlySet<string>>(NO_IDS);
+  const [adding, setAdding] = useState(false);
+  // what's collapsed in Code, kept while another view is shown
+  const folds = useState<FileFolds>(() => new Map());
+  // the file of each change: a click on an added or changed element in a view goes to it here (and
+  // on one that was added)
   const fileOfChange = useMemo(() => {
     const m = new Map<string, { path: string; isFile: boolean }>();
-    if (allFiles) for (const n of Object.values(snapshot.nodes)) if (isProjectElement(n)) m.set(n.id, { path: n.filePath, isFile: n.kind === "module" || !!n.file });
+    for (const id of added) {
+      const n = snapshot.nodes[id];
+      if (n) m.set(id, { path: n.filePath, isFile: n.kind === "module" || !!n.file });
+    }
     for (const f of files) {
       const fileNode = fileNodeOf(snapshot, f.path);
       if (fileNode) m.set(fileNode.id, { path: f.path, isFile: true });
       for (const e of byFile?.get(f.path) ?? []) m.set(e.node.id, { path: f.path, isFile: false });
     }
     return m;
-  }, [files, byFile, snapshot, allFiles]);
+  }, [files, byFile, snapshot, added]);
   const openChange = useCallback(
     (id: string) => {
       const at = fileOfChange.get(id);
@@ -517,14 +520,12 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const openRemoved = useCallback((r: RemovedHere) => setScope({ kind: "gone", path: r.path, name: r.name, line: r.line }), [setScope]);
   // every change, and what the pick is about (undefined: all of them)
   const all = useMemo(() => new Set(changes.keys()), [changes]);
-  // what the views draw: the changes, or with All files every element of the project (changes first)
-  const drawn = useMemo<ReadonlySet<string>>(() => (allFiles ? new Set([...all, ...Object.values(snapshot.nodes).filter(isProjectElement).map((n) => n.id)]) : all), [allFiles, all, snapshot]);
   const focus = useMemo<ReadonlySet<string> | undefined>(() => {
     if (scope.kind === "all") return undefined;
     if (scope.kind === "el") return new Set([scope.id]);
     if (scope.kind === "gone") return new Set();
     if (!files.some((f) => f.path === scope.path)) {
-      // an unchanged file (All files): all of it
+      // a file the change didn't touch (added to the diagram): all of it
       return new Set(Object.values(snapshot.nodes).filter((n) => n.filePath === scope.path && isProjectElement(n) && (n.kind !== "module" || !!fileNodeOf(snapshot, scope.path))).map((n) => n.id));
     }
     const s = new Set((byFile?.get(scope.path) ?? []).map((e) => e.node.id));
@@ -532,6 +533,10 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     if (fileNode && changes.has(fileNode.id)) s.add(fileNode.id);
     return s;
   }, [scope, byFile, changes, snapshot, files]);
+  // a pick outside the changes comes into the other views while it's picked
+  const outside = scope.kind !== "all" && !files.some((f) => f.path === scope.path) ? scope.path : undefined;
+  const unchangedShown = useMemo(() => (outside ? [outside] : undefined), [outside]);
+  const shownIds = useMemo<ReadonlySet<string>>(() => (outside && focus ? new Set([...all, ...focus]) : all), [outside, focus, all]);
   const [only, setOnly] = usePersistentState("pervidere.allChangesOnly", false);
   const removedAll = useMemo(() => [...(removed?.values() ?? [])].flat(), [removed]);
   // a removed component goes where it was rendered: under the (changed) components of the files that rendered it
@@ -598,7 +603,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
       sha={src.base}
       head={src.head}
       files={only ?? files}
-      unchanged={only ? undefined : unchangedFiles}
+      unchanged={only ? undefined : unchangedShown}
+      folds={only ? undefined : folds}
       focus={scope}
       element={element}
       onPickFile={(path) => setScope({ kind: "file", path })}
@@ -622,8 +628,10 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     go,
     back: history.i > 0 ? back : undefined,
     forward: history.i < history.stack.length - 1 ? forward : undefined,
-    allFiles,
-    setAllFiles,
+    addFiles: () => {
+      go({ view: "diagram" });
+      setAdding(true);
+    },
     worktree: !comparison,
     changed: changedPaths,
     coverage: { on: covOn, reason: covReason, toggle: () => setCovWanted(!covOn) },
@@ -648,20 +656,8 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
       }}
     >
       <aside className="pv-allch__side" aria-label="Changed files" style={{ width: side }}>
-        <div className="pv-allch__side-head">
-          <SegmentedControl
-            look="line"
-            label="Files listed"
-            value={allFiles ? "all" : "changed"}
-            onValueChange={(v) => setAllFiles(v === "all")}
-            options={[
-              { value: "changed", label: "Changed", title: "Only the changed files (and what their changes touch)" },
-              { value: "all", label: "All files", title: "Every file of the project: the changed ones marked, the others plain, in every view" },
-            ]}
-          />
-        </div>
         <ChangedEndpoints snapshot={snapshot} index={index} changes={all} />
-        <ChangedFilesTree snapshot={snapshot} files={files} listed={listed} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} cov={cov} />
+        <ChangedFilesTree snapshot={snapshot} files={files} byFile={byFile} removed={removed} scope={scope} inView={view === "code" ? inView : undefined} onScope={setScope} cov={cov} />
         {comparison && (
           <ReviewPanel
             comparison={comparison}
@@ -728,16 +724,16 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
               <p className="pv-view__note pv-allch__lead">Nothing to draw for {baseName(pickedFile.path)} here ({notDrawn}). Its changes:</p>
               {code([pickedFile])}
             </div>
-          ) : !drawn.size ? (
+          ) : !all.size && !added.size ? (
             <div className="pv-allch__note">No scanned element changed (styles, or files the scan doesn't read): see Code.</div>
           ) : view === "diagram" ? (
             <ReactFlowProvider>
-              <ChangesDiagram snapshot={snapshot} index={index} review={rkey && reviewFor === rkey ? reviewByNode : NO_REVIEW} all={drawn} max={allFiles ? DIAGRAM_MAX_ALL : DIAGRAM_MAX} pickAny={allFiles} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} cov={cov} />
+              <ChangesDiagram snapshot={snapshot} index={index} review={rkey && reviewFor === rkey ? reviewByNode : NO_REVIEW} all={all} max={DIAGRAM_MAX} pickAny={false} added={added} onAdded={setAdded} adding={adding} onAdding={setAdding} focus={focus} only={only} onOnly={setOnly} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} onAll={pickAll} onShowIn={showIn} menuHost={root} cov={cov} />
             </ReactFlowProvider>
           ) : view === "render" ? (
-            <ChangesRenderTree snapshot={snapshot} index={index} ids={drawn} focus={focus} changes={changes} removed={removedShown} ghosts={ghosts} picked={scope} onOpen={openChange} onOpenRemoved={openRemoved} />
+            <ChangesRenderTree snapshot={snapshot} index={index} ids={shownIds} focus={focus} changes={changes} removed={removedShown} ghosts={ghosts} picked={scope} onOpen={openChange} onOpenRemoved={openRemoved} />
           ) : (
-            <ChangesCallTree snapshot={snapshot} index={index} ids={allFiles && focus ? new Set([...all, ...focus]) : all} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
+            <ChangesCallTree snapshot={snapshot} index={index} ids={shownIds} focus={focus} changes={changes} removed={removedShown} onOpen={openChange} onOpenRemoved={openRemoved} />
           )}
           {/* ⌘F in the code: the Code tab, or a pick's diff shown in another tab's place (AC6) */}
           {!!byFile && files.length > 0 && (view === "code" || (view !== "preview" && !!notDrawn && !!pickedFile)) && <CodeFind area={viewBox} place="top" />}
@@ -839,7 +835,6 @@ function SideSash({ width, onWidth }: { width: number; onWidth: (w: number) => v
 function ChangedFilesTree({
   snapshot,
   files,
-  listed,
   byFile,
   removed,
   scope,
@@ -850,8 +845,6 @@ function ChangedFilesTree({
   cov?: ChangesCov;
   snapshot: Snapshot;
   files: GitStatusFile[];
-  /** The rows: the changed files, with All files every other one too (unchanged). */
-  listed: ListedFile[];
   byFile?: Map<string, ChangedElement[]>;
   removed?: Map<string, RemovedHere[]>;
   scope: Scope;
@@ -860,9 +853,7 @@ function ChangedFilesTree({
 }) {
   const inside = useInsideFiles(snapshot.rootDir);
   const [closed, setClosed] = useState<ReadonlySet<string>>(new Set());
-  // unchanged files start closed (their elements shown once opened)
-  const [opened, setOpened] = useState<ReadonlySet<string>>(new Set());
-  const folders = useMemo(() => filesByFolder(listed), [listed]);
+  const folders = useMemo(() => filesByFolder(files), [files]);
   const flip = (k: string) => setClosed((c) => (c.has(k) ? new Set([...c].filter((x) => x !== k)) : new Set([...c, k])));
   // a change picked from a view (or Back / Forward): its row brought into sight
   const list = useRef<HTMLDivElement>(null);
@@ -898,21 +889,7 @@ function ChangedFilesTree({
       {folders.map(([dir, of]) => (
         <div key={dir} role="group" aria-label={dir || "project root"}>
           <FolderRow dir={dir} open={!closed.has(`dir:${dir}`)} onFlip={() => flip(`dir:${dir}`)} />
-          {!closed.has(`dir:${dir}`) && of.map((lf) => {
-            if (lf.status === "unchanged")
-              return (
-                <UnchangedFile
-                  key={lf.path}
-                  snapshot={snapshot}
-                  path={lf.path}
-                  scope={scope}
-                  open={opened.has(lf.path) || (scope.kind === "el" && scope.path === lf.path)}
-                  inView={inView === lf.path}
-                  onFlip={() => setOpened((o) => (o.has(lf.path) ? new Set([...o].filter((x) => x !== lf.path)) : new Set([...o, lf.path])))}
-                  onScope={onScope}
-                />
-              );
-            const f = lf;
+          {!closed.has(`dir:${dir}`) && of.map((f) => {
             const els = (inside && byFile?.get(f.path)) || [];
             const gone = (inside && removed?.get(f.path)) || [];
             const kids = els.length + gone.length;
@@ -1028,77 +1005,6 @@ function ChangedFilesTree({
   );
 }
 
-/** An unchanged file in the list (All files): plain, its elements under it once opened. */
-function UnchangedFile({ snapshot, path, scope, open, inView, onFlip, onScope }: { snapshot: Snapshot; path: string; scope: Scope; open: boolean; inView: boolean; onFlip: () => void; onScope: (s: Scope) => void }) {
-  const els = useMemo(
-    () =>
-      Object.values(snapshot.nodes)
-        .filter((n) => n.filePath === path && n.kind !== "module" && !n.file && isProjectElement(n) && n.loc)
-        .sort((a, b) => a.loc!.line - b.loc!.line),
-    [snapshot, path],
-  );
-  const on = scope.kind === "file" && scope.path === path;
-  return (
-    <>
-      <button
-        type="button"
-        role="treeitem"
-        aria-expanded={els.length ? open : undefined}
-        aria-selected={on}
-        data-on={on || undefined}
-        data-inview={(inView && !on) || undefined}
-        data-unchanged=""
-        data-m-file={path}
-        className="pv-tree__row pv-allch__row"
-        title={`${path} · unchanged`}
-        onClick={(e) => onScope(on && e.detail > 0 ? { kind: "all" } : { kind: "file", path })}
-        onKeyDown={(e) => {
-          if ((e.key === "ArrowRight" && !open) || (e.key === "ArrowLeft" && open)) onFlip();
-        }}
-      >
-        <span
-          aria-hidden
-          className="pv-tree__chev"
-          onClick={(e) => {
-            if (!els.length) return;
-            e.stopPropagation();
-            onFlip();
-          }}
-        >
-          {els.length ? open ? <IconChevronDown size={11} /> : <IconChevronRight size={11} /> : null}
-        </span>
-        <span className="pv-tree__icon">
-          <FileIcon file={path} />
-        </span>
-        <span className="pv-tree__name">{baseName(path)}</span>
-      </button>
-      {open &&
-        els.map((n) => {
-          const elOn = scope.kind === "el" && scope.id === n.id;
-          return (
-            <button
-              key={n.id}
-              type="button"
-              role="treeitem"
-              aria-selected={elOn}
-              data-on={elOn || undefined}
-              data-unchanged=""
-              data-m-el={n.id}
-              className="pv-tree__row pv-scm__el pv-allch__row"
-              title={`${n.name} · unchanged · line ${n.loc!.line}`}
-              onClick={(ev) => onScope(elOn && ev.detail > 0 ? { kind: "all" } : { kind: "el", id: n.id, path })}
-            >
-              <span className="pv-tree__icon" data-kind={n.kind}>
-                <NodeIcon node={n} size={13} />
-              </span>
-              <span className="pv-tree__name">{displayName(n)}</span>
-            </button>
-          );
-        })}
-    </>
-  );
-}
-
 /** What the change removed, under a view: each goes to its diff; where it was used. */
 function RemovedList({ removed, onOpen, compact }: { removed: RemovedHere[]; onOpen: (r: RemovedHere) => void; compact?: boolean }) {
   if (!removed.length) return null;
@@ -1161,6 +1067,10 @@ function ChangesDiagram({
   all,
   max,
   pickAny,
+  added = NO_IDS,
+  onAdded,
+  adding = false,
+  onAdding,
   focus,
   only,
   onOnly,
@@ -1188,8 +1098,13 @@ function ChangesDiagram({
   all: ReadonlySet<string>;
   /** Most elements drawn at once. */
   max: number;
-  /** Any card picks (All files), not only the changed ones. */
+  /** Any card picks (two coverage runs), not only the changed and the added ones. */
   pickAny: boolean;
+  /** Elements the change didn't touch, drawn too; `onAdded` (with it the Add files button) changes them. */
+  added?: ReadonlySet<string>;
+  onAdded?: (ids: ReadonlySet<string>) => void;
+  adding?: boolean;
+  onAdding?: (open: boolean) => void;
   /** The pick's elements (undefined: every change): zoomed to, the rest dimmed. */
   focus?: ReadonlySet<string>;
   /** Draw only the pick (with what it uses and what uses it) instead of every change. */
@@ -1223,13 +1138,15 @@ function ChangesDiagram({
     let own = [...ids];
     const cut = own.length > max;
     if (cut) own = own.slice(0, max);
+    if (!cutDown) own = [...new Set([...own, ...added])];
     const extra = around ? neighboursOf(snapshot, index, new Set(own)) : [];
     const visible = withFiles(snapshot, [...new Set([...own, ...extra])]);
     const graph = drawnGraph(snapshot, visible, { enabled: filter.enabled, filter: filter.libraries, folders, routes }, index);
-    const context = new Set(visible.filter((id) => !changes.has(id)));
+    const context = new Set(visible.filter((id) => !changes.has(id) && !added.has(id)));
     return { graph, context, cut };
-  }, [snapshot, index, ids, around, filter, changes, folders, routes, max]);
-  const scope = `${[...ids].sort().join("|")}|${around}`;
+  }, [snapshot, index, ids, around, filter, changes, folders, routes, max, added, cutDown]);
+  const scope = `${[...ids].sort().join("|")}|${around}|${cutDown ? "" : [...added].sort().join("|")}`;
+  const drawnNow = useMemo(() => new Set(graph.elements.map((e) => e.id)), [graph]);
   // the layout follows what's drawn (elements and where they nest), never which relations are shown:
   // toggling a relation redraws the edges over the same places, so a settled diagram stays as it is
   const elementsKey = useMemo(() => graph.elements.map((e) => `${e.id}<${e.parent ?? ""}`).join("|"), [graph]);
@@ -1305,31 +1222,46 @@ function ChangesDiagram({
     const copy = (text: string) => void navigator.clipboard?.writeText(text);
     if (menu.id && node && cardMenu) return cardMenu(menu.id);
     if (menu.id && node) {
+      const own = added.has(menu.id);
       const changed = changes.has(menu.id);
       const picked = !!focus?.has(menu.id);
       const out: MenuEntry[] = [];
-      if (changed) {
+      if (changed || own) {
         out.push({ type: "item", value: "pick", label: picked ? "Unpick" : "Pick", onSelect: () => onOpen(menu.id!) });
         out.push({ type: "item", value: "only", label: "Only this", onSelect: () => {
           if (!picked) onOpen(menu.id!);
           onOnly(true);
         } });
         out.push({ type: "separator" });
-        out.push({ type: "item", value: "code", label: "Show its diff", onSelect: () => onShowIn(menu.id!, "code") });
+        out.push({ type: "item", value: "code", label: changed ? "Show its diff" : "Show its code", onSelect: () => onShowIn(menu.id!, "code") });
         if (node.kind === "component") out.push({ type: "item", value: "render", label: "Show in Render tree", onSelect: () => onShowIn(menu.id!, "render") });
         if (CALLERS.has(node.kind)) out.push({ type: "item", value: "calls", label: "Show in Call tree", onSelect: () => onShowIn(menu.id!, "calls") });
         out.push({ type: "separator" });
       }
       out.push({ type: "item", value: "copy-name", label: "Copy name", onSelect: () => copy(displayName(node)) });
       out.push({ type: "item", value: "copy-path", label: "Copy path", onSelect: () => copy(node.filePath) });
+      if (own && onAdded) {
+        out.push({ type: "separator" });
+        out.push({ type: "item", value: "take-off", label: "Take off the diagram", onSelect: () => {
+          if (picked) onAll();
+          onAdded(takeOff(snapshot, added, menu.id!));
+        } });
+      }
       return out;
     }
     return [
       { type: "item", value: "all", label: "Show all changes", disabled: !focus, onSelect: onAll },
       { type: "item", value: "only", label: only ? "Draw every change" : "Only the pick", disabled: !focus?.size && !only, onSelect: () => onOnly(!only) },
       { type: "item", value: "around", label: aroundSetting ? "Hide what they use and what uses them" : "Show what they use and what uses them", disabled: cutDown, onSelect: () => setAround(!aroundSetting) },
+      ...(onAdded
+        ? ([
+            { type: "separator" },
+            { type: "item", value: "add", label: "Add files…", onSelect: () => onAdding?.(true) },
+            { type: "item", value: "take-off-all", label: "Take off the added files", disabled: !added.size, onSelect: () => (onAll(), onAdded(NO_IDS)) },
+          ] as MenuEntry[])
+        : []),
     ];
-  }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround, cardMenu]);
+  }, [menu, snapshot, changes, focus, only, aroundSetting, cutDown, onOpen, onOnly, onShowIn, onAll, setAround, cardMenu, added, onAdded, onAdding]);
   const covOpts = useMemo(() => ({ on: !!cov, changed: cov?.changed }), [cov]);
   return (
     <DiagramCovProvider snapshot={snapshot} placed={placed} opts={covOpts} marks={marks}>
@@ -1342,6 +1274,7 @@ function ChangesDiagram({
           <input type="checkbox" checked={only} onChange={(e) => onOnly(e.target.checked)} /> Only the pick
         </label>
         <RelationFilters />
+        {onAdded && <AddUnmodified snapshot={snapshot} drawn={drawnNow} open={adding} onOpen={(o) => onAdding?.(o)} onAdd={(ids) => (onOnly(false), onAdded(new Set([...added, ...ids])))} container={menuHost} />}
         {cut && <span className="pv-allch__dim">First {max} of {ids.size}: pick a file with "Only the pick" for the rest</span>}
       </div>
       <RemovedList removed={removed} onOpen={onOpenRemoved} compact />
@@ -1359,7 +1292,7 @@ function ChangesDiagram({
               nodesConnectable={false}
               onNodesChange={onNodesChange}
               // an added or changed card or file: go to it (a drag isn't a click)
-              onNodeClick={(_, n) => (pickAny || changes.has(n.id)) && onOpen(n.id)}
+              onNodeClick={(_, n) => (pickAny || changes.has(n.id) || added.has(n.id)) && onOpen(n.id)}
               // the empty canvas: back to every change
               onPaneClick={() => focus && onAll()}
               onNodeContextMenu={(e, n) => {

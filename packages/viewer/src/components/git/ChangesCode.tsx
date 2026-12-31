@@ -1,16 +1,16 @@
 import { FILE_TONE as TONE } from "../../lib/changesList.ts";
 import { Spinner } from "@pervidere/design-system";
-import { IconFile } from "@pervidere/design-system/icons";
+import { IconChevronDown, IconChevronRight, IconFile } from "@pervidere/design-system/icons";
 import type { GitStatusFile, GraphNode, ReviewThread } from "@pervidere/schema";
 import { Fragment, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { copyText, groups } from "../menus/menuParts.ts";
 import { ReviewThreadView } from "../review/ReviewThreads.tsx";
 import { type CodeReview, CodeReviewContext } from "./codeReview.ts";
 import type { DraftComment, LineComment } from "../../lib/review.ts";
-import type { ChangesScope } from "../../lib/allChanges.ts";
+import { type ChangesScope, isLockFile } from "../../lib/allChanges.ts";
 import { fetchSource } from "../../lib/api.ts";
 import { useDiskVersion } from "../../lib/diskFiles.ts";
-import { type DiffLine, diffLines, foldUnchanged } from "../../lib/lineDiff.ts";
+import { type DiffLine, diffLines, firstRows, foldUnchanged } from "../../lib/lineDiff.ts";
 import { type NodeDiff, useColoured } from "../../lib/nodeDiff.ts";
 import { plural } from "../../lib/text.ts";
 import { InlineRow } from "../DiffCode.tsx";
@@ -24,15 +24,24 @@ import { isEditable, selectedTextAt, selectionGroup } from "../menus/textMenu.ts
  * (header: name, folder, + / −, status), unchanged lines folded. Always every file: a pick scrolls to
  * its file, an element's lines (unfolded, marked, its own + / − in the header) or a removed
  * declaration's deleted lines. The file at the top of the scroll is reported (`onVisible`) so the
- * list can mark it. A file's header picks that file in the dialog (it never leaves it). The texts
+ * list can mark it. A file's header picks that file in the dialog (it never leaves it); its arrow
+ * collapses it, a lock file starts collapsed, a pick opens it. A long diff starts with its first
+ * `FIRST_LINES` lines and a Show all under them. The texts
  * are read from git (then) and the disk (now), read only.
  */
 
+
+/** Lines of a file drawn at first (contract IDE-173). */
+export const FIRST_LINES = 300;
+
+/** The files collapsed or opened by hand (path → collapsed); the others are as they start. */
+export type FileFolds = ReadonlyMap<string, boolean>;
 
 /** Where a diff row is, for comments: the head's line, or the base's for a removed one. */
 const placeOf = (l: DiffLine): { side: "new" | "old"; line: number } => (l.type === "del" ? { side: "old", line: l.a } : { side: "new", line: l.b });
 const placeKey = (side: "new" | "old", line: number) => `${side}:${line}`;
 
+const NO_FOLDS: FileFolds = new Map();
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const dirName = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
@@ -84,19 +93,40 @@ export function ChangesCode({
   element,
   onPickFile,
   onVisible,
+  folds: keptFolds,
 }: {
   rootDir: string;
   sha: string;
   /** Where the files are now: "worktree", or the compared head commit. */
   head: string;
   files: GitStatusFile[];
-  /** All files: the project's other files, shown folded to their header until picked or opened. */
+  /** Files that didn't change, picked on the diagram: shown folded to their header until picked or opened. */
   unchanged?: string[];
   focus: ChangesScope;
   element?: GraphNode;
   onPickFile: (path: string) => void;
   onVisible?: (path: string | undefined) => void;
+  /** What's collapsed, kept by the window while another of its views is shown. */
+  folds?: [FileFolds, (next: FileFolds) => void];
 }) {
+  const ownFolds = useState<FileFolds>(NO_FOLDS);
+  const [folds, setFolds] = keptFolds ?? ownFolds;
+  const foldsNow = useRef(folds);
+  useEffect(() => {
+    foldsNow.current = folds;
+  });
+  // picked: opened, also when it was collapsed by hand
+  const pick = focus.kind === "all" ? "" : `${focus.path}|${focus.kind}|${focus.kind === "el" ? focus.id : focus.kind === "gone" ? focus.name : ""}`;
+  const focusFile = focus.kind === "all" ? undefined : focus.path;
+  useEffect(() => {
+    if (focusFile !== undefined) setFolds(new Map(foldsNow.current).set(focusFile, false));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only a new pick opens its file
+  }, [pick]);
+  const flip = (path: string, collapsed: boolean) => {
+    // two at once ("Collapse all files" presses every arrow): each on top of the one before
+    foldsNow.current = new Map(foldsNow.current).set(path, collapsed);
+    setFolds(foldsNow.current);
+  };
   const box = useRef<HTMLDivElement>(null);
   // the file at the top of the scroll
   useEffect(() => {
@@ -128,7 +158,7 @@ export function ChangesCode({
     const t = setTimeout(() => box.current?.querySelector(`[data-thread="${CSS.escape(flash)}"]`)?.scrollIntoView({ block: "center" }), 250);
     return () => clearTimeout(t);
   }, [flash]);
-  // in path order, the unchanged ones between the changed (All files)
+  // in path order, an unchanged one between the changed
   const rows = useMemo(() => [...files.map((f) => ({ path: f.path, f })), ...(unchanged ?? []).map((path) => ({ path, f: undefined }))].sort((a, b) => a.path.localeCompare(b.path)), [files, unchanged]);
   return (
     <div className="pv-allch__scroll pv-allch__code" aria-label="Code of the changes" ref={box}>
@@ -145,7 +175,12 @@ export function ChangesCode({
           focused={focusPath === f.path}
           element={element?.filePath === f.path ? element : undefined}
           goneLine={focus.kind === "gone" && focus.path === f.path ? focus.line : undefined}
-          onPick={() => onPickFile(f.path)}
+          collapsed={folds.get(f.path) ?? (isLockFile(f.path) && focusPath !== f.path)}
+          onCollapse={(c) => flip(f.path, c)}
+          onPick={() => {
+            flip(f.path, false);
+            onPickFile(f.path);
+          }}
         />
         ),
       )}
@@ -153,7 +188,7 @@ export function ChangesCode({
   );
 }
 
-/** An unchanged file (All files): its header, its text (read only) once opened or picked; an element's lines marked. */
+/** An unchanged file: its header, its text (read only) once opened or picked; an element's lines marked. */
 function PlainFile({ rootDir, head, path, focused, element, onPick }: { rootDir: string; head: string; path: string; focused: boolean; element?: GraphNode; onPick: () => void }) {
   const [opened, setOpened] = useState(false);
   const open = opened || focused;
@@ -188,7 +223,7 @@ function PlainFile({ rootDir, head, path, focused, element, onPick }: { rootDir:
   }, [focused, state, element]);
   return (
     <section className="pv-allch__file" aria-label={path} data-path={path} data-focus={focused || undefined} data-unchanged="" ref={section}>
-      <button type="button" className="pv-allch__file-head" title={`${path} · unchanged · pick this file`} onClick={() => (focused ? setOpened((o) => !o) : (setOpened(true), onPick()))}>
+      <button type="button" className="pv-allch__file-head" data-m-file={path} title={`${path} · unchanged · pick this file`} onClick={() => (focused ? setOpened((o) => !o) : (setOpened(true), onPick()))}>
         <IconFile size={14} />
         <span className="pv-allch__file-name">{baseName(path)}</span>
         <span className="pv-allch__file-dir">{dirName(path)}</span>
@@ -252,11 +287,17 @@ function keepInPlace(target: Element, block: "start" | "center"): () => void {
   return stop;
 }
 
-function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; onPick: () => void }) {
+function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, collapsed, onCollapse, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; collapsed: boolean; onCollapse: (collapsed: boolean) => void; onPick: () => void }) {
   const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
+  // every line of the file, or every changed one with its context past the first 300
   const [showAll, setShowAll] = useState(false);
+  const [whole, setWhole] = useState(false);
   const disk = useDiskVersion(rootDir, f.path, head);
+  // a collapsed file is read once it's opened (a lock file is long)
+  const [seen, setSeen] = useState(!collapsed);
+  if (!collapsed && !seen) setSeen(true);
   useEffect(() => {
+    if (!seen) return;
     let live = true;
     loadFileDiff(rootDir, sha, f, head)
       .then((diff) => live && setState({ diff }))
@@ -264,7 +305,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
     return () => {
       live = false;
     };
-  }, [rootDir, sha, head, f, disk]);
+  }, [rootDir, sha, head, f, disk, seen]);
   const coloured = useColoured(state?.diff);
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const marked = useMemo(() => markedRows(lines, element, goneLine), [lines, element, goneLine]);
@@ -280,15 +321,17 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
   const { at, loose } = useMemo(() => reviewPlaces(review, f), [review, f]);
   const [composing, setComposing] = useState<string>();
   // an element's lines stay unfolded (with the usual context around them), and so do lines with comments
-  const parts = useMemo(() => {
+  const { parts, hidden } = useMemo(() => {
     const rows = lines.map((line, i) => ({ line, mark: marked.has(i) }));
-    const keep = (r: { line: DiffLine; mark: boolean }) => {
+    const need = (r: { line: DiffLine; mark: boolean }) => {
       const p = placeOf(r.line);
       const k = placeKey(p.side, p.line);
-      return r.line.type !== "same" || r.mark || at.has(k) || composing === k;
+      return r.mark || at.has(k) || composing === k;
     };
-    return showAll ? [{ type: "rows" as const, rows }] : foldUnchanged(rows, keep);
-  }, [lines, marked, showAll, at, composing]);
+    if (showAll) return { parts: [{ type: "rows" as const, rows }], hidden: 0 };
+    const folded = foldUnchanged(rows, (r) => r.line.type !== "same" || need(r));
+    return whole ? { parts: folded, hidden: 0 } : firstRows(folded, FIRST_LINES, need);
+  }, [lines, marked, showAll, whole, at, composing]);
   const own = useMemo(() => {
     if (!element) return undefined;
     let add = 0;
@@ -300,13 +343,19 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
   const section = useRef<HTMLElement>(null);
   const loaded = !!state;
   useEffect(() => {
-    if (!focused || !loaded) return;
+    if (!focused || !loaded || collapsed) return;
     const target = section.current?.querySelector("[data-mark]") ?? section.current;
     return target ? keepInPlace(target, target === section.current ? "start" : "center") : undefined;
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- a pick is brought into sight, not a file opened by its arrow
   }, [focused, loaded, element, goneLine]);
+  const comments = loose.length + [...at.values()].reduce((n, x) => n + x.threads.length + x.drafts.length, 0);
   return (
-    <section className="pv-allch__file" aria-label={f.path} data-path={f.path} data-focus={focused || undefined} ref={section}>
-      <button type="button" className="pv-allch__file-head" title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · pick this file`} onClick={onPick}>
+    <section className="pv-allch__file" aria-label={f.path} data-path={f.path} data-focus={focused || undefined} data-collapsed={collapsed || undefined} ref={section}>
+      <div className="pv-allch__file-bar" data-m-file={f.path}>
+      <button type="button" className="pv-allch__file-fold" data-menu="" aria-expanded={!collapsed} aria-label={`${collapsed ? "Expand" : "Collapse"} ${baseName(f.path)}`} title={collapsed ? "Expand" : "Collapse"} onClick={() => onCollapse(!collapsed)}>
+        {collapsed ? <IconChevronRight size={14} /> : <IconChevronDown size={14} />}
+      </button>
+      <button type="button" className="pv-allch__file-head" data-menu="" title={`${f.path}${f.from ? ` (from ${f.from})` : ""} · pick this file`} onClick={onPick}>
         <IconFile size={14} />
         <span className="pv-allch__file-name" data-change={TONE[f.status]}>
           {baseName(f.path)}
@@ -323,6 +372,7 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
             )}
           </span>
         )}
+        {collapsed && comments > 0 && <span className="pv-allch__file-dir">· {comments} {plural(comments, "comment", { word: true })}</span>}
         <span className="pv-scm__counts">
           {f.additions > 0 && <span className="pv-scm__add">+{f.additions}</span>}
           {f.deletions > 0 && <span className="pv-scm__del">−{f.deletions}</span>}
@@ -331,14 +381,15 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
           {LETTER[f.status]}
         </span>
       </button>
-      {review && loose.length > 0 && (
+      </div>
+      {!collapsed && review && loose.length > 0 && (
         <div className="pv-allch__file-loose">
           {loose.map((t) => (
             <ReviewThreadView key={t.id} thread={t} where actions={review.actions} flash={review.flash === t.id} />
           ))}
         </div>
       )}
-      {!state ? (
+      {collapsed ? null : !state ? (
         <div className="pv-allch__file-note">
           <Spinner size="xs" /> Reading…
         </div>
@@ -395,6 +446,15 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, onP
                     })}
                   </Fragment>
                 ),
+              )}
+              {hidden > 0 && (
+                <tr className="pv-cdiff__fold pv-cdiff__rest">
+                  <td colSpan={4}>
+                    <button type="button" onClick={() => setWhole(true)} title="Show the rest of this file's diff">
+                      Show all · {hidden.toLocaleString("en")} more {plural(hidden, "line", { word: true })}
+                    </button>
+                  </td>
+                </tr>
               )}
             </tbody>
           </table>

@@ -45,8 +45,8 @@ export interface ChangesMenuContext {
   go: (p: { scope?: ChangesScope; view?: ChangesViewKind }) => void;
   back?: () => void;
   forward?: () => void;
-  allFiles: boolean;
-  setAllFiles: (on: boolean) => void;
+  /** Opens the diagram's Add files: ones the change didn't touch. */
+  addFiles?: () => void;
   /** The working tree (not a comparison of commits): its files open in the main window. */
   worktree: boolean;
   /** Paths of the changed files (a file not in it is unchanged). */
@@ -173,7 +173,7 @@ export function windowEntries(ctx: ChangesMenuContext): MenuEntry[] {
     ],
     [
       { type: "submenu", value: "view", label: "View", icon: <IconViewOptions size={I} />, entries: ctx.views.map((v) => ({ type: "item" as const, value: `view:${v.value}`, label: v.label, icon: v.icon, hint: v.value === ctx.view ? "✓" : undefined, onSelect: () => ctx.go({ view: v.value }) })) },
-      { type: "item", value: "files", label: ctx.allFiles ? "List only changed files" : "List all files", onSelect: () => ctx.setAllFiles(!ctx.allFiles) },
+      ...(ctx.addFiles ? [{ type: "item" as const, value: "add-files", label: "Add files to the diagram…", onSelect: ctx.addFiles }] : []),
       ...(ctx.coverage ? [{ type: "item" as const, value: "coverage", label: "Coverage", icon: <IconCoverage size={I} />, hint: ctx.coverage.on ? "✓" : undefined, disabled: !!ctx.coverage.reason, onSelect: ctx.coverage.toggle }] : []),
       ...(ctx.runChanged ? [{ type: "item" as const, value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, onSelect: ctx.runChanged }] : []),
     ],
@@ -233,7 +233,8 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
   const text = row.querySelector(".pv-cdiff__code")?.textContent ?? "";
   const comment = row.querySelector<HTMLButtonElement>(".pv-cdiff__add");
   const section = row.closest("section[data-path]");
-  const fold = section?.querySelector<HTMLButtonElement>(".pv-cdiff__fold button");
+  const fold = section?.querySelector<HTMLButtonElement>(".pv-cdiff__fold:not(.pv-cdiff__rest) button");
+  const rest = section?.querySelector<HTMLButtonElement>(".pv-cdiff__rest button");
   return groups(
     comment ? [{ type: "item", value: "comment", label: "Comment on this line", icon: <IconComment size={I} />, onSelect: () => comment.click() }] : [],
     [
@@ -243,6 +244,7 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
     [
       ...(ctx.worktree && b ? [{ type: "item" as const, value: "main-code", label: "Open in Code at this line", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, b) }] : []),
       ...(fold ? [{ type: "item" as const, value: "whole", label: "Show every line", onSelect: () => fold.click() }] : []),
+      ...(rest ? [{ type: "item" as const, value: "rest", label: "Show all of this file's diff", onSelect: () => rest.click() }] : []),
       ...lineCoverageEntries(ctx, row, path),
     ],
   );
@@ -262,6 +264,20 @@ export function reviewPanelEntries(o: { title: string; open: boolean; toggle: ()
   );
 }
 
+/** The Code view's arrows: this file's, and every file's (they press the arrows there are). */
+export function foldEntries(root: ParentNode | null | undefined, bar?: HTMLElement | null): MenuEntry[] {
+  const arrows = [...(root?.querySelectorAll<HTMLButtonElement>(".pv-allch__file-fold") ?? [])];
+  if (!arrows.length) return [];
+  const own = bar?.querySelector<HTMLButtonElement>(".pv-allch__file-fold");
+  const isOpen = (b: HTMLButtonElement) => b.getAttribute("aria-expanded") === "true";
+  const press = (open: boolean) => arrows.filter((b) => isOpen(b) !== open).forEach((b) => b.click());
+  return [
+    ...(own ? [{ type: "item" as const, value: "fold", label: isOpen(own) ? "Collapse" : "Expand", onSelect: () => own.click() }] : []),
+    { type: "item", value: "fold-all", label: "Collapse all files", disabled: !arrows.some(isOpen), onSelect: () => press(false) },
+    { type: "item", value: "unfold-all", label: "Expand all files", disabled: arrows.every(isOpen), onSelect: () => press(true) },
+  ];
+}
+
 /** What a right-click at `target` in the window opens (entries and a header). */
 export function changesMenuAt(target: EventTarget | null, ctx: ChangesMenuContext): { entries: MenuEntry[]; title?: ReactNode } {
   const el = target as HTMLElement | null;
@@ -277,8 +293,8 @@ export function changesMenuAt(target: EventTarget | null, ctx: ChangesMenuContex
   }
   if (m?.dataset.mFile !== undefined && m.dataset.mFile) {
     const head = m.closest("section[data-path]");
-    const fold = head?.querySelector<HTMLButtonElement>(".pv-cdiff__fold button");
-    const extra: MenuEntry[] = fold ? [{ type: "item", value: "whole", label: "Show every line", onSelect: () => fold.click() }] : [];
+    const fold = head?.querySelector<HTMLButtonElement>(".pv-cdiff__fold:not(.pv-cdiff__rest) button") ?? head?.querySelector<HTMLButtonElement>(".pv-cdiff__rest button");
+    const extra: MenuEntry[] = [...(fold ? [{ type: "item" as const, value: "whole", label: "Show every line", onSelect: () => fold.click() }] : []), ...foldEntries(m.closest(".pv-allch__code"), m.closest<HTMLElement>(".pv-allch__file-bar"))];
     return { entries: groups(sel, fileEntries(ctx, m.dataset.mFile, extra)), title: baseName(m.dataset.mFile) };
   }
   if (m?.dataset.mGone) {
@@ -293,6 +309,6 @@ export function changesMenuAt(target: EventTarget | null, ctx: ChangesMenuContex
     const text = (m.textContent ?? "").replace(/\s+/g, " ").trim();
     return { entries: groups(sel, [{ type: "item", value: "copy-row", label: "Copy", icon: <IconCopy size={I} />, onSelect: () => copyText(text, "the row") }]) };
   }
-  return { entries: groups(sel, windowEntries(ctx)) };
+  return { entries: groups(sel, windowEntries(ctx), foldEntries(el.closest(".pv-allch__code"))) };
 }
 

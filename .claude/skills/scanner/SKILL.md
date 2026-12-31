@@ -204,7 +204,7 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
   `$TMPDIR/pv-trees/<sha>` (reused). Its node_modules are the checkout's, linked package by package;
   workspace links (into the repo, outside node_modules) become **relative** links into the exported
   tree, so a monorepo's own packages are read at that commit and get the same ids as a normal scan.
-- Compared against the merge-base by default (what the PR / MR shows). The base is scanned without
+- Compared against the merge-base by default (what the PR / MR shows): **always through `forkPoint` / `splitFrom` (git.ts), never `mergeBase` of a local branch** (GIT-6: a local main is often behind; a request's target is fetched). The base is scanned without
   types. When the head is the checked-out commit, `absPath`s point at the checkout.
 - Changes: ids match (after git's renames map `old#X` → `new#X`); `changed` = different `hash`
   (declaration source; for files and merged nodes the whole file) or kind / boundary / role / route

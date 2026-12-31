@@ -4,7 +4,7 @@ import { existsSync, realpathSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import type { GitAncestor, GitBranchFlow, GitCommit, GitCommitDetails, GitCommitFile, GitLocate, GitLogPage, GitRefBranch, GitRefLabel, GitRefs, GitResolve, GitSynced, GitSyncedCommit, GitTag } from "@pervidere/schema";
 import { hasControlChar } from "@pervidere/schema/plugins";
-import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, changedFiles, type FileChange } from "./git.ts";
+import { git, GIT_MISSING, gitPath, isBranchName, parseChanges, readOnlyGit, repoOf, repoRootOf, splitFrom, changedFiles, type FileChange } from "./git.ts";
 import { repoPath } from "./repoPath.ts";
 
 /*
@@ -562,7 +562,7 @@ export async function gitLocate(path: string, sha: string, q: LogQuery): Promise
 
 /**
  * GET /api/git/branch-flow (A20): `mergedBy` = the oldest first-parent commit of the base that has
- * the tip as an ancestor; `forkPoint` = merge-base(mergedBy^1, tip) when merged, else (base, tip).
+ * the tip as an ancestor; `forkPoint` = merge-base(mergedBy^1, tip) when merged, else where the comparisons count from (`splitFrom`).
  * A tip that is itself on the base's first-parent line (fast-forwarded) is `inBase`, with neither.
  */
 export async function gitBranchFlow(path: string, ref: string, base?: string): Promise<GitBranchFlow> {
@@ -593,7 +593,7 @@ export async function gitBranchFlow(path: string, ref: string, base?: string): P
         // commit after it, which merged nothing (code review S2)
         if (first && (await git(at.root, ["merge-base", "--is-ancestor", tip, first]).then(() => true, () => false))) return { base: baseName, inBase: true };
         fork = first ? (await git(at.root, ["merge-base", first, tip]).catch(() => "")).trim() : "";
-      } else fork = (await git(at.root, ["merge-base", baseSha, tip]).catch(() => "")).trim();
+      } else fork = await splitFrom(at.root, baseName ?? "", baseSha, tip).catch(() => "");
       const d = await describe(at.root, [merged, fork].filter((s): s is string => !!s && SHA.test(s)));
       return { base: baseName, ...(fork && d.get(fork) ? { forkPoint: d.get(fork) } : {}), ...(merged && d.get(merged) ? { mergedBy: d.get(merged) } : {}) };
     } catch (e) {

@@ -11,6 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.168
+- Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)
+  It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.
+  Branches, Changes against the base branch and the Git log count from the same point.
+- Better: All changes lists only what changed; Add files on its diagram draws files that didn't (#293)
+- New: In Code in All changes, a long file starts with its first 300 lines and a Show all (#293)
+- New: Collapse and open each file in Code in All changes; lock files start collapsed (#293)
+  Right-click a file's header to collapse or open all of them.
+
 ## 0.8.166
 - Fixed: A flow no longer ends when you ask for changes at a question that only has an Approve connection (#291)
   What you write goes to the step that can make the changes, and the question names that step before you answer.

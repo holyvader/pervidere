@@ -17,7 +17,7 @@ import { fileNodeId } from "../../lib/codeEditor.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { useInsideFiles } from "../../lib/insideFiles.ts";
 import { CHANGE_LETTER, CHANGE_WORD, changeOf } from "../../lib/diff.ts";
-import type { NodeKind } from "@pervidere/schema";
+import type { NodeKind, Snapshot } from "@pervidere/schema";
 import { KIND_META, nodeIcon, plainFileIcon, renderingLabel } from "../../lib/kinds.tsx";
 import { useExplorer, useRelationFilter } from "../../store.ts";
 import { setDragGhost, TREE_DRAG_TYPE } from "../../lib/treeDrag.ts";
@@ -41,6 +41,8 @@ export interface ElementTreeProps {
    * (quick add). "browse": the file tree panel — a click opens / goes to the element, + adds it.
    */
   mode: "toggle" | "pick" | "browse";
+  /** The snapshot listed, when it isn't the open project's (a comparison's). */
+  snapshot?: Snapshot;
   onActivate: (node: TreeNode, how?: Activation, ids?: readonly string[]) => void;
   /** Tick state of a row (toggle mode), from the elements it stands for. */
   tickOf?: (node: TreeNode, ids: readonly string[]) => TickState | null;
@@ -124,8 +126,9 @@ function savedOpen(key: string | undefined): Set<string> {
  * The scanned model as a tree under a filter box. ↓ from the box steps into the tree; ↑/↓ move,
  * →/← (or the chevron) open/close, Enter or Space activates the row — folders included.
  */
-export function ElementTree({ mode, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, filterInto, section, drawn, selectedId: selected, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
-  const snapshot = useExplorer((s) => s.snapshot);
+export function ElementTree({ mode, snapshot: given, onActivate, tickOf, keep, inactive, inputRef, placeholder, hideFilter, filterInto, section, drawn, selectedId: selected, revealNonce, changesOnly, emptyText, onRowMenu, onRowKey: onRowKeyExtra, picked, onPick, canAdd = true }: ElementTreeProps) {
+  const project = useExplorer((s) => s.snapshot);
+  const snapshot = given ?? project;
   const filter = useRelationFilter({ allGroups: true });
   const index = useExplorer((s) => s.index);
   // the Routes section: each page / API route's backend requests (CT1)

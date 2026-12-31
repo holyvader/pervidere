@@ -238,6 +238,40 @@ export async function resolveRef(root: string, ref: string): Promise<string> {
 
 export const mergeBase = async (root: string, a: string, b: string) => (await git(root, ["merge-base", a, b])).trim();
 
+const isAncestor = (root: string, older: string, newer: string) => git(root, ["merge-base", "--is-ancestor", older, newer]).then(() => true, () => false);
+
+/** Most first-parent commits walked to find where a branch was merged. */
+const MERGE_WALK = 20_000;
+
+/**
+ * Where `head` left the branch whose newest commit is `tip`: their merge-base. Merged already, that is
+ * `head` itself and would show nothing: then it is where it left the branch before the merge.
+ */
+export async function forkPoint(root: string, tip: string, head: string): Promise<string> {
+  const base = await mergeBase(root, tip, head);
+  if (base !== head || tip === head) return base;
+  const line = (await git(root, ["rev-list", "--ancestry-path", "--first-parent", `--max-count=${MERGE_WALK}`, "--end-of-options", `${head}..${tip}`, "--"]).catch(() => "")).split("\n").filter(Boolean);
+  const merge = line.at(-1);
+  const before = merge && (await resolveRef(root, `${merge}^1`).catch(() => undefined));
+  // fast-forwarded: no merge to look before
+  if (!before || (await isAncestor(root, head, before))) return base;
+  return mergeBase(root, before, head);
+}
+
+/**
+ * Where `head` left the branch `ref` (its commit here: `tip`). A local branch is often behind origin's
+ * copy; a `head` that took in the newer one left it later than the old copy says, and everything the
+ * branch got in between would count as changed. So the later of the two is taken (no network).
+ */
+export async function splitFrom(root: string, ref: string, tip: string, head: string): Promise<string> {
+  const base = await mergeBase(root, tip, head);
+  const other = ref === "HEAD" || !isBranchName(ref) ? undefined : await resolveRef(root, `refs/remotes/origin/${ref}`).catch(() => undefined);
+  if (!other || other === tip) return base;
+  const later = await mergeBase(root, other, head).catch(() => base);
+  // merged there already: that would leave nothing to show
+  return later !== head && later !== base && (await isAncestor(root, base, later)) ? later : base;
+}
+
 export async function commitInfo(root: string, sha: string): Promise<{ subject: string; date: string; author: string }> {
   const [subject = "", date = "", author = ""] = (await git(root, ["log", "-1", "--format=%s%x00%cI%x00%an", sha])).trim().split("\0");
   return { subject, date, author };

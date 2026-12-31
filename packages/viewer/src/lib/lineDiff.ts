@@ -127,3 +127,29 @@ export function foldUnchanged<T>(rows: T[], changed: (row: T) => boolean, contex
   }
   return out;
 }
+
+/**
+ * The first `max` rows of a folded diff, and how many lines that leaves out (folded ones too). A row
+ * that has to be seen (`need`: a picked element's, one with a comment) is never left out: the cut moves
+ * down past it.
+ */
+export function firstRows<T>(parts: Folded<T>[], max: number, need: (row: T) => boolean = () => false): { parts: Folded<T>[]; hidden: number } {
+  let end = max;
+  let at = 0;
+  for (const p of parts) if (p.type === "rows") for (const r of p.rows) if (++at > end && need(r)) end = at;
+  const out: Folded<T>[] = [];
+  let shown = 0;
+  let hidden = 0;
+  for (const p of parts) {
+    if (p.type === "fold") {
+      if (shown < end) out.push(p);
+      else hidden += p.count;
+      continue;
+    }
+    const rows = p.rows.slice(0, end - shown);
+    if (rows.length) out.push(rows.length === p.rows.length ? p : { type: "rows", rows });
+    shown += rows.length;
+    hidden += p.rows.length - rows.length;
+  }
+  return { parts: out, hidden };
+}

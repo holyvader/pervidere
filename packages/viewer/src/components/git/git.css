@@ -205,6 +205,9 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-allch__tools { box-sizing: border-box; flex: none; display: flex; align-items: center; gap: 16px; height: var(--pv-bar-h); padding: 0 12px; overflow: hidden; white-space: nowrap; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-body); color: var(--chakra-colors-fg-muted); }
 .pv-allch__tools > .pv-allch__dim { margin-left: auto; overflow: hidden; text-overflow: ellipsis; }
 .pv-allch__check { display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.pv-allch__add { all: unset; box-sizing: border-box; flex: none; display: inline-flex; align-items: center; gap: 5px; height: 24px; padding: 0 8px; border-radius: 6px; cursor: pointer; }
+.pv-allch__add:hover, .pv-allch__add[aria-expanded="true"] { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-allch__add:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 /* read only: the cards' own buttons (add relations, open code…) act on the main diagram, so they're off here */
 .pv-allch__diagram .react-flow__node * { pointer-events: none !important; }
 /* …but a frame moves by its header, as on the diagram */
@@ -241,6 +244,13 @@ span.pv-allch__crumb:hover { text-decoration: none; }
 .pv-allch__file:first-child { margin-top: 12px; }
 .pv-allch__file { flex-shrink: 0; border: 1px solid var(--chakra-colors-border); border-radius: 10px; overflow: clip; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); }
 .pv-allch__file-head { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 8px; padding: 8px 12px; cursor: pointer; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border); position: sticky; top: 0; z-index: 1; }
+/* a changed file's: the arrow that collapses it, then the header itself */
+.pv-allch__file-bar { display: flex; align-items: stretch; background: var(--chakra-colors-bg-subtle); border-bottom: 1px solid var(--chakra-colors-border); position: sticky; top: 0; z-index: 1; }
+.pv-allch__file-bar > .pv-allch__file-head { position: static; flex: 1; width: auto; min-width: 0; padding-left: 4px; border-bottom: 0; }
+.pv-allch__file[data-collapsed] .pv-allch__file-bar { border-bottom: 0; }
+.pv-allch__file-fold { all: unset; box-sizing: border-box; flex: none; display: grid; place-items: center; width: 30px; cursor: pointer; color: var(--chakra-colors-fg-muted); }
+.pv-allch__file-fold:hover { background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg); }
+.pv-allch__file-fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1.5px; }
 .pv-allch__file-head:hover { background: var(--chakra-colors-bg-muted); }
 .pv-allch__file[data-focus] { border-color: var(--chakra-colors-selection-solid); }
 /* an element's lines or a removed declaration's: a bar down their left */
@@ -270,11 +280,6 @@ button.pv-allch__title-n { all: unset; flex: none; font: 600 var(--pv-text-body)
 button.pv-allch__title-n:hover { text-decoration: underline; text-underline-offset: 3px; }
 button.pv-allch__title-n:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
 .pv-allch__run { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); max-width: 260px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-/* the list's header: Changed / All files */
-.pv-allch__side-head { box-sizing: border-box; flex: none; display: flex; height: var(--pv-bar-h); padding: 0 8px; border-bottom: 1px solid var(--chakra-colors-border-muted); }
-/* All files: the unchanged ones, plain and quieter than the changes */
-.pv-allch__row[data-unchanged] .pv-tree__name { color: var(--chakra-colors-fg-muted); }
-.pv-allch__row[data-unchanged][data-on] .pv-tree__name { color: var(--chakra-colors-fg); }
 .pv-allch__file-loose { display: flex; flex-direction: column; gap: 8px; padding: 8px 12px; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-bg-subtle); }
 /* the Review panel under the file list (a comparison): comments, Submit review, Claude */
 .pv-allch__review { flex-shrink: 0; max-height: 55%; display: flex; flex-direction: column; border-top: 1px solid var(--chakra-colors-border); min-height: 0; }

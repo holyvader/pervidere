@@ -170,7 +170,7 @@ export async function createBranchNow(ask: BranchAsk): Promise<{ error?: string;
     const m = typeof r.body.error === "string" ? r.body.error : `HTTP ${r.status}`;
     return { error: branchErrorText(r.body.code, m), retry: r.body.code === "busy" };
   }
-  useExplorer.getState().notify(`Switched to a new branch ${ask.name}`);
+  useExplorer.getState().notify(`Switched to a new branch \`${ask.name}\``, "done");
   usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1, branch: undefined }));
   void refreshGitStatus();
   ask.resolve(ok({ created: true, branch: ask.name }));
@@ -185,7 +185,7 @@ export async function createWorktreeNow(ask: BranchAsk): Promise<{ error?: strin
   const { createWorktree, refreshProjects } = await import("./projectsPanel.ts");
   const r = await createWorktree(ask.dir, ask.name, ask.issue ? { issue: ask.issue } : {});
   if (r.error || !r.dir) return { error: branchErrorText(r.code, r.error ?? "no folder"), retry: r.code === "busy" };
-  useExplorer.getState().notify(`Created the worktree ${ask.name}${ask.issue ? ` for ${ask.issue.kicker}` : ""}`);
+  useExplorer.getState().notify(`Created the worktree \`${ask.name}\`${ask.issue ? ` for ${ask.issue.kicker}` : ""}`, "done");
   usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1, branch: undefined }));
   ask.resolve(ok({ created: true, branch: ask.name, dir: r.dir }));
   const { switchTo, useOpenProjects } = await import("./openProjects.ts");
@@ -280,7 +280,7 @@ function applyView(key: string, state: ViewState) {
  * plugin gets it, whether or not it handles the rejection), and the plugin hears the code.
  */
 function refuse(code: "busy", message: string, shown = message): CallResult {
-  useExplorer.getState().notify(shown);
+  useExplorer.getState().notify(shown, "warning");
   return no(code, message);
 }
 

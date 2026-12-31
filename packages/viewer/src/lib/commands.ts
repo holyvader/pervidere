@@ -265,7 +265,7 @@ export function openAppRoot() {
   const st = useExplorer.getState();
   if (!st.snapshot || !st.index) return;
   const file = appRootFile(st.snapshot, renderForest(st.snapshot, st.index, relationFilterOf(st).libraries).entries.map((e) => e.id));
-  if (!file) return void st.notify("Nothing renders anything here: no entry file to start the Render tree from");
+  if (!file) return void st.notify("Nothing renders anything here: no entry file to start the Render tree from", "info");
   st.setFileView("tree");
   st.setViewMode("tree");
   openFile({ file, line: 1 });
@@ -301,7 +301,7 @@ export function editorCommands(): Command[] {
           { id: "file.save", label: "File: Save", keys: keyHint("save"), run: () => void saveCurrent() },
           { id: "file.saveAll", label: "File: Save All", run: () => void saveAll() },
           { id: "code.format", label: "Code: Format Document", keys: keyHint("format"), run: () => void reformatCurrent() },
-          { id: "code.imports", label: "Code: Organize Imports", detail: "removes the unused ones", run: () => void (runInEditor(optimizeImports) || st.notify("No unused imports in this file")) },
+          { id: "code.imports", label: "Code: Organize Imports", detail: "removes the unused ones", run: () => void (runInEditor(optimizeImports) || st.notify("No unused imports in this file", "info")) },
           { id: "code.rename", label: "Code: Rename Symbol…", keys: keyHint("rename"), run: () => void runAtCaret("rename") },
           { id: "code.replace", label: "Code: Replace in This File", keys: keyHint("replace"), run: () => void openReplace() },
         ]

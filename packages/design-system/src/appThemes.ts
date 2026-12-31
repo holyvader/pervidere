@@ -15,7 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 import { DEFAULT_DIAGRAM_PALETTE, diagramSelections } from "./diagramPalettes.ts";
-import { CONTRACT_TONES, type ContractTone, DEBUG_TONES, type DebugTone, FIND_COLORS, FIND_CONTRAST, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
+import { CONTRACT_TONES, type ContractTone, DEBUG_TONES, type DebugTone, FIND_COLORS, FIND_CONTRAST, NOTICE_TONES, type NoticeKind, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
 
 const hexOf = ([l, c, h]: Oklch) => oklch(l, c, h);
@@ -182,6 +182,14 @@ export interface ThemeColors {
   debugLogpoint?: string;
   /** Debugger: where the code is paused. */
   debugPaused?: string;
+  /** Notifications: something was done. */
+  noticeDone?: string;
+  /** Notifications: something to know. Unset: the accent. */
+  noticeInfo?: string;
+  /** Notifications: something in the way, or to do first. */
+  noticeWarning?: string;
+  /** Notifications: something failed (the card's background and border too). */
+  noticeFailed?: string;
   /** Interface: what Find found in a view (drawn see-through). */
   findMatch?: string;
   /** Interface: the match Find is at. */
@@ -246,6 +254,10 @@ export type ContractColorKey = (typeof CONTRACT_COLOR_KEYS)[number];
 export const DEBUG_COLOR_KEYS = ["debugBreakpoint", "debugLogpoint", "debugPaused"] as const satisfies readonly (keyof ThemeColors)[];
 export type DebugColorKey = (typeof DEBUG_COLOR_KEYS)[number];
 
+/** The optional seeds of the notifications' kinds (default: NOTICE_TONES, and the accent for information). */
+export const NOTICE_COLOR_KEYS = ["noticeDone", "noticeInfo", "noticeWarning", "noticeFailed"] as const satisfies readonly (keyof ThemeColors)[];
+export type NoticeColorKey = (typeof NOTICE_COLOR_KEYS)[number];
+
 /** The optional seeds of Find's highlights in a view (Interface group; default: FIND_COLORS). */
 export const FIND_COLOR_KEYS = ["findMatch", "findCurrent"] as const satisfies readonly (keyof ThemeColors)[];
 export type FindColorKey = (typeof FIND_COLOR_KEYS)[number];
@@ -259,14 +271,14 @@ export const SHAPE_COLOR_KEYS = ["edgeTop", "edgeCut", "filled"] as const satisf
 export type ShapeColorKey = (typeof SHAPE_COLOR_KEYS)[number];
 
 /** Every optional seed: the accent, the shapes', the issue trackers', the Changes group's, the Git log's, the tests' and coverage's, Live preview's (a theme without one keeps that part's default look). */
-export const OPTIONAL_COLOR_KEYS = [...ACCENT_COLOR_KEYS, ...SHAPE_COLOR_KEYS, ...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS, ...CONTRACT_COLOR_KEYS, ...DEBUG_COLOR_KEYS, ...FIND_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
+export const OPTIONAL_COLOR_KEYS = [...ACCENT_COLOR_KEYS, ...SHAPE_COLOR_KEYS, ...CODE_COLOR_KEYS, ...EDITOR_COLOR_KEYS, ...ISSUE_COLOR_KEYS, "diffBase", ...GRAPH_LANE_KEYS, ...BLAME_AGE_KEYS, ...TEST_COLOR_KEYS, ...COVERAGE_COLOR_KEYS, ...COVERAGE_DELTA_KEYS, ...PREVIEW_COLOR_KEYS, ...PROJECT_COLOR_KEYS, ...HTTP_COLOR_KEYS, ...CONTRACT_COLOR_KEYS, ...DEBUG_COLOR_KEYS, ...NOTICE_COLOR_KEYS, ...FIND_COLOR_KEYS] as const satisfies readonly (keyof ThemeColors)[];
 export type OptionalColorKey = (typeof OPTIONAL_COLOR_KEYS)[number];
 export const isOptionalColorKey = (k: string): k is OptionalColorKey => (OPTIONAL_COLOR_KEYS as readonly string[]).includes(k);
 
-export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects" | "API calls" | "Contracts" | "Debugger";
+export type ThemeColorGroup = "Interface" | "Code" | "Changes" | "Git log" | "Issue trackers" | "Tests & coverage" | "Live preview" | "Projects" | "API calls" | "Contracts" | "Debugger" | "Notifications";
 
 /** The editor's groups, in order. */
-export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts", "Debugger"];
+export const THEME_COLOR_GROUPS: readonly ThemeColorGroup[] = ["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts", "Debugger", "Notifications"];
 
 /** What each seed is called in the theme editor, by group (THEME_COLOR_GROUPS). */
 export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group: ThemeColorGroup }[] = [
@@ -338,6 +350,10 @@ export const THEME_COLOR_FIELDS: { key: keyof ThemeColors; label: string; group:
   { key: "debugBreakpoint", label: "Breakpoint", group: "Debugger" },
   { key: "debugLogpoint", label: "Logpoint", group: "Debugger" },
   { key: "debugPaused", label: "Paused here", group: "Debugger" },
+  { key: "noticeDone", label: "Done", group: "Notifications" },
+  { key: "noticeInfo", label: "Information", group: "Notifications" },
+  { key: "noticeWarning", label: "Warning", group: "Notifications" },
+  { key: "noticeFailed", label: "Failed", group: "Notifications" },
   { key: "findMatch", label: "Found text", group: "Interface" },
   { key: "findCurrent", label: "Found text, the current one", group: "Interface" },
 ];
@@ -750,6 +766,20 @@ export function debugTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<st
   return out;
 }
 
+const NOTICE_TOKEN: Record<NoticeColorKey, NoticeKind> = { noticeDone: "done", noticeInfo: "info", noticeWarning: "warning", noticeFailed: "failed" };
+
+/** What a Notifications seed looks like when a theme doesn't set it (theme.ts `notice.*`). */
+export function noticeDefaults(theme: Pick<AppTheme, "mode" | "colors">): Record<NoticeColorKey, string> {
+  const t = NOTICE_TONES[theme.mode];
+  return { noticeDone: hexOf(t.done), noticeInfo: theme.colors.accent ?? SELECTION_BLUE[theme.mode], noticeWarning: hexOf(t.warning), noticeFailed: hexOf(t.failed) };
+}
+
+/** The Notifications tokens a theme sets (only for the seeds it has): the icon's colour, which a failure's card is tinted with too, kept visible on the background (≥ 3 : 1). */
+export function noticeTokens(theme: Pick<AppTheme, "colors">): Record<string, string> {
+  const c = theme.colors;
+  return Object.fromEntries(NOTICE_COLOR_KEYS.flatMap((k) => (c[k] ? [[`notice.${NOTICE_TOKEN[k]}.solid`, ensureContrast(c[k], c.background, 3, c.text)]] : [])));
+}
+
 /** Find's tokens a theme sets (only for the seeds it has): the highlights, and the current match's text (white or near-black, whichever reads). */
 export function findTokens(theme: Pick<AppTheme, "colors">): Record<string, string> {
   const { findMatch, findCurrent } = theme.colors;
@@ -785,7 +815,7 @@ export function shapeTokens(theme: Pick<AppTheme, "colors">): Record<string, str
 /** The default of any optional seed (the editor's swatch when a theme doesn't set it). */
 export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exact"> & { id?: string }): Record<OptionalColorKey, string> {
   const lanes = Object.fromEntries(GRAPH_LANE_KEYS.map((k, i) => [k, GRAPH_LANES[theme.mode][i]!])) as Record<(typeof GRAPH_LANE_KEYS)[number], string>;
-  return { accent: SELECTION_BLUE[theme.mode], ...shapeDefaults(theme), ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme), ...contractDefaults(theme), ...debugDefaults(theme), ...FIND_COLORS };
+  return { accent: SELECTION_BLUE[theme.mode], ...shapeDefaults(theme), ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme), ...contractDefaults(theme), ...debugDefaults(theme), ...noticeDefaults(theme), ...FIND_COLORS };
 }
 
 /** The interface's shapes: square, round, or the logo's cut corners (shapes.css, tabs.css). */
@@ -994,7 +1024,7 @@ export function accentTokens(theme: Pick<AppTheme, "mode" | "colors">): Record<s
 /** A theme's CSS variables (none for an exact one). */
 export function themeVariables(theme: AppTheme): Record<string, string> {
   if (theme.exact) return {};
-  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...shapeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme), ...contractTokens(theme), ...debugTokens(theme), ...findTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
+  return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...shapeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme), ...contractTokens(theme), ...debugTokens(theme), ...noticeTokens(theme), ...findTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
 /** What a theme does badly, worst first: text that doesn't read on its ground. */

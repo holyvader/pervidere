@@ -29,7 +29,7 @@ export const askingFile = (f: PackageFolder, c: PackageChange) => {
 };
 export function openAsking(f: PackageFolder, c: PackageChange) {
   const file = askingFile(f, c);
-  if (file.startsWith("../")) return useExplorer.getState().notify(`${file} is outside the project`);
+  if (file.startsWith("../")) return useExplorer.getState().notify(`${file} is outside the project`, "warning");
   if (!c.line) return openPlainFile(file);
   showCode();
   openCode({ file, line: c.line });

@@ -85,7 +85,7 @@ function flushHeld() {
     held = undefined;
   } else if (t === "show") {
     pluginNotice = held.text;
-    useExplorer.getState().notify(held.text);
+    useExplorer.getState().notify(held.text, "info");
     held = undefined;
   } else heldTimer = setTimeout(flushHeld, 300);
 }
@@ -102,7 +102,7 @@ function pluginNotify(info: PluginInfo, message: string) {
 
 /** The app's own notice about plugins (D9): never held, with "Open plugins". */
 export const openPluginsPage = () => useExplorer.getState().setSettingsOpen(true, "Plugins");
-const appNotify = (message: string) => useExplorer.getState().notify(message, { label: "Open plugins", run: openPluginsPage });
+const appNotify = (message: string) => useExplorer.getState().notify(message, "warning", { label: "Open plugins", run: openPluginsPage });
 
 const statusApplied = new Map<string, number>();
 const statusTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -181,7 +181,7 @@ async function start(info: PluginInfo) {
       registered,
       setStatus: (id, text) => setStatus(`${info.id}/${id}`, text),
       notify: (msg) => pluginNotify(info, msg),
-      appNotice: (msg) => useExplorer.getState().notify(msg),
+      appNotice: (msg) => useExplorer.getState().notify(msg, "warning"),
       watch: () => {
         watching.add(info.id);
         editorChanged();

@@ -55,7 +55,7 @@ function useNewRequests() {
       if (!again || !currentEngine()) return;
       const fresh = newRequests(was.work, work);
       const n = fresh.reduce((sum, w) => sum + Math.max(1, w.ways.length), 0);
-      if (n) useExplorer.getState().notify(`${n === 1 ? "A new request ends" : `${n} new requests end`} in a shared client: the code doesn't tell what ${n === 1 ? "it is" : "they are"}`, { label: `Connect ${n === 1 ? "it" : "them"}…`, run: () => connectRequests(fresh, "New since the project was read last") });
+      if (n) useExplorer.getState().notify(`${n === 1 ? "A new request ends" : `${n} new requests end`} in a shared client: the code doesn't tell what ${n === 1 ? "it is" : "they are"}`, "info", { label: `Connect ${n === 1 ? "it" : "them"}…`, run: () => connectRequests(fresh, "New since the project was read last") });
     }, 400);
     return () => {
       stop.abort();

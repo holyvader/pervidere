@@ -33,7 +33,7 @@ export const useContractsDraft = create<DraftStore>(() => ({ open: false, dir: "
 
 const rootNow = () => useExplorer.getState().snapshot?.rootDir;
 const post = <T>(sub: string, body: Record<string, unknown> = {}) => getJson<T>(`/api/contracts/draft${sub}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: rootNow(), ...body }) });
-const say = (e: unknown) => useExplorer.getState().notify((e as Error).message);
+const say = (e: unknown) => useExplorer.getState().notify((e as Error).message, "failed");
 
 const POLL_MS = 700;
 let timer: ReturnType<typeof setTimeout> | undefined;
@@ -48,7 +48,7 @@ export async function followDraft(): Promise<void> {
     if (rootNow() !== root) return;
     const s = useContractsDraft.getState();
     if (s.busy) return;
-    if (working && draft?.state === "ready" && !s.open) useExplorer.getState().notify(`${draft.files.length === 1 ? "A contract is" : `${draft.files.length} contracts are`} written: look at them in Contracts`);
+    if (working && draft?.state === "ready" && !s.open) useExplorer.getState().notify(`${draft.files.length === 1 ? "A contract is" : `${draft.files.length} contracts are`} written: look at them in Contracts`, "done");
     working = draft?.state === "working";
     useContractsDraft.setState({ root, draft, ...(draft?.id !== s.draft?.id ? { off: [] } : {}) });
   } catch {
@@ -114,7 +114,7 @@ export const saveDraft = () =>
     const files = draft.files.map((f) => f.file).filter((f) => !off.includes(f));
     if (!files.length) return;
     const { saved, left } = await post<{ saved: string[]; left: string[] }>("/save", { id: draft.id, files });
-    if (left.length) useExplorer.getState().notify(`Not saved: ${left.join("; ")}`);
+    if (left.length) useExplorer.getState().notify(`Not saved: ${left.join("; ")}`, "failed");
     else useContractsDraft.setState({ open: false, draft: undefined, off: [], words: "" });
     await loadContracts();
     const first = saved[0];

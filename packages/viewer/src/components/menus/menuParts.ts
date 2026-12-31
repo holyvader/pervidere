@@ -20,10 +20,9 @@ export function groups(...gs: (MenuEntry[] | undefined | null | false)[]): MenuE
   return out;
 }
 
-/** Copies text, and says so. */
+/** Copies text. Says so only when it didn't work (LOOK-R46). */
 export function copyText(text: string, what: string) {
   void windowInUse()
     .navigator.clipboard?.writeText(text)
-    .then(() => useExplorer.getState().notify(`Copied ${what}`))
-    .catch(() => useExplorer.getState().notify(`Couldn't copy ${what}`));
+    .catch(() => useExplorer.getState().notify(`Couldn't copy ${what}`, "failed"));
 }

@@ -1,4 +1,5 @@
 import { MOTION } from "@pervidere/design-system/motion";
+import type { NoticeKind } from "@pervidere/design-system";
 import type { Snapshot } from "@pervidere/schema";
 import { useMemo } from "react";
 import { create } from "zustand";
@@ -14,6 +15,8 @@ import { ALL_GROUPS, type EdgeGroup, type EdgeKinds, type EnabledGroups, type Gr
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { clampPanelWidth, columnsOf, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
+
+export type { NoticeKind } from "@pervidere/design-system";
 
 /** Expansions adding more than this ask for confirmation first (Settings: `confirmAbove`). */
 export const LARGE_EXPANSION = 150;
@@ -150,8 +153,10 @@ interface ExplorerState {
    * `showNodeCode` in lib/codeEditor.ts.)
    */
   codeView?: { stack: { id: string }[]; at: number };
-  /** A short message over the canvas (e.g. a page couldn't be opened); clears itself. */
+  /** A short message at the bottom of the main area (e.g. a page couldn't be opened); clears itself. Names in `backticks` are drawn as code. */
   notice?: string;
+  /** Done, information, a warning or a failure: its icon, and a failure's red card. */
+  noticeKind?: NoticeKind;
   /** The notice's one action (D9: the app's plugin notices' "Open plugins"). */
   noticeAction?: { label: string; run: () => void };
   /** The details sidebar's width (px), kept between visits. */
@@ -334,7 +339,8 @@ interface ExplorerState {
   setDetailsOpen: (open: boolean) => void;
   inspect: (id: string | undefined) => void;
   setTreeWidth: (width: number) => void;
-  notify: (message: string | undefined, action?: { label: string; run: () => void }) => void;
+  /** Says something for a few seconds (NoticeCard): what kind of thing it is, and one action at most. Without a message, closes what is said. */
+  notify: { (message: undefined): void; (message: string, kind: NoticeKind, action?: { label: string; run: () => void }): void };
   setFolders: (on: boolean) => void;
   relayout: () => void;
   /** Sets the layout mode and lays the diagram out again with it. */
@@ -615,7 +621,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const all = changesToShow(s.snapshot, Number.MAX_SAFE_INTEGER);
       const ids = all.length > s.confirmAbove ? changesToShow(s.snapshot, s.confirmAbove) : all;
       get().addNodes(ids, { fit: true });
-      if (ids.length < all.length) get().notify(`Showing ${ids.length} of ${all.length} changed elements. "Show on canvas" in the Changes panel adds the rest.`);
+      if (ids.length < all.length) get().notify(`Showing ${ids.length} of ${all.length} changed elements. "Show on canvas" in the Changes panel adds the rest.`, "info");
     },
 
     updateSnapshot: (snapshot, name) => {
@@ -657,7 +663,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       redraw({ snapshot, snapshotName: name, index, visible, selection, selectedId, ...(follow && touched.length && !s.focusId ? { fitIds: touched } : {}) }, added[0] ?? null);
       // what's left out is said once per turn, at its end (D9); outside a turn, now
       if (followTurnFresh) for (const id of toAdd) followTurnFresh.add(id);
-      else if (added.length < toAdd.length) get().notify(followNotice(toAdd.length, added.length));
+      else if (added.length < toAdd.length) get().notify(followNotice(toAdd.length, added.length), "info");
     },
 
     followTurn: (phase) => {
@@ -669,7 +675,7 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       const known = [...fresh].filter((id) => isKnown(s.snapshot, id));
       const shown = new Set(s.visible);
       const on = known.filter((id) => shown.has(id)).length;
-      if (on < known.length) get().notify(followNotice(known.length, on));
+      if (on < known.length) get().notify(followNotice(known.length, on), "info");
     },
 
     setScan: (scan) => set({ scan }),
@@ -849,9 +855,9 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       redraw({ enabled }, null);
     },
 
-    notify: (message, action) => {
+    notify: (message: string | undefined, kind?: NoticeKind, action?: { label: string; run: () => void }) => {
       clearTimeout(noticeTimer);
-      set({ notice: message, noticeAction: message ? action : undefined });
+      set({ notice: message, noticeKind: message ? kind : undefined, noticeAction: message ? action : undefined });
       if (message) noticeTimer = setTimeout(() => set({ notice: undefined }), 7000);
     },
 

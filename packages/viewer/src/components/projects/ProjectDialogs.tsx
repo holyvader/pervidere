@@ -53,7 +53,7 @@ function NewWorktreeDialog({ ask }: { ask: NewWorktreeAsk }) {
     const r = await createWorktree(ask.dir, name, { base: base.trim() || undefined, issue });
     setBusy(false);
     if (r.error || !r.dir) return setError(r.error ?? "Couldn't create the worktree");
-    useExplorer.getState().notify(`Made a worktree on ${name}`);
+    useExplorer.getState().notify(`Made a worktree on \`${name}\``, "done");
     close(true, { dir: r.dir, branch: name });
     refreshNow();
     await openRow({ dir: r.dir, state: "closed" });

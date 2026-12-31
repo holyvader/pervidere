@@ -14,7 +14,7 @@ function flush() {
       localStorage.setItem(key, JSON.stringify(draft));
       pending.delete(key);
     } catch {
-      if (!warned) void import("../store.ts").then(({ useExplorer }) => useExplorer.getState().notify("Draft storage unavailable or full. Save your changes before leaving."));
+      if (!warned) void import("../store.ts").then(({ useExplorer }) => useExplorer.getState().notify("Draft storage unavailable or full. Save your changes before leaving.", "warning"));
       warned = true;
     }
   }

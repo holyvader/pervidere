@@ -50,3 +50,5 @@ LOOK-R42 with any diagram colours the theme's accent is on the selected tab, the
   tags: settings
 LOOK-R43 the theme's shape, Simple, Round or Cut, is on tabs, switches, buttons, fields, messages and dialogs alike: Simple is square, Round rounds a tab's two top corners only; hexagons and the diagram's cards keep their form
 LOOK-R44 a selected tab never touches the top of its bar: every boxed tab starts 3px under it, in every theme and shape
+LOOK-R45 the app's messages are one card at the bottom middle of the main area in every view, in the theme's own colours and shape: an icon in the kind's colour says done, information, warning or failed, a failure's whole card is tinted with a line on top, and those colours are the theme's to set
+LOOK-R46 a copy that worked says nothing; one that didn't says so

@@ -194,10 +194,10 @@ export async function startCloneNow(): Promise<void> {
     const { then } = useClone.getState();
     useClone.setState({ job: undefined, open: false, then: undefined, selected: undefined, url: "", folderName: "", nameTouched: false });
     if (then) {
-      useExplorer.getState().notify(`Cloned ${s.folderName.trim()}`);
+      useExplorer.getState().notify(`Cloned ${s.folderName.trim()}`, "done");
       return then(done);
     }
-    useExplorer.getState().notify(`Cloned ${s.folderName.trim()}: opening it`);
+    useExplorer.getState().notify(`Cloned ${s.folderName.trim()}: opening it`, "done");
     markCloned(done);
     await read(done, {});
     return;

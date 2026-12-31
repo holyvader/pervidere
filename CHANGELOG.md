@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.180
+- Better: Messages at the bottom of the window follow your theme's colours and shape (#302)
+  The icon says whether something was done, is worth knowing, needs care or failed; a failure's whole card is red.
+  The four colours are yours to set in the theme editor, under Notifications. Right-click a message to copy it.
+  Copying something no longer shows a message, unless it didn't work.
+
 ## 0.8.179
 - Fixed: A new worktree of a trusted project no longer asks if you trust it (#301)
   It follows its project from New worktree, from a ticket and from a chat, also when their assistant files differ.

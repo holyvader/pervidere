@@ -145,7 +145,7 @@ async function lookInRange(at: string, after: "commit" | "push", range: NonNulla
   try {
     found(at, await rangeFiles(at, range, rules));
   } catch (e) {
-    if (at === root) useExplorer.getState().notify(`Couldn't look for a flow's files in the ${after}: ${(e as Error).message}`);
+    if (at === root) useExplorer.getState().notify(`Couldn't look for a flow's files in the ${after}: ${(e as Error).message}`, "failed");
   }
 }
 /** What an assistant's turn, a commit or a push did that flows wait for: one event for each step it is about. */
@@ -249,7 +249,7 @@ async function drain() {
       const scope = l.scope ?? "project";
       if ((await flowDigest(l.graph)) !== useFlowTriggers.getState().on[id]) {
         turnFlowOff(at, scope, l.name);
-        useExplorer.getState().notify(`The flow ${shownName(l.graph)} changed since you turned it on, so it didn't run. Look at it and turn it on again.`);
+        useExplorer.getState().notify(`The flow ${shownName(l.graph)} changed since you turned it on, so it didn't run. Look at it and turn it on again.`, "warning");
         continue;
       }
       const event = await toldNow(at, id, first, l.graph);
@@ -259,7 +259,7 @@ async function drain() {
       await startRun(at, l.graph, scope, useFlowRuns.getState().place[id] ?? "project", event);
       if (strikesOf(runsOf(at), l.name, scope, useFlowTriggers.getState().times[id]?.on ?? 0) >= STRIKES) {
         turnFlowOff(at, scope, l.name);
-        useExplorer.getState().notify(`The flow ${shownName(l.graph)} failed ${STRIKES} times in a row, so it's off now. Its runs are in Flows.`);
+        useExplorer.getState().notify(`The flow ${shownName(l.graph)} failed ${STRIKES} times in a row, so it's off now. Its runs are in Flows.`, "failed");
       }
     }
   } finally {

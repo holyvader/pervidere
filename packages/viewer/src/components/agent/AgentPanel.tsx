@@ -845,7 +845,7 @@ export function Composer({ lite }: { lite?: { small: boolean; tail: ReactNode } 
   const pickSlash = (it: SlashItem, write = false) => {
     if (!slash) return;
     if (it.ask) {
-      if (it.ask === "ask" && root) void useMcp.getState().ask(root).then((e) => e && useExplorer.getState().notify(e));
+      if (it.ask === "ask" && root) void useMcp.getState().ask(root).then((e) => e && useExplorer.getState().notify(e, "failed"));
       return;
     }
     const name = slashName(it);

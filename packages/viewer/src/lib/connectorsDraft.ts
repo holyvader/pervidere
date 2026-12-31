@@ -90,7 +90,7 @@ export async function followConnect(): Promise<void> {
     // said once for each set of proposals: when the assistant ends, or when the project is opened again and they wait
     if (draft?.state === "ready" && draft.proposals.length && !s.open && !said.has(draft.id)) {
       const n = draft.proposals.length;
-      useExplorer.getState().notify(working ? `${n === 1 ? "A request is" : `${n} requests are`} told: nothing is kept until you review them` : `${n === 1 ? "A proposal for a request waits" : `Proposals for ${n} requests wait`} for your review`, { label: "Review", run: () => useConnect.setState({ open: true }) });
+      useExplorer.getState().notify(working ? `${n === 1 ? "A request is" : `${n} requests are`} told: nothing is kept until you review them` : `${n === 1 ? "A proposal for a request waits" : `Proposals for ${n} requests wait`} for your review`, "info", { label: "Review", run: () => useConnect.setState({ open: true }) });
     }
     if (draft?.state === "ready") said.add(draft.id);
     working = draft?.state === "working";

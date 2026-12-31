@@ -232,7 +232,7 @@ export function ScriptsConsole() {
           const clear = current && view ? () => clearLog(current) : undefined;
           const onLink = (file: string, line: number, col?: number) => {
             const rel = scriptLinkFile(file, info?.dir, useExplorer.getState().snapshot?.rootDir);
-            if (!rel) return useExplorer.getState().notify(`${file} is outside the project: the Code view opens the project's own files`);
+            if (!rel) return useExplorer.getState().notify(`${file} is outside the project: the Code view opens the project's own files`, "warning");
             openInCode(rel, line, col);
           };
           const empty = view ? "…" : current ? (isInstall(current) ? "Installs this folder's dependencies. Press ▶ to run it." : `Not run yet. Press ▶ to run "${current}".`) : "";

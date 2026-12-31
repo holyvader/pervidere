@@ -99,9 +99,8 @@ async function copyImage(url: string) {
     const blob = await fetch(url).then((r) => r.blob());
     const png = blob.type === "image/png" ? blob : await toPng(blob);
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-    useExplorer.getState().notify("Copied the image");
   } catch {
-    useExplorer.getState().notify("Couldn't copy the image");
+    useExplorer.getState().notify("Couldn't copy the image", "failed");
   }
 }
 

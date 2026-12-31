@@ -13,7 +13,7 @@ export function runAppCommand({ command, args }: { command: SlashCommand; args: 
   switch (command.name) {
     case "clear":
       if (busy) {
-        x.notify(`${aiName()} is still working: stop it first, then /clear`);
+        x.notify(`${aiName()} is still working: stop it first, then /clear`, "warning");
         return { keep: true };
       }
       a.reset();
@@ -21,11 +21,11 @@ export function runAppCommand({ command, args }: { command: SlashCommand; args: 
     case "model": {
       const name = args.toLowerCase();
       if (name !== "default" && !MODEL_CHOICES.includes(name)) {
-        x.notify(`${args ? `No model "${args}". ` : `Model: ${a.modelChoice || "default"}. `}Write /model and one of: default, ${MODEL_CHOICES.join(", ")}`);
+        x.notify(`${args ? `No model "${args}". ` : `Model: ${a.modelChoice || "default"}. `}Write /model and one of: default, ${MODEL_CHOICES.join(", ")}`, args ? "warning" : "info");
         return { keep: !!args };
       }
       a.setModelChoice(name === "default" ? "" : name);
-      x.notify(`Model from the next message: ${name}`);
+      x.notify(`Model from the next message: ${name}`, "done");
       break;
     }
     case "resume":

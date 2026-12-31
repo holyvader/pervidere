@@ -196,5 +196,5 @@ export async function queuedToWorktree(id: string) {
   if (!error) return;
   // back where it was
   threadHooks.update(key.root, key.thread, (s) => ({ queue: [q, ...(s.queue ?? [])] }));
-  useExplorer.getState().notify(error);
+  useExplorer.getState().notify(error, "failed");
 }

@@ -46,7 +46,7 @@ export async function pickEndpoint(root: string, a: Answer, method: string, e: E
       return { ...rest, ...(Object.keys(next).length ? { picks: next } : {}) };
     }),
   );
-  if (error) useExplorer.getState().notify(error);
+  if (error) useExplorer.getState().notify(error, "failed");
 }
 
 /** What the call tree knows of a request the code doesn't tell, or a connector tells (CallRow's api row). */
@@ -65,12 +65,12 @@ export function setConnector(where: At, told: Told) {
 }
 const changeConnectors = async (where: Pick<At, "root" | "snapshot">, change: (list: Connector[]) => Connector[]) => {
   const error = await saveConnectors(where.root, change, where.snapshot);
-  if (error) useExplorer.getState().notify(error);
+  if (error) useExplorer.getState().notify(error, "failed");
 };
 /** Opens a line a connector rests on, in Code. */
 export function showProof(proof: Pick<ConnectorProof, "file" | "line">, s = useExplorer.getState().snapshot) {
   const n = s && Object.values(s.nodes).find((x) => x.filePath === proof.file && x.kind === "module");
-  if (!n) return useExplorer.getState().notify(`${proof.file} isn't in the project as it was read`);
+  if (!n) return useExplorer.getState().notify(`${proof.file} isn't in the project as it was read`, "warning");
   closeConnect();
   showNodeCode(n.id, proof.line);
 }

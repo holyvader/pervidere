@@ -109,6 +109,16 @@ export const DEBUG_TONES: Record<"light" | "dark", Record<DebugTone, { solid: Ok
   dark: { breakpoint: { ...previewTone(23, true), solid: [0.626, 0.193, 23] }, logpoint: { ...previewTone(346, true), solid: [0.617, 0.208, 346] }, paused: { ...previewTone(73, true), solid: [0.784, 0.159, 73] } },
 };
 
+/**
+ * Notifications (NoticeCard): done (green 150), a warning (amber 75), a failure (red 25). Information is the
+ * accent. Light then dark.
+ */
+export type NoticeKind = "done" | "info" | "warning" | "failed";
+export const NOTICE_TONES: Record<"light" | "dark", Record<Exclude<NoticeKind, "info">, Oklch>> = {
+  light: { done: previewTone(150, false).solid, warning: previewTone(75, false).solid, failed: previewTone(25, false).solid },
+  dark: { done: previewTone(150, true).solid, warning: previewTone(75, true).solid, failed: previewTone(25, true).solid },
+};
+
 /** Find in a view: every match (yellow, drawn see-through) and the current one (orange, with dark text), in both modes. */
 export const FIND_COLORS = { findMatch: "#facc15", findCurrent: "#f97316" } as const;
 export const FIND_CONTRAST = "#0e1015";

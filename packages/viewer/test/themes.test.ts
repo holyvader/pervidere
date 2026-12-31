@@ -679,8 +679,8 @@ describe("test colours (Tests & coverage)", () => {
   });
 
   test("the group: Passed, Failed, Skipped & todo, Running, after Changes and Issue trackers, all optional", () => {
-    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts", "Debugger"]);
-    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.SHAPE_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS, ...themes.CONTRACT_COLOR_KEYS, ...themes.DEBUG_COLOR_KEYS, ...themes.FIND_COLOR_KEYS]);
+    expect(themes.THEME_COLOR_GROUPS).toEqual(["Interface", "Code", "Changes", "Git log", "Issue trackers", "Tests & coverage", "Live preview", "Projects", "API calls", "Contracts", "Debugger", "Notifications"]);
+    expect(themes.OPTIONAL_COLOR_KEYS).toEqual([...themes.ACCENT_COLOR_KEYS, ...themes.SHAPE_COLOR_KEYS, ...themes.CODE_COLOR_KEYS, ...themes.EDITOR_COLOR_KEYS, ...themes.ISSUE_COLOR_KEYS, "diffBase", ...themes.GRAPH_LANE_KEYS, ...themes.BLAME_AGE_KEYS, ...themes.TEST_COLOR_KEYS, ...themes.COVERAGE_COLOR_KEYS, ...themes.COVERAGE_DELTA_KEYS, ...themes.PREVIEW_COLOR_KEYS, ...themes.PROJECT_COLOR_KEYS, ...themes.HTTP_COLOR_KEYS, ...themes.CONTRACT_COLOR_KEYS, ...themes.DEBUG_COLOR_KEYS, ...themes.NOTICE_COLOR_KEYS, ...themes.FIND_COLOR_KEYS]);
     expect(themes.isOptionalColorKey("diffBase")).toBe(true);
     expect(Object.keys(themes.optionalDefaults(themes.BUILT_IN_THEMES[0]!)).sort()).toEqual([...themes.OPTIONAL_COLOR_KEYS].sort());
     const fields = themes.THEME_COLOR_FIELDS.filter((f) => f.group === "Tests & coverage");

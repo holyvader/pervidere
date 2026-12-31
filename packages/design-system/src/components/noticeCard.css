@@ -1,0 +1,17 @@
+/* A message of the app (NoticeCard.tsx): the theme's own surface and shape; the kind's colour is on the icon, and a failure tints its card. */
+.pv-notice { --cut: 14px; --kind: var(--chakra-colors-notice-info-solid); position: relative; box-sizing: border-box; display: flex; align-items: center; gap: 10px; min-width: 0; min-height: 40px; padding: 8px 8px 8px 14px; border: 1px solid var(--chakra-colors-border-emphasized); background: var(--chakra-colors-bg-panel); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.25); color: var(--chakra-colors-fg); font-size: var(--pv-text-note); line-height: 1.45; }
+.dark .pv-notice { background: var(--chakra-colors-bg-muted); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.5); }
+.pv-notice[data-kind="done"] { --kind: var(--chakra-colors-notice-done-solid); }
+.pv-notice[data-kind="warning"] { --kind: var(--chakra-colors-notice-warning-solid); }
+.pv-notice[data-kind="failed"] { --kind: var(--chakra-colors-notice-failed-solid); border-color: color-mix(in srgb, var(--kind) 50%, var(--chakra-colors-panel-bg)); background: color-mix(in srgb, var(--kind) 20%, var(--chakra-colors-panel-bg)); }
+/* dark: a deep red, since light red over a green or teal panel goes grey */
+.dark .pv-notice[data-kind="failed"] { background: color-mix(in srgb, color-mix(in srgb, var(--kind) 35%, black) 75%, var(--chakra-colors-panel-bg)); }
+/* the failure's line on top, as a selected tab has: down the cut in Cut, straight in the other shapes */
+.pv-notice[data-kind="failed"]::before { content: ""; position: absolute; inset: -1px; pointer-events: none; background: var(--kind); clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut-h), 100% calc(var(--cut-h) + 3.4px), calc(100% - var(--cut) - 0.8px) 3px, 0 3px); }
+html[data-shape] .pv-notice[data-kind="failed"]::before { clip-path: none; background: none; border: 0 solid transparent; border-top: 2px solid var(--kind); border-radius: inherit; }
+.pv-notice__icon { flex: none; color: var(--kind); }
+.pv-notice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pv-notice__text code { font-family: var(--chakra-fonts-mono); font-size: 0.96em; }
+.pv-notice__action { all: unset; flex: none; padding: 3px 6px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-accent-fg); font-weight: 600; white-space: nowrap; cursor: pointer; }
+.pv-notice__action:hover { background: var(--chakra-colors-bg-emphasized); }
+.pv-notice__action:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }

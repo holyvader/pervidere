@@ -252,7 +252,7 @@ export async function undoEdit(e: ContractEdit, item: string) {
     threadHooks.update(key.root, key.thread, (s) => ({ items: patchEdit(s.items, e.file, { state: "undone" }) }));
     void loadContracts();
   } catch (err) {
-    useExplorer.getState().notify((err as Error).message);
+    useExplorer.getState().notify((err as Error).message, "failed");
   }
 }
 

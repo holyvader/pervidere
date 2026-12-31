@@ -18,7 +18,7 @@ export function turnDebugOn() {
   const d = usePreviewDebug.getState();
   if (d.on) return;
   d.setOn(true);
-  useExplorer.getState().notify(NOTE);
+  useExplorer.getState().notify(NOTE, "info");
 }
 
 /** Shows the component in the details (brought in front), Debug on. */

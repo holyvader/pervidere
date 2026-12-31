@@ -135,7 +135,7 @@ const until = async (fn: () => Promise<unknown>, ms = 8000) => {
   }
   return false;
 };
-const notices = () => page.locator(".chakra-alert__title").allInnerTexts();
+const notices = () => page.locator(".pv-notice__text").allInnerTexts();
 const dialog = () => page.getByRole("dialog", { name: "Settings" });
 const row = (name: string) => dialog().getByRole("listitem", { name });
 async function palette(text: string) {

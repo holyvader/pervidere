@@ -215,7 +215,7 @@ export async function saveBuffer(file: string, text: string, base: string): Prom
     waitingSaves.set(waitKey, { root: s.root, file });
     // (a request lost while the server is fine: again at once)
     void checkServer().then((up) => (up ? saveWaiting() : undefined));
-    if (!told) st.notify(`${baseName(file)} is saved as soon as the app's server answers`);
+    if (!told) st.notify(`${baseName(file)} is saved as soon as the app's server answers`, "warning");
     return false;
   }
   waitingSaves.delete(waitKey);
@@ -225,7 +225,7 @@ export async function saveBuffer(file: string, text: string, base: string): Prom
     return false;
   }
   if (!r.saved) {
-    st.notify(`Couldn't save ${baseName(file)}: ${r.error ?? "unknown error"}`);
+    st.notify(`Couldn't save \`${baseName(file)}\`: ${r.error ?? "unknown error"}`, "failed");
     return false;
   }
   if (useCodeEditor.getState().conflict === file) useCodeEditor.setState({ conflict: undefined });
@@ -386,7 +386,7 @@ export function openCode(at: CodePos, record = true, { preview = false, keepFocu
   const s = useCodeEditor.getState();
   // a tab is a file inside the project, relative to its root (what every /api/code call takes)
   const file = projectFile(s.root ?? useExplorer.getState().snapshot?.rootDir, at.file);
-  if (!file) return void useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`);
+  if (!file) return void useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`, "warning");
   const { shown: _shown, ...plain } = at;
   const pos = file === at.file ? plain : { ...plain, file };
   const from = stepFrom();
@@ -558,7 +558,7 @@ function closeWhere(file: string, keep: (t: string, i: number) => boolean) {
   // tabs with unsaved changes stay open
   const tabs = s.tabs.filter((t, i) => keep(t, i) || s.dirty[t] || s.pinned.includes(t));
   const kept = s.tabs.filter((t, i) => !keep(t, i) && s.dirty[t] && !s.pinned.includes(t)).length;
-  if (kept) useExplorer.getState().notify(`Kept ${kept} ${kept === 1 ? "tab" : "tabs"} with unsaved changes open`);
+  if (kept) useExplorer.getState().notify(`Kept ${kept} ${kept === 1 ? "tab" : "tabs"} with unsaved changes open`, "info");
   const gone = s.tabs.filter((t) => !tabs.includes(t));
   const caret = Object.fromEntries(Object.entries(s.caret).filter(([f]) => tabs.includes(f) || s.other?.tabs.includes(f)));
   const active = s.active && tabs.includes(s.active) ? s.active : tabs.includes(file) ? file : tabs.at(-1);
@@ -919,11 +919,11 @@ export function startRename(pos: CodePos, name: string) {
   const s = useExplorer.getState().snapshot;
   if (!s) return;
   if (Object.keys(useCodeEditor.getState().dirty).length) {
-    useExplorer.getState().notify(`Rename changes files on disk: save your changes first (${MOD_KEY}S)`);
+    useExplorer.getState().notify(`Rename changes files on disk: save your changes first (${MOD_KEY}S)`, "warning");
     return;
   }
   if (!checkerAnswers(s)) {
-    useExplorer.getState().notify("Rename changes files: open the working tree (not a commit or a comparison's base) to rename");
+    useExplorer.getState().notify("Rename changes files: open the working tree (not a commit or a comparison's base) to rename", "warning");
     return;
   }
   useCodeEditor.setState({ rename: { pos, name, to: name } });
@@ -970,7 +970,7 @@ export async function applyRename(to: string) {
     written: s.written + 1,
     caret: caret ? { ...s.caret, [r.pos.file]: { ...caret, name: to, endCol: caret.col !== undefined ? caret.col + to.length : undefined } } : s.caret,
   });
-  st.notify(`Renamed ${r.name} to ${to}: ${plan.applied.places} ${plan.applied.places === 1 ? "place" : "places"} in ${plan.applied.files} ${plan.applied.files === 1 ? "file" : "files"}`);
+  st.notify(`Renamed ${r.name} to ${to}: ${plan.applied.places} ${plan.applied.places === 1 ? "place" : "places"} in ${plan.applied.files} ${plan.applied.files === 1 ? "file" : "files"}`, "done");
   // the snapshot follows: the watcher reads the project again when it's on; else read it here
   if (!st.watchFiles && !isComparison(st.snapshot)) {
     const { read } = await import("./projects.ts");

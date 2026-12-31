@@ -45,7 +45,7 @@ export async function movePreviewOut(): Promise<void> {
     const w = window.open(PREVIEW_PAGE, PREVIEW_NAME, "popup,width=1100,height=800");
     if (!w || !(await loaded(w))) {
       w?.close();
-      return useExplorer.getState().notify("Couldn't open the live preview's window");
+      return useExplorer.getState().notify("Couldn't open the live preview's window", "failed");
     }
     win = w;
     stopLook = mirrorLook(w);

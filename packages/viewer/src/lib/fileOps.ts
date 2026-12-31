@@ -117,8 +117,7 @@ export const useFileClipboard = create<{ items: FileTarget[]; cut: boolean; root
 export function copyFiles(items: FileTarget[], cut = false) {
   if (!items.length) return;
   useFileClipboard.setState({ items, cut, root: openRoot() });
-  const what = itemsName(items);
-  useExplorer.getState().notify(cut ? `Cut ${what}: paste it into a folder` : `Copied ${what}`);
+  if (cut) useExplorer.getState().notify(`Cut ${itemsName(items)}: paste it into a folder`, "info");
 }
 
 /** The other project the clipboard's files are from; undefined when they're the open one's. */
@@ -169,7 +168,7 @@ export async function pasteInto(dir: string, taken: (path: string) => boolean): 
   const from = clipboardFrom();
   if (cut) {
     const unsaved = await unsavedAmong(from ?? s.rootDir, items);
-    if (unsaved.length) return st.notify(`${unsaved.length === 1 ? `${baseName(unsaved[0]!)} has` : `${unsaved.length} of the files have`} unsaved changes: save, then paste again`);
+    if (unsaved.length) return st.notify(`${unsaved.length === 1 ? `${baseName(unsaved[0]!)} has` : `${unsaved.length} of the files have`} unsaved changes: save, then paste again`, "warning");
   }
   const { made, failed } = await each(items, taken, async (t, isTaken) => {
     if (cut && !from && parentOf(t.path) === dir) return {}; // moving it where it is: nothing to do
@@ -182,8 +181,8 @@ export async function pasteInto(dir: string, taken: (path: string) => boolean): 
   // (what couldn't be moved stays cut; something copied meanwhile stays too)
   if (cut && useFileClipboard.getState().items === items) useFileClipboard.setState(failed.length ? { items: failed.map((f) => f.item) } : { items: [], cut: false, root: undefined });
   const done = made.length ? `${cut ? "Moved" : "Pasted"} ${made.length === 1 ? baseName(made[0]!) : `${made.length} items`}${dir ? ` into ${dir}` : ""}` : "";
-  if (failed.length) st.notify(`${done ? `${done}. ` : ""}${failure("paste", failed)}`);
-  else if (done) st.notify(done);
+  if (failed.length) st.notify(`${done ? `${done}. ` : ""}${failure("paste", failed)}`, "failed");
+  else if (done) st.notify(done, "done");
   if (!made.length) return;
   if (cut) gone();
   if (cut && from) await leftProject(from);
@@ -207,8 +206,8 @@ export async function duplicate(items: readonly FileTarget[], taken: (path: stri
     const r = await postFileAction(s.rootDir, "copy", t.path, to);
     return r.ok ? { made: to } : { error: r.error ?? "unknown error" };
   });
-  if (failed.length) st.notify(failure("duplicate", failed));
-  else if (made.length) st.notify(`Created ${made.length === 1 ? baseName(made[0]!) : `${made.length} copies`}`);
+  if (failed.length) st.notify(failure("duplicate", failed), "failed");
+  else if (made.length) st.notify(`Created ${made.length === 1 ? baseName(made[0]!) : `${made.length} copies`}`, "done");
   if (made.length) await changed(s.rootDir);
 }
 
@@ -256,10 +255,10 @@ export async function confirmFileAsk(name = ""): Promise<void> {
   cancelFileAsk();
   if (kind === "rename") {
     closeTabs(s.rootDir, target.path, target.folder, target.folder ? undefined : file);
-    st.notify(`Renamed to ${baseName(file)}`);
+    st.notify(`Renamed to ${baseName(file)}`, "done");
     gone();
   } else {
-    st.notify(`Created ${typed}`);
+    st.notify(`Created ${typed}`, "done");
     if (kind === "new-file") openPlainFile(file);
   }
   await changed(s.rootDir);
@@ -290,7 +289,7 @@ async function deleteAsked(ask: FileAsk, s: Snapshot): Promise<void> {
     st.select(undefined);
   }
   const what = deleted.length === 1 ? baseName(deleted[0]!) : `${deleted.length} items`;
-  st.notify(trashed ? `${what} moved to the Trash` : `${what} deleted`);
+  st.notify(trashed ? `${what} moved to the Trash` : `${what} deleted`, "done");
   gone();
   await changed(s.rootDir);
 }

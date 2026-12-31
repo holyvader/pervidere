@@ -47,7 +47,7 @@ export async function loadBlame(file: string, root = rootNow()): Promise<GitBlam
     next = { phase: "error", error: (e as Error).message };
   }
   set({ data: { ...get().data, [k]: next } });
-  if (next.phase === "error" && get().on[k]) useExplorer.getState().notify(`Couldn't annotate ${file}: ${next.error}`);
+  if (next.phase === "error" && get().on[k]) useExplorer.getState().notify(`Couldn't annotate ${file}: ${next.error}`, "failed");
   return next.phase === "ready" ? next.blame : undefined;
 }
 
@@ -86,7 +86,7 @@ export const closeCommitPopover = () => set({ popover: undefined });
 /** "Show commit for line N": the popover of the line's commit, by the line. */
 export async function showCommitForLine(file: string, line: number, at: { x: number; y: number }) {
   const c = await commitAtLine(file, line);
-  if (!c) return void useExplorer.getState().notify(`No commit found for line ${line}`);
+  if (!c) return void useExplorer.getState().notify(`No commit found for line ${line}`, "info");
   openCommitPopover(file, line, c.sha, at);
 }
 

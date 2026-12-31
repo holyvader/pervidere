@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.179
+- Fixed: A new worktree of a trusted project no longer asks if you trust it (#301)
+  It follows its project from New worktree, from a ticket and from a chat, also when their assistant files differ.
+  Restrict the project and its worktrees are restricted too. You can still restrict one worktree by itself.
+
 ## 0.8.178
 - Fixed: Show diff is there for every file marked as changed, and only for those (#300)
   A file an assistant changed and committed had an M and no Show diff. Now the diff is there, against the chat's start.

@@ -143,7 +143,7 @@ export class WorkspacePolicy {
   /** Trusted folders, each with the folder it was (`inode`). */
   private trusted = new Map<string, string>();
   private branches = new Map<string, string>();
-  /** Worktrees the app made from a project's chat, with the project's assistant files: the project, and the folder as it was made. */
+  /** Worktrees the app made from a project: the project, and the folder as it was made. */
   private made = new Map<string, { from: string; id: string }>();
   constructor(private known: (root: string) => boolean, private owner: (dir: string) => string | undefined = () => undefined, private backend: (dir: string) => boolean = () => false, private store?: string) {
     if (!store) return;
@@ -171,11 +171,17 @@ export class WorkspacePolicy {
     this.branches.set(realpathSync(path), realpathSync(owner));
   }
 
-  /** A worktree just made from a chat of `owner`: with the same assistant files, it is trusted while its project is. */
-  inherit(path: string, owner: string) {
+  /** A worktree the app just made from `project` (New worktree, a ticket, a chat): it is trusted while its project is. */
+  inherit(path: string, project: string) {
     const dir = realpathSync(path);
-    const from = realpathSync(owner);
-    if (!sameDefinitions(projectIdentity(dir), projectIdentity(from))) return;
+    let from = realpathSync(project);
+    from = realpathSync(this.owner(from) ?? from);
+    // made from another worktree: it follows the project they both come from, also once that worktree is removed
+    for (const seen = new Set([dir]); !this.trusted.has(from) && this.made.has(from) && !seen.has(from); ) {
+      seen.add(from);
+      from = this.made.get(from)!.from;
+    }
+    if (from === dir) return;
     this.made.set(dir, { from, id: inode(dir) });
     this.save();
   }

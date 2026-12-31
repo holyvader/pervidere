@@ -199,7 +199,7 @@ test("SEC-9 a folder read as a backend: its code and its review, nothing else", 
   for (const route of ["code/save", "agent", "scripts/run", "git/commit", "git/source"]) expect(policy.check(new URL("http://localhost/api/" + route), "POST", { path: home })?.status).toBe(403);
 });
 
-test("SEC-7 a chat's worktree with its project's assistant files is trusted while the project is", () => {
+test("SEC-7 a worktree the app makes is trusted while its project is, whatever their assistant files", () => {
   const tree = join(tmp, "tree");
   const store = join(tmp, "data/trusted-projects.json");
   put(join(root, "CLAUDE.md"));
@@ -209,11 +209,8 @@ test("SEC-7 a chat's worktree with its project's assistant files is trusted whil
   const run = () => policy.check(new URL("http://localhost/api/agent"), "POST", { path: tree })?.status;
   const review = () => (policy.check(new URL("http://localhost/api/workspace/trust?path=" + encodeURIComponent(tree)), "GET", undefined)?.body as { trusted?: boolean }).trusted;
   trust();
-  // made another way, or with other files: reviewed like any folder
+  // made another way: reviewed like any folder
   expect(run()).toBe(403);
-  policy.inherit(tree, root);
-  expect(run()).toBe(403);
-  put(join(tree, "CLAUDE.md"));
   policy.inherit(tree, root);
   expect(run()).toBeUndefined();
   expect(review()).toBe(true);
@@ -250,6 +247,22 @@ test("SEC-10 the app's own copy follows its project's trust, another branch need
   post("workspace/trust", { trust: false });
   expect(at("git/commit", copy)).toBe(403);
   expect(at("scripts/run", branch)).toBe(403);
+});
+
+test("SEC-7 a worktree made from another one, or from a thread's copy, follows the project, also once that one is gone", () => {
+  const [first, second, copy, third] = ["first", "second", "copy", "third"].map((n) => join(tmp, n)) as [string, string, string, string];
+  for (const d of [first, second, copy, third]) mkdirSync(d);
+  policy = new WorkspacePolicy(() => true, (p) => (p === copy ? root : undefined));
+  const run = (path: string) => policy.check(new URL("http://localhost/api/agent"), "POST", { path })?.status;
+  trust();
+  policy.inherit(first, root);
+  policy.inherit(second, first);
+  policy.inherit(third, copy);
+  rmSync(first, { recursive: true });
+  rmSync(copy, { recursive: true });
+  for (const d of [second, third]) expect(run(d)).toBeUndefined();
+  post("workspace/trust", { trust: false });
+  for (const d of [second, third]) expect(run(d)).toBe(403);
 });
 
 test("SEC-7 another folder at the same path isn't trusted, nor worktrees made from each other", () => {

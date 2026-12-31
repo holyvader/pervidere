@@ -404,7 +404,7 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
             let r: { status: number; body: unknown };
             try {
               r = await gitBranchRequest(url.pathname, req.method, req.headers["content-type"] ?? "", body, threadsCtx);
-              if (url.pathname === "/worktree" && r.status === 200 && (body as { chat?: unknown }).chat !== undefined) policy.inherit((r.body as { dir: string }).dir, (body as { path: string }).path);
+              if (url.pathname === "/worktree" && r.status === 200) policy.inherit((r.body as { dir: string }).dir, (body as { path: string }).path);
             } catch (e) {
               r = { status: 500, body: { error: String((e as Error)?.message ?? e).slice(0, 200) } };
             }

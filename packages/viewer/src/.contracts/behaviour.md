@@ -127,7 +127,7 @@ IDE-64 a new thread is another chat in the folder you have open, never a copy of
   tags: assistants, projects
 IDE-65 a worktree is made for a chat only when you ask for one: the app makes it the way the Projects list does, opens it, goes on there with what the assistant passed on, and marks it in the list
   tags: assistants, projects
-IDE-66 the first message in a chat's new worktree goes at once when the project is trusted and their assistant files are the same; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
+IDE-66 the first message in a chat's new worktree goes at once when the project is trusted; else it waits in sight, with a way to review the folder, and goes by itself once you trust it
   tags: assistants, projects, security
 IDE-67 a flow that runs, in any project, in the chat or outside it, shows in the top bar of every view; once it ended it stays there while its changes wait for you, or until you have seen that it failed
   tags: flows

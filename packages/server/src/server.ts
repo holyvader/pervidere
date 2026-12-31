@@ -600,7 +600,7 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = await gitBranchRequest(path.slice("/api/git".length), req.method, req.headers.get("content-type") ?? "", body, threadsCtx);
-    if (path === "/api/git/worktree" && r.status === 200 && (body as { chat?: unknown }).chat !== undefined) policy.inherit((r.body as { dir: string }).dir, (body as { path: string }).path);
+    if (path === "/api/git/worktree" && r.status === 200) policy.inherit((r.body as { dir: string }).dir, (body as { path: string }).path);
     if (req.method === "POST") log(`git ${path}: ${r.status}`);
     return Response.json(r.body, { status: r.status, headers: { "Cache-Control": "no-store" } });
   }

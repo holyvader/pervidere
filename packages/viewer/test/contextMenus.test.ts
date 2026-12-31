@@ -210,31 +210,31 @@ describe("Claude panel conversation", () => {
 
 describe("flow editor", () => {
   beforeEach(() => {
-    useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+    useLoopEditor.setState({ drafts: {}, history: {}, open: undefined, selected: undefined, several: [] });
     useLoopEditor.getState().openLoop("/p", newLoop("menus"));
   });
   test("a step: Edit, Set as start | Copy name | Remove step", () => {
     const a = useLoopEditor.getState().addStep("agent")!;
     const b = useLoopEditor.getState().addStep("agent")!;
-    expect(labels(stepEntries(b))).toEqual(["Edit", "Set as start", "|", "Copy name", "|", "Remove step"]);
+    expect(labels(stepEntries(b))).toEqual(["Edit", "Set as start", "|", "Copy name", "|", "Ask Claude to change this…", "|", "Remove step"]);
     expect(item(stepEntries(a), "start")!.disabled).toBe(true);
     item(stepEntries(b), "start")!.onSelect();
     expect(currentGraph(useLoopEditor.getState())!.start).toBe(b);
   });
-  test("a group offers Add branch", () => {
+  test("a group: a step more, Ungroup", () => {
     const grp = useLoopEditor.getState().addStep("parallel")!;
-    expect(labels(stepEntries(grp))).toContain("Add branch");
+    expect(labels(stepEntries(grp))).toEqual(["Edit", "Add a step to it", "Ungroup", "|", "Copy name", "|", "Ask Claude to change this…", "|", "Remove group and its steps"]);
   });
-  test("a connection: Taken ▸, Reverse, Remove; the canvas: Add ▸, Arrange, layout, Fit", () => {
+  test("a connection: Taken ▸, Reverse, Remove; the canvas: Add ▸, Select all, Undo, Redo, Arrange ▸, Fit", () => {
     const a = useLoopEditor.getState().addStep("agent")!;
     const b = useLoopEditor.getState().addStep("agent")!;
     useLoopEditor.getState().connect(a, b);
     const edge = currentGraph(useLoopEditor.getState())!.edges[0]!;
     const es = edgeEntries(edge.id);
-    expect(labels(es)).toEqual(["Taken", "|", "Reverse", "|", "Remove connection"]);
+    expect(labels(es)).toEqual(["Edit connection", "Taken", "|", "Reverse", "|", "Remove connection"]);
     item(sub(es, "when"), "when:fail")!.onSelect();
     expect(currentGraph(useLoopEditor.getState())!.edges[0]!.when).toBe("fail");
-    expect(labels(paneEntries(() => {}))).toEqual(["Add", "|", "Arrange", "Lay out top to bottom", "Fit view"]);
+    expect(labels(paneEntries(() => {}))).toEqual(["Add", "|", "Select all", "Undo", "Redo", "|", "Arrange", "Fit view"]);
   });
 });
 

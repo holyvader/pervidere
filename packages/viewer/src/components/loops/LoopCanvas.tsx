@@ -1,10 +1,12 @@
 import { EmptyState, useColorMode } from "@pervidere/design-system";
 import type { LoopGraph } from "@pervidere/schema";
-import { applyNodeChanges, Background, BackgroundVariant, type Connection, MarkerType, type NodeChange, ReactFlow, ReactFlowProvider, useReactFlow } from "@xyflow/react";
+import { applyNodeChanges, Background, BackgroundVariant, type Connection, type NodeChange, ReactFlow, ReactFlowProvider, SelectionMode, useReactFlow } from "@xyflow/react";
 import { useEffect, useMemo, useState } from "react";
 import type { FlowChange } from "../../lib/flowDraft.ts";
-import { useLoopEditor } from "../../lib/loopEditor.ts";
-import { branchesOf, groupOf, groupSize, joinChip, edgeAria, nodeAria, whenWords, startIds } from "../../lib/loopGraph.ts";
+import { rectsOf } from "../../lib/loopEdits.ts";
+import { pickedIds, useLoopEditor } from "../../lib/loopEditor.ts";
+import { routeFlow } from "../../lib/loopRoute.ts";
+import { branchesOf, groupOf, groupSize, joinChip, edgeAria, lineWords, nodeAria, startIds } from "../../lib/loopGraph.ts";
 import { GroupNode, type GroupFlowNode } from "./GroupNode.tsx";
 import { LoopEdge, type LoopFlowEdge } from "./LoopEdge.tsx";
 import { StepNode, type StepFlowNode } from "./StepNode.tsx";
@@ -22,6 +24,10 @@ import { edgeEntries, paneEntries, stepEntries } from "./loopMenu.tsx";
 const nodeTypes = { step: StepNode, parallel: GroupNode };
 type FlowNode = StepFlowNode | GroupFlowNode;
 const edgeTypes = { loop: LoopEdge };
+/** A key held to select one more, or with a drag on the empty canvas everything in a box. */
+const MORE = ["Shift", "Meta", "Control"];
+/** How wide a letter on a line is (11px, the app's font). */
+const CHAR = 5.8;
 const FIT = { padding: 0.15, minZoom: 0.6, maxZoom: 1 };
 
 export interface CanvasInfo {
@@ -43,6 +49,9 @@ interface CanvasProps {
 function Canvas({ graph, info, before, changes }: CanvasProps) {
   const colorMode = useColorMode();
   const selected = useLoopEditor((s) => s.selected);
+  const several = useLoopEditor((s) => s.several);
+  const openEdge = useLoopEditor((s) => s.edge);
+  const picked = useMemo(() => pickedIds({ selected, several }), [selected, several]);
   const { fitView } = useReactFlow();
   const built = useMemo<FlowNode[]>(() => {
     const mark = new Map(changes?.flatMap((c) => (c.step ? [[c.step, c.kind] as const] : [])));
@@ -59,7 +68,7 @@ function Canvas({ graph, info, before, changes }: CanvasProps) {
       ...ghosts,
       // a parent comes before its children (A13); branches are placed by their frame (D4)
       ...[...graph.nodes.filter((n) => !groupOf(graph, n.id)), ...graph.nodes.filter((n) => groupOf(graph, n.id))].map((n): FlowNode => {
-        const common = { id: n.id, position: { x: n.x, y: n.y }, selected: n.id === selected, ariaLabel: `${nodeAria(graph, n)}${mark.has(n.id) ? `, ${mark.get(n.id) === "added" ? "new" : "changed"}` : ""}` };
+        const common = { id: n.id, position: { x: n.x, y: n.y }, selected: picked.includes(n.id), ariaLabel: `${nodeAria(graph, n)}${mark.has(n.id) ? `, ${mark.get(n.id) === "added" ? "new" : "changed"}` : ""}` };
         const problem = info.problems.has(n.id) ? { problem: info.problems.get(n.id) } : {};
         if (n.kind === "parallel") return { ...common, type: "parallel", data: { step: n, chip: joinChip(graph, n), layout: graph.layout, ...groupSize(branchesOf(graph, n.id).length, graph.layout), ...problem, ...said(n.id) } };
         const grp = groupOf(graph, n.id);
@@ -71,38 +80,45 @@ function Canvas({ graph, info, before, changes }: CanvasProps) {
         };
       }),
     ];
-  }, [graph, selected, info, before, changes]);
-  // local nodes keep React Flow's measurements and the drag in progress; re-synced during render
+  }, [graph, picked, info, before, changes]);
+  // local nodes keep React Flow's measurements and the drag in progress; re-synced during render. Nothing
+  // else of the old node: one that left its group would keep its parent, and couldn't be moved
   const [nodes, setNodes] = useState(built);
   const [from, setFrom] = useState(built);
   if (from !== built) {
     setFrom(built);
-    setNodes(built.map((b) => ({ ...nodes.find((n) => n.id === b.id), ...b })));
+    setNodes(
+      built.map((b) => {
+        const old = nodes.find((n) => n.id === b.id);
+        return { ...(old?.measured ? { measured: old.measured } : {}), ...(old?.dragging ? { dragging: true } : {}), ...b };
+      }),
+    );
   }
+  // the lines follow the cards while they are dragged: their places are the local nodes'
   const edges = useMemo<LoopFlowEdge[]>(() => {
-    const at = (id: string) => graph.nodes.find((n) => n.id === id);
-    const axis = (id: string) => (graph.layout === "LR" ? (at(id)?.x ?? 0) : (at(id)?.y ?? 0));
-    let lane = 0;
+    const kind = (id: string) => graph.nodes.find((n) => n.id === id)?.kind;
+    const now = new Map(nodes.map((n) => [n.id, n.position]));
+    const rects = rectsOf({ ...graph, nodes: graph.nodes.map((n) => (groupOf(graph, n.id) ? n : { ...n, ...now.get(n.id) })) });
+    const words = new Map(graph.edges.map((e) => [e.id, lineWords(kind(e.from), e)]));
+    const routes = routeFlow(graph.edges.map((e) => ({ id: e.id, from: e.from, to: e.to, when: e.when, words: words.get(e.id) ? words.get(e.id)!.length * CHAR + 18 : 0 })), rects, graph.layout);
+    const near = new Set(picked.map((id) => groupOf(graph, id)?.id ?? id));
     return graph.edges.map((e) => {
-      const back = axis(e.to) <= axis(e.from) ? lane++ : undefined;
-      return {
-        id: e.id,
-        source: e.from,
-        target: e.to,
-        type: "loop",
-        ariaLabel: edgeAria(graph, e),
-        markerEnd: { type: MarkerType.ArrowClosed, width: 14, height: 14, color: `var(--chakra-colors-${e.when === "pass" ? "diff-added-fg" : e.when === "fail" ? "diff-removed-fg" : "fg-muted"})` },
-        data: { when: e.when, words: whenWords(at(e.from)?.kind, e.when), ...(e.max ? { max: e.max } : {}), ...(back !== undefined ? { back } : {}) },
-      };
+      const dim = near.size > 0 && !near.has(e.from) && !near.has(e.to);
+      return { id: e.id, source: e.from, target: e.to, type: "loop", selected: e.id === openEdge, ariaLabel: edgeAria(graph, e), data: { when: e.when, words: words.get(e.id)!, ...(routes.has(e.id) ? { route: routes.get(e.id)! } : {}), ...(dim ? { dim: true } : {}) } };
     });
-  }, [graph]);
+  }, [graph, nodes, picked, openEdge]);
   const onNodesChange = (changes: NodeChange<FlowNode>[]) => {
     const ed = useLoopEditor.getState();
-    for (const c of changes) {
-      if (c.type === "select" && c.selected) ed.select(c.id);
-      // a drag's end, or an arrow key: the place goes to the store
-      if (c.type === "position" && c.position && !c.dragging) ed.move(c.id, c.position.x, c.position.y);
+    const picks = changes.filter((c) => c.type === "select");
+    if (picks.length) {
+      const now = new Set(pickedIds(ed));
+      for (const c of picks) if (c.selected) now.add(c.id); else now.delete(c.id);
+      // a box takes a group whole, not its steps one by one
+      ed.pick([...now].filter((id) => picks.length === 1 || !groupOf(graph, id) || !now.has(groupOf(graph, id)!.id)));
     }
+    // a drag's end, or an arrow key: the places go to the store
+    const moved = changes.flatMap((c) => (c.type === "position" && c.position && !c.dragging ? [{ id: c.id, ...c.position }] : []));
+    if (moved.length) ed.moveAll(moved);
     setNodes((ns) => applyNodeChanges(changes.filter((c) => c.type !== "select"), ns));
   };
   // a group is connected, never a step inside it (P5)
@@ -115,7 +131,7 @@ function Canvas({ graph, info, before, changes }: CanvasProps) {
   }, [shape, fitView]);
   if (!graph.nodes.length)
     return (
-      <EmptyState title="No steps" description="Add a step with the toolbar. The first one is the start. Connect steps by dragging from a step's edge, or with Add connection in the step's panel." />
+      <EmptyState title="No steps" description="Add a step with the toolbar. The first one is the start. Connect steps by dragging from a step's edge, or in its panel under Goes to." />
     );
   return (
     <ReactFlow<FlowNode, LoopFlowEdge>
@@ -128,15 +144,19 @@ function Canvas({ graph, info, before, changes }: CanvasProps) {
       edgeTypes={edgeTypes}
       onNodesChange={onNodesChange}
       onPaneClick={() => useLoopEditor.getState().select(undefined)}
-      onNodeContextMenu={(e, n) => (n.data.change === "removed" ? openMenu(e, () => changeEntries(changes ?? [], changes?.find((c) => c.step === n.id)), "Removed step") : (useLoopEditor.getState().select(n.id), openMenu(e, () => stepEntries(n.id))))}
+      // one of several, pressed alone: only that one from now on
+      onNodeClick={(e, n) => !e.shiftKey && !e.metaKey && !e.ctrlKey && n.data.change !== "removed" && useLoopEditor.getState().select(n.id)}
+      onEdgeClick={(_, edge) => useLoopEditor.getState().openEdge(edge.id)}
+      onNodeContextMenu={(e, n) => (n.data.change === "removed" ? openMenu(e, () => changeEntries(changes ?? [], changes?.find((c) => c.step === n.id)), "Removed step") : (!picked.includes(n.id) && useLoopEditor.getState().select(n.id), openMenu(e, () => stepEntries(n.id))))}
       onEdgeContextMenu={(e, edge) => openMenu(e, () => edgeEntries(edge.id))}
       onPaneContextMenu={(e) => openMenu(e, () => paneEntries(() => void fitView(FIT)))}
       onConnect={(c) => void useLoopEditor.getState().connect(c.source, c.target)}
       isValidConnection={valid}
       connectOnClick
       deleteKeyCode={null}
-      selectionKeyCode={null}
-      multiSelectionKeyCode={null}
+      selectionKeyCode="Shift"
+      multiSelectionKeyCode={MORE}
+      selectionMode={SelectionMode.Partial}
       minZoom={0.3}
       maxZoom={1.5}
       fitView

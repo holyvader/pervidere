@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from "bun:test";
-import { groupSize, newLoop } from "../src/lib/loopGraph.ts";
-import { currentGraph, draftKey, focusAfterRemove, graphKey, isUnsaved, reverseProblem, stepRows, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { CELL, groupSize, newLoop } from "../src/lib/loopGraph.ts";
+import { currentGraph, draftKey, focusAfterRemove, graphKey, isUnsaved, reverseProblem, useLoopEditor } from "../src/lib/loopEditor.ts";
+import { runOrder } from "../src/lib/loopEdits.ts";
 import { LoopFileError } from "../src/lib/loopFiles.ts";
 
 const st = () => useLoopEditor.getState();
@@ -8,7 +9,7 @@ const g = () => currentGraph(st())!;
 
 describe("the loop editor's store (F3.8)", () => {
   beforeEach(() => {
-    useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+    useLoopEditor.setState({ drafts: {}, history: {}, open: undefined, selected: undefined, several: [] });
     st().openLoop("/p", newLoop("dev-check"));
   });
   test("add steps: the first agent / script is the start, ids are free, the new step is selected", () => {
@@ -20,12 +21,12 @@ describe("the loop editor's store (F3.8)", () => {
     expect(st().addStep("end")).toBe("end");
     expect(st().addStep("end")).toBe("end-1");
     expect(st().selected).toBe("end-1");
-    expect(g().nodes.map((n) => n.x)).toEqual([0, 220, 440, 660, 880]);
+    expect(g().nodes.map((n) => n.x)).toEqual([0, 1, 2, 3, 4].map((i) => i * CELL.w));
     expect(isUnsaved(st().drafts[draftKey("/p", "dev-check")])).toBe(true);
   });
   test("N5 a step added after a group lands clear of its frame, in either layout", () => {
     for (const layout of ["TB", "LR"] as const) {
-      useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+      useLoopEditor.setState({ drafts: {}, history: {}, open: undefined, selected: undefined, several: [] });
       st().openLoop("/p", { ...newLoop("dev-check"), layout });
       const grp = st().addStep("parallel")!;
       const frame = g().nodes.find((n) => n.id === grp)!;
@@ -111,7 +112,7 @@ describe("the loop editor's store (F3.8)", () => {
 });
 
 describe("code-review fixes", () => {
-  beforeEach(() => useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined }));
+  beforeEach(() => useLoopEditor.setState({ drafts: {}, history: {}, open: undefined, selected: undefined, several: [] }));
   test("S4: opening another loop (or a new one) keeps each loop's unsaved draft", () => {
     st().openLoop("/p", newLoop("a"));
     st().addStep("agent");
@@ -178,7 +179,7 @@ describe("focusAfterRemove (spec: after Remove step, the previous row)", () => {
 
 describe("parallel groups in the editor (F5)", () => {
   beforeEach(() => {
-    useLoopEditor.setState({ drafts: {}, open: undefined, selected: undefined });
+    useLoopEditor.setState({ drafts: {}, history: {}, open: undefined, selected: undefined, several: [] });
     st().openLoop("/p", newLoop("dev-check"));
   });
   test("a new group comes with two read-only steps and is selected; it is never the start", () => {
@@ -192,7 +193,7 @@ describe("parallel groups in the editor (F5)", () => {
     st().setStart(id);
     st().setStart(branches[0]!.id);
     expect(g().start).toBe("step-1");
-    expect(stepRows(g()).map((n) => n.id)).toEqual(["step-1", id, branches[0]!.id, branches[1]!.id]);
+    expect(runOrder(g()).map((n) => n.id)).toEqual(["step-1", id, branches[0]!.id, branches[1]!.id]);
   });
   test("add step stops at 4; branches can't be connected; remove takes the group's steps and edges", () => {
     st().addStep("agent");

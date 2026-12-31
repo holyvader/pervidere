@@ -271,7 +271,7 @@ try {
   const dialog = () => page.getByRole("dialog", { name: /^Flow: / });
   await dialog().waitFor({ timeout: 15000 });
   await dialog().locator('[role=listitem][data-step="r1"]').click();
-  await dialog().getByRole("radio", { name: "Edits its own copy" }).click();
+  await dialog().getByRole("combobox", { name: "Project files" }).selectOption({ label: "Edits its own copy" });
   check((await dialog().getByText("The copy has no installed dependencies.", { exact: false }).count()) === 1, "D2 the third option shows its caption");
   await dialog().getByRole("button", { name: "Save", exact: true }).click();
   await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 });

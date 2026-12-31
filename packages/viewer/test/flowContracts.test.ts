@@ -25,7 +25,7 @@ describe("IDE-13 the contracts step in the editor", () => {
     expect(currentGraph(ed())).toMatchObject({ start: "", nodes: [{ id, kind: "contracts", label: CONTRACTS_LABEL }] });
     ed().setStart(id);
     expect(currentGraph(ed())!.start).toBe("");
-    expect(labels(stepEntries(id))).toEqual(["Show", "|", "Copy name", "|", "Remove step"]);
+    expect(labels(stepEntries(id))).toEqual(["Show", "|", "Copy name", "|", "Ask Claude to change this…", "|", "Remove step"]);
     ed().close();
   });
   test("words, the version it needs, and what keeps it from running", () => {

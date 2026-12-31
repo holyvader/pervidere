@@ -317,3 +317,15 @@ tickets: #292
 ## IDE-201 an icon can be put anywhere among the others by dragging it along a rail or from its menu, and the order is kept: an icon that isn't there now keeps its spot, and a new one follows its usual neighbour
 The same message: "change their positions". Tests, plugins and custom panels come and go with the project, so the order holds names, not the icons on screen: another project must not forget where an icon was put.
 tickets: #292
+
+## IDE-202 several steps of a flow are selected as on the diagram, with ⇧ or ⌘ and a click or with a box drawn on the empty canvas, and moved, lined up, grouped and removed together, also from the right-click menu
+Bart asked for it on 2026-12-31: "select multiple nodes (like on diagram) and group them (if applicable) from the context menu or delete them or move". One step at a time made a change of a big flow a long row of the same presses: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294
+
+## IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outside a group, not the start, that don't lead to different steps in the same case; otherwise the menu says why, and a step that edits gets its own copy of the project
+A group has one way out for each case and can't start a flow, and two steps that write in one folder at once would lose each other's work. The reason stays in the menu, greyed: an entry that isn't there leaves you guessing: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294
+
+## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
+The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294

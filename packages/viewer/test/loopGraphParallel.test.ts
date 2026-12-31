@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import type { LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
-import { advance, armedChip, arrangeLoop, asksVerdict, CARD, endText, graphNext, graphStart, groupSize, joinChip, LOOP_STEPS_MAX, loopVersion, nodeAria, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsOf, validateLoop } from "../src/lib/loopGraph.ts";
+import { advance, armedChip, arrangeLoop, asksVerdict, CARD, CELL, endText, graphNext, graphStart, groupSize, joinChip, LOOP_STEPS_MAX, loopVersion, nodeAria, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsOf, validateLoop } from "../src/lib/loopGraph.ts";
 
 /** F1: parallel groups in the pure engine, prompts, validation and layout. */
 type Agent = Extract<LoopNode, { kind: "agent" }>;
@@ -193,9 +193,9 @@ describe("layout and words (F1.11)", () => {
       if (layout === "LR") expect(dev.y + CARD.h / 2).toBe(reviews.y + size.h / 2);
       else expect(dev.x + CARD.w / 2).toBe(reviews.x + size.w / 2);
     });
-  test("a graph without groups keeps its old places", () => {
+  test("a graph without groups is a straight row", () => {
     const g = arrangeLoop(graph([agent("a"), agent("b"), end()], [edge("a", "b"), edge("b", "end")], { version: 1 }));
-    expect(g.nodes.map((n) => [n.x, n.y])).toEqual([[0, 0], [220, 0], [440, 0]]);
+    expect(g.nodes.map((n) => [n.x, n.y])).toEqual([[0, 0], [CELL.w, 0], [2 * CELL.w, 0]]);
   });
   test("chips, aria, version", () => {
     const g = reviewsDeciding("any");

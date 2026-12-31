@@ -39,3 +39,9 @@ LOOK-R34 the list of scripts and the output have the one filter row, and the scr
 LOOK-R35 in a conversation only what you write is in a bubble; an answer is plain text as wide as the panel, a changed file is one row, and the message box is one frame with its tools in it
 LOOK-R36 every dialog has the one frame: its title with what it is about beside it, its tools and Close at the right, a line under them; its buttons are at the end, the main one last; nothing floats over what it shows
 LOOK-R37 the branch's ticket and pull request stand after it in the top bar as links, the state in a word; an open one is compared in the app, with ⌥ it opens in the browser
+LOOK-R38 the flow editor's panel shows the flow or what is selected, never both, one setting on one line with its value at the right; a small number is changed with − and +
+  tags: flows
+LOOK-R39 a flow's connections run at right angles round the steps, never behind one, and have words only for a condition or a limit; with something selected the other connections step back
+  tags: flows
+LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
+  tags: flows

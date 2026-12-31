@@ -10,13 +10,13 @@ import { useCodeEditor } from "../../lib/codeEditor.ts";
 import { useClaudeTabStates, useOpenProjects } from "../../lib/openProjects.ts";
 import { useProjectLabels } from "../../lib/projectLabels.ts";
 import { removeProjects } from "../../lib/projects.ts";
-import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow } from "../../lib/projectsPanel.ts";
+import { activityOfThread, type Activity, type PanelContext, type PanelGroup, type PanelRow, type TicketGroup } from "../../lib/projectsPanel.ts";
 import { runName, stopRuns, useRunningScripts } from "../../lib/runningScripts.ts";
 import { askAttach, type BranchAt, detachTicket } from "../../lib/ticketPick.ts";
 import { isDiscarding, threadsWithState, useThreads, whoAsks } from "../../lib/threads.ts";
 import { useExplorer } from "../../store.ts";
 import { closeRow, doPrune, openRow, openRowTicket, readAgain, refreshNow, showRun, showThread, useProjectDialogs, viaOf } from "./projectActions.ts";
-import { badgeMenuEntries, type GroupMenuActions, type RowMenuActions, runMenuEntries } from "./projectsMenus.tsx";
+import { badgeMenuEntries, type GroupMenuActions, type RowMenuActions, runMenuEntries, type TicketMenuActions } from "./projectsMenus.tsx";
 import { requestNumberMenu } from "./requestMenu.tsx";
 
 /* The Projects panel's rows outside React's components: their actions, the app state they read, their tooltip. */
@@ -59,6 +59,11 @@ export const groupActions = (g: PanelGroup): GroupMenuActions => ({
   refresh: readAgain,
   forget: () => void forget(g.rows.filter((r) => r.kind === "main").map((r) => r.dir)),
 });
+/** What a ticket header's menu does. The ticket opens beside the project on screen when it is one of its own, so the project changes only when it has to. */
+export const ticketActions = (t: TicketGroup): TicketMenuActions => {
+  const { row, group } = t.rows.find((x) => x.row.state === "screen") ?? t.rows.find((x) => x.row.state === "open") ?? t.rows.find((x) => x.row.state !== "missing" && !x.row.discarding) ?? t.rows[0]!;
+  return { ticket: rowActions(group, row).ticket };
+};
 
 /** The app's state the rows need, as one context (recomputed when any of it changes). */
 export function usePanelContext(): PanelContext {
@@ -144,6 +149,15 @@ export const groupTip = (g: PanelGroup): Tip => ({
   title: g.title,
   version: g.version,
   facts: [...(g.remote ? [pathFact(g.provider ? PROVIDER[g.provider]! : "Repository", g.remote)] : []), pathFact("Folder", tilde(g.path))],
+});
+
+/** A ticket header's tooltip: its whole title, and the projects it is in. */
+export const ticketTip = (t: TicketGroup, openTicket?: () => void): Tip => ({
+  title: t.issue.title,
+  ticket: t.issue.kicker,
+  origin: t.origin,
+  ...(openTicket ? { openTicket } : {}),
+  facts: [{ label: t.projects === 1 ? "Project" : "Projects", value: [...new Set(t.rows.map((x) => x.group))].map((g) => (g.hint ? `${g.title} (${g.hint})` : g.title)).join(", ") }],
 });
 
 const CHECKS: Partial<Record<HostCiState, string>> = { passed: "checks passed", failed: "checks failed", running: "checks running", pending: "checks waiting", canceled: "checks canceled" };

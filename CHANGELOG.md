@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.172
+- Better: From tickets in Projects groups the list by ticket (#295)
+  Each ticket has its title and number once, with the projects it is checked out in under it, newest ticket first.
+  Right-click a ticket to open it, copy its key or title, or ask about it; a folded one says what runs and needs you.
+- Fixed: A stray "0" in Projects on a worktree with no commits ahead or behind (#295)
+
 ## 0.8.171
 - Fixed: A right-click on a link in a project's card opens its menu over the card, not under it (#296)
   The merge request, the ticket and a running script's address each have their own menu there; the rest of the card has its row's.

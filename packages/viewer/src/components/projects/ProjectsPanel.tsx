@@ -6,13 +6,13 @@ import { type KeyboardEvent, type MouseEvent as ReactMouseEvent, type ReactNode,
 import { mrMark, mrNoun } from "../../lib/mergeRequests.ts";
 import { useOpenProjects } from "../../lib/openProjects.ts";
 import { requestOf, useBranchRequests, useBranchRequestsOf } from "../../lib/branchRequests.ts";
-import { activityWord, type Chip, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { activityWord, type Chip, chipCounts, filterModel, type PanelGroup, type PanelRow, panelModel, runningRows, type TicketGroup, ticketGroups, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
 import { readAgain, refreshNow } from "./projectActions.ts";
-import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary } from "./projectsMenus.tsx";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, ticketMenuEntries } from "./projectsMenus.tsx";
 import { openCloneDialog } from "../../lib/cloneRepo.ts";
-import { forget, groupActions, groupTip, missingTip, newWorktree, rowActions, rowTip, usePanelContext } from "./panelRows.ts";
+import { forget, groupActions, groupTip, missingTip, newWorktree, rowActions, rowTip, ticketActions, ticketTip, usePanelContext } from "./panelRows.ts";
 import { portOf, scriptLabel } from "../../lib/scripts.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { ranFor, runName, type RunningScript, runsLabel, stopRuns, useRunning } from "../../lib/runningScripts.ts";
@@ -25,7 +25,7 @@ import "./projects.css";
  * knows, by repository, each worktree a two-line row (ItemRow): its title, with what runs there and the
  * assistant's word on the right, then ticket or branch, commits, changes, and the pull request on the right.
  * What runs is over the list too (RunningNow), always in sight. The list keeps to what tells rows
- * apart: the kind (its icon says it too), the repository, the folder and a ticket's branch are in the cards. Click /
+ * apart (From tickets: by ticket, each with the projects it is in): the kind (its icon says it too), the repository, the folder and a ticket's branch are in the cards. Click /
  * Enter opens, every part has a right-click menu (⇧F10 on a focused row). Read again every 15 s while shown.
  */
 
@@ -69,10 +69,14 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
     };
   }, [orderKey]);
 
-  // the folded repositories' requests aren't asked for
-  useBranchRequestsOf(model.groups.filter((g) => g.remoteUrl && !collapsed[g.key]).map((g) => ({ remote: g.remoteUrl!, dir: g.path })));
+  const byTicket = chip === "tickets";
+  const tickets = useMemo(() => (byTicket ? ticketGroups(shown) : []), [byTicket, shown]);
+  // the requests of what is folded away aren't asked for
+  const unfolded = new Set(byTicket ? tickets.filter((t) => !collapsed[t.key]).flatMap((t) => t.rows.map((x) => x.group.key)) : model.groups.filter((g) => !collapsed[g.key]).map((g) => g.key));
+  useBranchRequestsOf(model.groups.filter((g) => g.remoteUrl && unfolded.has(g.key)).map((g) => ({ remote: g.remoteUrl!, dir: g.path })));
 
-  const allKeys = model.groups.map((g) => g.key);
+  const allKeys = (byTicket ? ticketGroups(model) : model.groups).map((g) => g.key);
+  const foldAll = { collapseAll: () => allKeys.forEach((k) => toggleGroup(k, true)), expandAll: () => allKeys.forEach((k) => toggleGroup(k, false)) };
   const areaMenu = (e: ReactMouseEvent) =>
     openMenu(
       e,
@@ -83,8 +87,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
             cloneRepo: () => openCloneDialog(),
             newWorktree: ctx.onScreen ? () => newWorktree(ctx.onScreen!) : undefined,
             refresh: readAgain,
-            collapseAll: () => allKeys.forEach((k) => toggleGroup(k, true)),
-            expandAll: () => allKeys.forEach((k) => toggleGroup(k, false)),
+            ...foldAll,
             askProgress: () => askClaudeAbout(`What's in progress across my projects:\n${model.groups.flatMap((g) => g.rows.filter((r) => r.kind !== "main").map((r) => rowSummary(r, g.title))).join("\n\n")}`),
           },
           chip,
@@ -114,7 +117,7 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         {ctx.onScreen && <ActionIconButton label="New worktree…" icon={<IconWorktree />} size="xs" onClick={() => newWorktree(ctx.onScreen!)} />}
         {/* reading shows in this button, so the bar keeps its width and the collapse button stays inside a narrow panel */}
         <ActionIconButton label="Read again" icon={loading ? <Spinner size="xs" /> : <IconRescan />} size="xs" onClick={readAgain} />
-        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={() => allKeys.forEach((k) => toggleGroup(k, true))} />
+        <ActionIconButton label="Collapse all" icon={<IconCollapseAll />} size="xs" onClick={foldAll.collapseAll} />
       </ViewBar>
       <FilterRow>
         <FilterField
@@ -145,7 +148,17 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
           </div>
         )}
         {list && !empty && !shown.groups.length && !shown.folders.length && <div className="pv-proj__note">Nothing matches.</div>}
-        {shown.groups.map((g) => {
+        {tickets.map((t) => {
+          const isCollapsed = !!collapsed[t.key] && !filter;
+          const actions = ticketActions(t);
+          return (
+            <div key={t.key} role="group" aria-label={`${t.issue.kicker}, ${t.issue.title}`}>
+              <TicketHeader t={t} collapsed={isCollapsed} onOpen={() => actions.ticket(false)} onMenu={(e) => openMenu(e, () => ticketMenuEntries(t, isCollapsed, { ...actions, ...foldAll }), `${t.issue.kicker} · ${t.issue.title}`)} />
+              {!isCollapsed && t.rows.map(({ row, group, branch }) => <Row key={row.dir} row={row} under={{ hint: group.hint, branch }} actions={rowActions(group, row)} project={group.title} remote={group.remoteUrl} />)}
+            </div>
+          );
+        })}
+        {!byTicket && shown.groups.map((g) => {
           const isCollapsed = !!collapsed[g.key] && !filter;
           return (
             <div key={g.key} role="group" aria-label={g.title}>
@@ -251,6 +264,64 @@ export function GroupHeader({ g, collapsed, onMenu, picked }: { g: PanelGroup; c
   );
 }
 
+/** A ticket over its projects (From tickets): its title, then its key, which opens it, and how many projects it is in. */
+function TicketHeader({ t, collapsed, onOpen, onMenu }: { t: TicketGroup; collapsed: boolean; onOpen: () => void; onMenu: (e: ReactMouseEvent) => void }) {
+  const { kicker, title } = t.issue;
+  // folded, its rows can't say it
+  const running = collapsed ? t.rows.filter((x) => x.row.runs).length : 0;
+  const asks = collapsed ? t.rows.filter((x) => x.row.activity === "needs-input").length : 0;
+  const projects = `${t.projects} ${t.projects === 1 ? "project" : "projects"}`;
+  const needs = `${asks} ${asks === 1 ? "needs" : "need"} you`;
+  return (
+    <ProjectTip tip={ticketTip(t, onOpen)} onMenu={onMenu}>
+      <div
+        className="pv-proj__repo pv-proj__repo--ticket"
+        role="treeitem"
+        aria-label={`${kicker}, ${title}, ${projects}${running ? `, ${running} running` : ""}${asks ? `, ${needs}` : ""}`}
+        data-ticket={kicker}
+        aria-expanded={!collapsed}
+        tabIndex={0}
+        data-proj-item=""
+        data-menu=""
+        onClick={() => toggleGroup(t.key)}
+        onKeyDown={(e) => {
+          // the key's own button keeps its Enter
+          if (e.target !== e.currentTarget) return;
+          if (e.key === "Enter" || e.key === " " || (e.key === "ArrowRight" && collapsed) || (e.key === "ArrowLeft" && !collapsed)) {
+            e.preventDefault();
+            toggleGroup(t.key);
+          }
+        }}
+        onContextMenu={onMenu}
+      >
+        {collapsed ? <IconChevronRight size={12} /> : <IconChevronDown size={12} />}
+        <div className="pv-proj__body">
+          <div className="pv-proj__l1">
+            <span className="pv-proj__name pv-proj__trunc">{title}</span>
+          </div>
+          <div className="pv-proj__l2">
+            <button type="button" className="pv-link pv-proj__ticket" data-origin={t.origin} tabIndex={-1} title={`Open ticket ${kicker}`} onClick={(e) => (e.stopPropagation(), onOpen())}>
+              {kicker}
+            </button>
+            <span className="pv-proj__sep">·</span>
+            <span>{projects}</span>
+            {(running > 0 || asks > 0) && (
+              <span className="pv-proj__right pv-proj__sum">
+                {running > 0 && <RunMark text={`${running} running`} />}
+                {asks > 0 && (
+                  <span className="pv-proj__activity" data-activity="needs-input">
+                    <StateDot state="needs-input" size={6} />
+                    {needs}
+                  </span>
+                )}
+              </span>
+            )}
+          </div>
+        </div>
+      </div>
+    </ProjectTip>
+  );
+}
 
 /** What runs, on a folded repository and on a row: a green dot and its words. */
 function RunMark({ text }: { text: string }) {
@@ -342,14 +413,14 @@ function RunningNow({ rows }: { rows: { group?: PanelGroup; row: PanelRow }[] })
   );
 }
 
-export function Row({ row, nested, actions, project, remote, picked }: { picked?: Picked; row: PanelRow; nested?: boolean; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
+export function Row({ row, nested, under, actions, project, remote, picked }: { picked?: Picked; row: PanelRow; nested?: boolean; /** Under its ticket's header: the row is its project, by name, and the ticket isn't said again. */ under?: { hint?: string; branch: boolean }; actions: RowMenuActions; project?: string; /** Its repository's remote, for the branch's pull / merge request. */ remote?: string }) {
   const requests = useBranchRequests((s) => (remote ? s.byRemote[remote]?.requests : undefined));
   const request = row.state === "missing" ? undefined : requestOf(requests, row.branch, row.head);
   const word = activityWord(row);
   const code = (text: string) => <span className="pv-proj__mono pv-item__cut">{text}</span>;
   // the ticket first; with one, the branch is in the card
   const facts: ReactNode[] = [
-    row.issue && (
+    row.issue && !under && (
       <button
         type="button"
         className="pv-link pv-proj__ticket"
@@ -367,8 +438,8 @@ export function Row({ row, nested, actions, project, remote, picked }: { picked?
     ),
     row.hint && code(row.hint),
     row.operation && <span className="pv-proj__warn">{cap(row.operation)} in progress</span>,
-    !row.issue && !row.titleIsBranch && (row.branch ? code(row.branch) : row.head && row.kind !== "folder" && code(`detached ${row.head}`)),
-    (row.ahead || row.behind) && (
+    (under ? under.branch : !row.issue && !row.titleIsBranch) && (row.branch ? code(row.branch) : row.head && row.kind !== "folder" && code(`detached ${row.head}`)),
+    !!(row.ahead || row.behind) && (
       <>
         {!!row.ahead && <span className="pv-proj__ahead">↑{row.ahead}</span>}
         {!!row.behind && <span className="pv-proj__behind">↓{row.behind}</span>}
@@ -384,7 +455,7 @@ export function Row({ row, nested, actions, project, remote, picked }: { picked?
         className="pv-proj__row"
         {...pickedProps(picked)}
         role="treeitem"
-        aria-label={`${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : row.state === "open" ? ", open" : ""}${row.runs ? `, running ${row.runs.map(runName).join(", ")}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
+        aria-label={`${under ? `${project}${under.hint ? ` ${under.hint}` : ""}, ` : ""}${row.badge ? `${row.badge}, ` : ""}${row.title}${word ? `, ${word}` : row.state === "open" ? ", open" : ""}${row.runs ? `, running ${row.runs.map(runName).join(", ")}` : ""}${request ? `, ${mrNoun(request.provider)} ${mrMark(request)}` : ""}${row.unsaved ? ", unsaved changes" : ""}`}
         aria-selected={row.state === "screen"}
         aria-disabled={row.discarding}
         aria-busy={row.discarding}
@@ -418,7 +489,8 @@ export function Row({ row, nested, actions, project, remote, picked }: { picked?
                 <IconAgent size={12} />
               </span>
             )}
-            <span className={`pv-proj__title pv-item__cut${row.titleIsBranch ? " pv-proj__mono" : ""}`}>{row.title}</span>
+            <span className={`pv-proj__title pv-item__cut${row.titleIsBranch && !under ? " pv-proj__mono" : ""}`}>{under ? project : row.title}</span>
+            {under?.hint && <span className="pv-proj__muted pv-proj__hint pv-item__cut">{under.hint}</span>}
             {row.version && <span className="pv-proj__muted">{row.version}</span>}
           </>
         }

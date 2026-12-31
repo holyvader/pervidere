@@ -124,7 +124,7 @@ export { Select, type SelectOption, type SelectProps } from "./components/Select
 export { SearchSelect, type SearchSelectProps } from "./components/SearchSelect.tsx";
 export { Tooltip, type TooltipProps } from "./components/Tooltip.tsx";
 export { Alert, type AlertProps } from "./components/Alert.tsx";
-export { NoticeCard, type NoticeCardProps, type NoticeKind } from "./components/NoticeCard.tsx";
+export { NOTICE_ICONS, NoticeCard, type NoticeCardProps, type NoticeKind } from "./components/NoticeCard.tsx";
 export { Switch, SwitchField, type SwitchFieldProps, type SwitchProps } from "./components/Switch.tsx";
 export { Checkbox, type CheckboxProps } from "./components/Checkbox.tsx";
 export { ContextMenu, type ContextMenuProps, type MenuEntry } from "./components/ContextMenu.tsx";

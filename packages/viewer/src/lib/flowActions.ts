@@ -1,4 +1,4 @@
-import type { AgentEngine, FlowActionKind, GitMoves, GitStatusFile } from "@pervidere/schema";
+import type { AgentEngine, FlowGitAction, GitMoves, GitStatusFile } from "@pervidere/schema";
 import { commitFiles, fetchGitStatus, generateCommitMessage, openRequest, planRequest, pushBranch } from "./api.ts";
 import { useAssistants } from "./assistants.ts";
 import { noteAppGitWrite } from "./appGitWrites.ts";
@@ -26,7 +26,7 @@ export interface ActionDone {
 /** The owner's answer; undefined: the flow was stopped. */
 export type AskOwner = (words: string, yes: string) => Promise<{ yes: boolean; text: string } | undefined>;
 export interface FlowActions {
-  run: (kind: FlowActionKind, ask: AskOwner, signal: AbortSignal) => Promise<ActionDone>;
+  run: (kind: FlowGitAction, ask: AskOwner, signal: AbortSignal) => Promise<ActionDone>;
 }
 
 const LIST_MAX = 12;
@@ -61,15 +61,19 @@ async function patient<T>(act: () => Promise<T>, signal: AbortSignal): Promise<T
   }
 }
 
+const movesIn = async (dir: string) => {
+  const res = await fetch(`/api/git/moves?${new URLSearchParams({ path: dir })}`, { cache: "no-store" });
+  return res.ok ? ((await res.json()) as GitMoves) : undefined;
+};
+/** The branch checked out in a folder. */
+export const branchIn = (dir: string): Promise<string | undefined> => movesIn(dir).then((m) => m?.branch, () => undefined);
+
 /** Reads what is changed now, before the flow's first step. `changed`: the files the conversation's turns edited; `engine`: who writes the commit messages. */
 export async function startActions(dir: string, changed: () => readonly string[], engine: AgentEngine = "claude"): Promise<FlowActions> {
   // unreadable: nothing is surely the flow's own
   let known = true;
   const before = new Set(await fetchGitStatus(dir, "head").then((s) => ((known = !s.error), s.files.map((f) => f.path)), () => ((known = false), [])));
-  const branchNow = async () => {
-    const res = await fetch(`/api/git/moves?${new URLSearchParams({ path: dir })}`, { cache: "no-store" });
-    return res.ok ? ((await res.json()) as GitMoves) : undefined;
-  };
+  const branchNow = () => movesIn(dir);
   const no = (what: string, why: string): ActionDone => ({ ok: false, title: `${what}: you said no`, text: `The owner declined: ${what.toLowerCase()} was not done.${why.trim() ? ` They said: ${why.trim()}` : ""}` });
   const halted: ActionDone = { ok: false, title: "stopped", text: "The flow was stopped." };
   const wrote = () => {

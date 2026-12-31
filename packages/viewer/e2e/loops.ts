@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` (or `main`, `undo`, `several`, `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `main`, `undo`, `several`, `flows`, `draw`, `files`, `architecture`, `notify`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -249,7 +249,7 @@ async function eventsPart() {
   await dialog().getByRole("button", { name: /^Add what the app does/ }).click();
   const acts = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
   await page.getByRole("menuitem", { name: "Push branch" }).click();
-  check(acts.join() === "Commit changes,Push branch,Open PR / MR" && (await inspector().locator('[data-loop-action="push"]').isVisible()), `DO the three actions (${acts.join(", ")})`);
+  check(acts.join() === "Commit changes,Push branch,Open PR / MR,Send notification" && (await inspector().locator('[data-loop-action="push"]').isVisible()), `DO the four actions (${acts.join(", ")})`);
   await page.waitForTimeout(400);
   await shot("events-editor");
   const run0 = (await dialog().getByRole("button", { name: "Run now" }).boundingBox())!;
@@ -660,6 +660,88 @@ async function drawPart() {
   await esc();
 }
 
+/** "Send notification": the step in the editor, its card in another view, the bell and its list (IDE-212 to IDE-214). */
+async function notifyPart() {
+  const entries = async (at: Locator) => {
+    await at.click({ button: "right" });
+    await page.locator("[role=menu]").last().waitFor();
+    const l = (await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!).join(", ");
+    await page.keyboard.press("Escape");
+    await page.locator("[role=menu]").last().waitFor({ state: "hidden" });
+    return l;
+  };
+  await openPanel();
+  await newLoop("tells");
+  await dialog().getByRole("button", { name: /^Add what the app does/ }).click();
+  await page.getByRole("menuitem", { name: "Send notification" }).click();
+  const step = inspector().locator('[data-loop-action="notify"]');
+  await step.waitFor();
+  check((await inspector().innerText()).includes("Write what the notification says."), "NO an empty message is a problem, said in the panel");
+  await step.getByRole("textbox", { name: "Message" }).fill("The review of `cart.ts` is done on {branch}");
+  await step.getByLabel("Kind").selectOption("done");
+  const seen = step.locator(".pv-notice");
+  check((await seen.innerText()).includes("The review of cart.ts is done on main") && (await seen.getAttribute("data-kind")) === "done", "NO the panel shows the card as it will be");
+  check((await dialog().locator(".pv-loop-step", { hasText: "Send notification" }).innerText()).includes("The review of cart.ts"), "NO the step says its message");
+  await page.waitForTimeout(400);
+  await shot("notify-editor");
+  await closeDialog();
+  const discard = page.getByRole("button", { name: /^(Discard|Don.t save)/ });
+  if (await discard.isVisible().catch(() => false)) await discard.click();
+  const tell = (id: string, text: string, tone: string) => ({ id, kind: "action", label: "Send notification", do: "notify", text, tone, x: 0, y: 0 });
+  await putLoop("night", [A("review", "[[say Fine.]]"), tell("one", "The review is done", "warning"), tell("two", "Tests failed in `cart.ts`", "failed"), E()], C([["review", "one"], ["one", "two"], ["two", "end"]]), { version: 12, title: "Night review" });
+  await place.open("Flows");
+  await page.getByRole("button", { name: "Run Night review now" }).click();
+  const ask = page.getByRole("dialog", { name: /^Run / });
+  await ask.waitFor();
+  await ask.getByRole("radio", { name: /^In the project folder|^The project folder/ }).check();
+  await ask.getByRole("button", { name: "Run", exact: true }).click();
+  const card = page.locator("[data-flow-notice] .pv-notice");
+  await card.waitFor({ timeout: 30000 });
+  await page.waitForFunction(() => (window as any).__pvLoops.runs.getState().runs[(window as any).__pv.getState().snapshot.rootDir]?.[0]?.state === "passed", null, { timeout: 30000 });
+  await page.waitForTimeout(500);
+  const words = await card.innerText();
+  check(/Night review/.test(words) && /1 of 2/.test(words) && /The review is done/.test(words), `NO the card has the flow's name and the first of two (${words.replaceAll("\n", " · ")})`);
+  await shot("notify-run");
+  // another view: the card is there, and opens the run
+  await page.getByRole("tab", { name: /^(Show )?(Files|Explorer|Project)/ }).first().click();
+  await page.waitForTimeout(400);
+  await card.getByRole("button", { name: "Open run" }).waitFor({ timeout: 5000 });
+  check((await entries(card)) === "Open run, Copy message, Ask Claude about this notification, Close, Close all", "NO right-click on the card");
+  await shot("notify-card");
+  // the app's own message stands in front, then the flow's is back
+  await page.evaluate(() => (window as any).__pv.getState().notify("Saved", "done"));
+  check((await page.locator(".pv-noticeplace").innerText()).includes("Saved"), "NO the app's own message goes first");
+  await page.locator(".pv-noticeplace").getByRole("button", { name: "Close" }).click();
+  await card.getByRole("button", { name: "Close" }).click();
+  await page.waitForTimeout(300);
+  check((await card.getAttribute("data-kind")) === "failed", "NO then the next one, a failure");
+  await shot("notify-failed");
+  const bell = page.locator(".pv-status__bell");
+  check((await bell.innerText()).trim() === "1", "NO the bell counts the one not seen");
+  check((await entries(bell)) === "Show notifications, Notification settings…, Copy all notifications, Clear all notifications", "NO right-click on the bell");
+  await bell.click();
+  const rows = page.locator(".pv-notes__row");
+  await rows.first().waitFor();
+  check((await rows.count()) === 2 && (await card.count()) === 0 && (await bell.innerText()).trim() === "", "NO the list has both, newest first, and no card stands over it");
+  await page.waitForTimeout(300);
+  await shot("notify-list");
+  check((await entries(rows.first())) === "Open run, Copy message, Ask Claude about this notification, Remove", "NO right-click on a row");
+  await rows.first().focus();
+  await page.keyboard.press("Shift+F10");
+  check(await page.getByRole("menuitem", { name: "Remove" }).isVisible().catch(() => false), "NO the row's menu opens from the keyboard");
+  await page.keyboard.press("Escape");
+  await rows.last().click();
+  await page.locator(".pv-fl").last().getByText("Fine.").waitFor({ timeout: 10000 });
+  check(true, "NO a row opens its run");
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 20000 });
+  await bell.click();
+  await rows.first().waitFor();
+  check((await rows.count()) === 2, "NO the list is there after a restart");
+  await page.getByRole("button", { name: "Clear all" }).click();
+  await bell.waitFor({ state: "hidden" });
+  check(true, "NO cleared, the bell is gone");
+}
 async function flowsPart() {
   await openPanel();
   const chat = () => L<number>("L.agent.getState().items.length");
@@ -1096,6 +1178,7 @@ async function architecturePart() {
 
 try {
   await open();
+  if (process.env.ONLY === "notify") throw await notifyPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "undo") throw await undoPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "several") throw await severalPart().then(() => "done", (e: Error) => e);
@@ -1623,6 +1706,7 @@ try {
   await filesPart();
   await architecturePart();
   await flowsPart();
+  await notifyPart();
   await drawPart();
 } catch (e) {
   if (e !== "done") {

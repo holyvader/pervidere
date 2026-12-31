@@ -11,6 +11,9 @@
 html[data-shape] .pv-notice[data-kind="failed"]::before { clip-path: none; background: none; border: 0 solid transparent; border-top: 2px solid var(--kind); border-radius: inherit; }
 .pv-notice__icon { flex: none; color: var(--kind); }
 .pv-notice__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.pv-notice__head { display: flex; align-items: baseline; gap: 8px; }
+.pv-notice__head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.pv-notice__head span { flex: none; color: var(--chakra-colors-fg-muted); }
 .pv-notice__text code { font-family: var(--chakra-fonts-mono); font-size: 0.96em; }
 .pv-notice__action { all: unset; flex: none; padding: 3px 6px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-accent-fg); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pv-notice__action:hover { background: var(--chakra-colors-bg-emphasized); }

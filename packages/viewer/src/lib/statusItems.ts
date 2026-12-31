@@ -13,6 +13,7 @@ export const STATUS_ITEMS = [
   { id: "tests", label: "Tests", on: true },
   { id: "contracts", label: "Contracts", on: true },
   { id: "assistants", label: "Assistants", on: true },
+  { id: "notifications", label: "Notifications", on: true },
   { id: "line", label: "Line and column", on: true },
   { id: "language", label: "Language", on: true },
   { id: "format", label: "Line endings and spaces", on: false },

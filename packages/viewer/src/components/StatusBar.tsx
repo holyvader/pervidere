@@ -18,6 +18,7 @@ import { CoverageStatusItem } from "./coverage/CoverageStatusItem.tsx";
 import { ClaudeActivity } from "./agent/ClaudeActivity.tsx";
 import { PluginStatusItems } from "./PluginStatusItems.tsx";
 import { WarningsChip } from "./WarningsChip.tsx";
+import { NotificationsChip } from "./NotificationsChip.tsx";
 import { AppUpdateChip } from "./updates/AppUpdateDialog.tsx";
 import { IntroStatusItem } from "./intro/IntroCard.tsx";
 import { WorkspaceTrust } from "./WorkspaceTrust.tsx";
@@ -99,6 +100,7 @@ export function StatusBar() {
       <PreviewOutStatusItem />
       <CoverageStatusItem />
       <WarningsChip />
+      <NotificationsChip />
       <SyncChip />
       <AppUpdateChip />
       <IntroStatusItem />

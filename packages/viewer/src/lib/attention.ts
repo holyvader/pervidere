@@ -50,7 +50,7 @@ const sentence = (s: string) => {
 };
 
 /** Whether the app is behind something else (another app, tab or a minimised window). */
-const inBackground = () => typeof document !== "undefined" && (document.hidden || !document.hasFocus());
+export const inBackground = () => typeof document !== "undefined" && (document.hidden || !document.hasFocus());
 
 /** What each thread waited for when last looked at, with its notification if one was shown. */
 const seen = new Map<string, { id?: string; note?: Notification; running: boolean }>();
@@ -111,7 +111,7 @@ export function tellApart(root: string, title: string, text: string, show: () =>
 }
 
 /** Shows a flow's run in the Flows view (lib/flowRuns.ts puts itself here: it tells through this file). */
-export const runView: { show?: (run: string) => void } = {};
+export const runView: { show?: (run: string) => void; /** Its project first. */ open?: (root: string, run: string) => Promise<void> } = {};
 /** Brings a thread's conversation on screen, opening its project if another one is. */
 export async function showThread(root: string, thread: string) {
   const here = () => {

@@ -98,7 +98,14 @@ export function FlowAsk({ draft, changes }: { draft: Draft; changes: readonly Fl
   const working = useAgent((s) => s.running);
   const key = useLoopEditor((s) => s.current);
   const failed = useFlowDraw(failedOf(key));
-  const [ask, setAsk] = useState("");
+  // a menu's "Ask Claude to change these…" puts the steps' names here, for you to go on
+  const about = useLoopEditor((s) => s.ask);
+  const [ask, setAsk] = useState(about?.text ?? "");
+  const [seen, setSeen] = useState(about?.n);
+  if (about && seen !== about.n) {
+    setSeen(about.n);
+    setAsk(about.text);
+  }
   const { keepChanges, undoChanges } = useLoopEditor.getState();
   if (!engine && !draft.before) return null;
   const send = () => {
@@ -138,7 +145,7 @@ export function FlowAsk({ draft, changes }: { draft: Draft; changes: readonly Fl
               <Box color="accent.fg" flexShrink={0}>
                 <IconAgent size={16} />
               </Box>
-              <Input size="sm" flex="1" aria-label={`Tell ${by} what to change`} placeholder={`Tell ${by} what ${draft.before ? "else " : ""}to change`} maxLength={ASK_MAX} value={ask} onChange={(e) => setAsk(e.target.value)} />
+              <Input data-flow-ask="" size="sm" flex="1" aria-label={`Tell ${by} what to change`} placeholder={`Tell ${by} what ${draft.before ? "else " : ""}to change`} maxLength={ASK_MAX} value={ask} onChange={(e) => setAsk(e.target.value)} />
               <AssistantPicker disabled={working} />
               <Button size="sm" type="submit" variant="outline" disabled={!ask.trim()}>
                 Change it

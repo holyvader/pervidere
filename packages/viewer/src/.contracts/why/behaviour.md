@@ -330,6 +330,18 @@ tickets: #292
 The same message: "change their positions". Tests, plugins and custom panels come and go with the project, so the order holds names, not the icons on screen: another project must not forget where an icon was put.
 tickets: #292
 
-## IDE-202 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
+## IDE-202 several steps of a flow are selected as on the diagram, with ⇧ or ⌘ and a click or with a box drawn on the empty canvas, and moved, lined up, grouped and removed together, also from the right-click menu
+Bart asked for it on 2026-12-31: "select multiple nodes (like on diagram) and group them (if applicable) from the context menu or delete them or move". One step at a time made a change of a big flow a long row of the same presses: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294
+
+## IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outside a group, not the start, that don't lead to different steps in the same case; otherwise the menu says why, and a step that edits gets its own copy of the project
+A group has one way out for each case and can't start a flow, and two steps that write in one folder at once would lose each other's work. The reason stays in the menu, greyed: an entry that isn't there leaves you guessing: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294
+
+## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
+The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
+tickets: #294
+
+## IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
 Bart (2026-12-31): "I would like to skip whitespace changes in Changes dialog (only from the UI) if the switch is on like gitlab does". Git is read the same either way, only the window leaves them out. Off at first, so the counts are those of GitLab, which also starts by showing them. A hidden file's comments would have no place to be read, so it stays
 tickets: #293

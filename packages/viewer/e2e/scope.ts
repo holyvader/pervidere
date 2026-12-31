@@ -173,14 +173,16 @@ try {
   await place.main.getByRole("button", { name: "Create" }).click();
   await dialog().waitFor({ timeout: 15000 });
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  check(await dialog().getByRole("radio", { name: "My user" }).isChecked(), "S4 the editor shows Save in: My user");
+  await dialog().getByRole("button", { name: "Back to the flow" }).click();
+  const savedIn = dialog().getByRole("combobox", { name: "Saved in" });
+  check((await savedIn.locator("option:checked").innerText()) === "My user", "S4 the editor shows Save in: My user");
   await dialog().getByRole("button", { name: "Save", exact: true }).click();
   await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 });
   check(existsSync(userLoop("everywhere")) && !existsSync(projLoop("everywhere")), "S4 the loop is saved in ~/.claude/loops");
   await shot("4-editor-user");
 
   // ── moved to the project by the editor ──
-  await dialog().getByRole("radio", { name: "This project" }).click();
+  await savedIn.selectOption({ label: "This project" });
   check(await dialog().getByText("· unsaved").isVisible(), "S5 changing Save in marks the loop unsaved");
   await dialog().getByRole("button", { name: "Save", exact: true }).click();
   const said = await dialog().getByRole("status").filter({ hasText: "Saved in" }).textContent({ timeout: 5000 }).catch(() => "");

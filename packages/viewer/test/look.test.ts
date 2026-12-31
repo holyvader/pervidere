@@ -292,3 +292,28 @@ test("IDE-7 the app never opens the browser's own dialogs", () => {
   const bare = (text: string) => ["alert", "confirm", "prompt"].reduce((n, f) => n + (new RegExp(`(?:function|const|let)\\s+${f}\\b|[{,]\\s*${f}\\b\\s*[,}:(]`).test(text) ? 0 : hits(new RegExp(`(?<![\\w.$])${f}\\(`, "g"))(text)), 0);
   expect(count(viewer, (t) => named(t) + bare(t))).toEqual({});
 });
+
+test("LOOK-R38 the flow editor's panel: the flow or what is selected, one setting on one line, a small number with − and +", () => {
+  const src = (f: string) => sources.find((s) => s.file.endsWith(`loops/${f}`))!.text;
+  const panel = src("FlowPanel.tsx");
+  // one of them at a time: a role's form, several steps, one step, the flow
+  expect(panel).toMatch(/asRole \? \([\s\S]*?\) : many \? \(\s*<Several[\s\S]*?\) : node \? \(\s*<StepForm[\s\S]*?\) : \([\s\S]*?<FlowForm[\s\S]*?<StepList/);
+  for (const f of ["FlowPanel.tsx", "GoesTo.tsx", "FilesStep.tsx"]) {
+    // a size limit is typed: it goes into the thousands
+    expect([f, hits(/type="number"/g)(src(f))]).toEqual([f, f === "FilesStep.tsx" ? 1 : 0]);
+    // every select looks like its value, at the line's right
+    expect([f, hits(/<Select\b/g)(src(f))]).toEqual([f, hits(/<Select variant="plain" fit/g)(src(f))]);
+  }
+  expect(panel).toMatch(/<SettingLine label="Rounds per step"[^\n]*\n\s*<Stepper/);
+  expect(src("GoesTo.tsx")).toMatch(/<SettingLine label="At most"[^\n]*\n\s*<Stepper/);
+});
+
+test("LOOK-R40 the flow editor's toolbar: the kinds of steps by name, then Save and Run; without room only the names go", () => {
+  const src = (f: string) => sources.find((s) => s.file.endsWith(`loops/${f}`))!.text;
+  const bar = src("FlowToolbar.tsx");
+  expect([...bar.matchAll(/<Tool [^\n]*? name="([^"]+)"/g)].map((m) => m[1]!)).toEqual(["Start", "Step", "Group", "Check", "Checkpoint", "Do", "End", "Arrange"]);
+  expect(bar.lastIndexOf("<Tool ")).toBeLessThan(bar.indexOf("onClick={onSave}"));
+  expect(bar.indexOf("onClick={onSave}")).toBeLessThan(bar.indexOf("<SplitButton"));
+  expect(bar).toContain('h="var(--pv-bar-h)"');
+  expect(src("loops.css")).toMatch(/@container \(max-width: \d+px\) \{ \.pv-loop-bar__name \{ display: none; \} \}/);
+});

@@ -445,7 +445,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const reviewError = useReview((s) => s.error);
   const drafts = useDrafts((s) => (s.key === rkey ? s.drafts : NO_DRAFTS));
   const threads = rkey && reviewFor === rkey ? reviewThreads : NO_THREADS;
-  // as GitLab's switch: off at first, kept for next time; files with comments stay (contract IDE-202)
+  // as GitLab's switch: off at first, kept for next time; files with comments stay (contract IDE-205)
   const [hideWs, setHideWs] = usePersistentState("pervidere.allChangesHideWhitespace", false);
   const commented = useMemo(() => new Set([...threads.map((t) => t.path), ...drafts.map((d) => d.file)]), [threads, drafts]);
   const { files, hidden, byFile, removed, changes, lines } = useAllChanges(src, hideWs, commented);

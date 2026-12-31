@@ -261,7 +261,7 @@ export function hangGone(n: StackNode, ghost: StackNode, spot: OldSpot, nameOf: 
 }
 
 /**
- * The files listed with "Hide whitespace changes" on (IDE-202): without those where only whitespace
+ * The files listed with "Hide whitespace changes" on (IDE-205): without those where only whitespace
  * changed, the others counted without it. One in `keep` (it has comments), a renamed one and one that
  * couldn't be read stay.
  */

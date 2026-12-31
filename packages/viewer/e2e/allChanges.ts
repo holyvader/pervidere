@@ -1,7 +1,7 @@
 /**
  * The All changes window: only the changed files are listed (no All files), Add files draws one the
  * change didn't touch on the diagram and takes it off again (IDE-172); Code starts a long file with
- * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174); Hide whitespace changes (IDE-202). Right-clicks
+ * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174); Hide whitespace changes (IDE-205). Right-clicks
  * the new places (CLAUDE.md). Fails on any console error. KEEP=1 leaves the server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/allChanges.ts [outDir]
  */
@@ -128,7 +128,7 @@ await win.getByText("Diagram", { exact: true }).click();
 await win.getByText("Code", { exact: true }).click();
 check((await arrow("src/data.ts").getAttribute("aria-expanded")) === "false", "kept while another view was shown");
 
-// ── Hide whitespace changes (IDE-202) ────────────────────────────────────────────────────────────
+// ── Hide whitespace changes (IDE-205) ────────────────────────────────────────────────────────────
 const treeText = () => win.locator(".pv-allch__tree").innerText();
 await win.locator('.pv-allch__tree [data-m-file="src/spaces.ts"]').click();
 await file("src/spaces.ts").locator("tr[data-type=add]").first().waitFor();

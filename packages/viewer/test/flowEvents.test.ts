@@ -92,10 +92,10 @@ describe("event steps in the editor", () => {
     ed().connect(id, "step-1");
     expect(currentGraph(ed())!.edges).toMatchObject([{ when: "always" }]);
     expect(whensOf(currentGraph(ed())!.nodes[0])).toEqual(["always"]);
-    expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Remove step"]);
+    expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Ask Claude to change this…", "|", "Remove step"]);
     const add = paneEntries(() => {})[0] as { entries: MenuEntry[] };
-    expect(labels(add.entries).slice(-2)).toEqual(["When…", "Do…"]);
-    expect(labels((add.entries.at(-2) as { entries: MenuEntry[] }).entries)).toEqual(EVENT_GROUPS.flatMap((g, i) => [...(i ? ["|"] : []), ...g.map((k) => EVENTS[k].when)]));
+    expect(labels(add.entries)).toEqual(["Start", "Step", "Parallel group", "Check", "Contracts", "Checkpoint", "Wait for…", "Do…", "End"]);
+    expect(labels((add.entries[0] as { entries: MenuEntry[] }).entries)).toEqual(EVENT_GROUPS.flatMap((g, i) => [...(i ? ["|"] : []), ...g.map((k) => EVENTS[k].when)]));
     expect(EVENT_GROUPS.flat().sort()).toEqual([...EVENT_KINDS].sort());
     ed().close();
   });

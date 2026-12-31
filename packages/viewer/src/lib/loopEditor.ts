@@ -6,12 +6,14 @@ import { DEFAULT_SCHEDULE } from "./flowSchedule.ts";
 import { create } from "zustand";
 import { type FlowNote, sameFlow } from "./flowDraft.ts";
 import { LoopFileError } from "./loopFiles.ts";
-import { arrangeLoop, branchesOf, branchPos, CARD, CELL, GROUP_MAX, groupOf, groupSize, whenWords } from "./loopGraph.ts";
+import { freeId, groupSteps, lineUp, placeBranches, removeSteps, ungroupSteps } from "./loopEdits.ts";
+import { arrangeLoop, branchesOf, CARD, CELL, GROUP_MAX, groupOf, groupSize, LOOP_MAX, whenWords } from "./loopGraph.ts";
+import { plural } from "./text.ts";
 
 /*
  * The loop editor's state (components/loops/*): the open loop, one unsaved draft per loop and project
- * (closing the dialog or opening another loop keeps it, A2 / S4), the selected step (the only source of selection on the canvas,
- * A13), and the edits. Pure enough to test without React (test/loopEditor.test.ts).
+ * (closing the dialog or opening another loop keeps it, A2 / S4), what is selected (the only source of selection on the canvas,
+ * A13), the edits and their undo. Pure enough to test without React (test/loopEditor.test.ts).
  */
 
 export interface Draft {
@@ -32,7 +34,17 @@ export interface Draft {
 /** Why the open flow can't be edited, saved or run right now. */
 export const heldWords = (d: Draft | undefined): string | undefined => (d?.drawing !== undefined ? "The flow is being drawn: stop that first." : d?.before ? "Keep or undo the changes first." : undefined);
 /** What the toolbar and the canvas add: a kind of step, or an event or an action by its own name. */
-export type AddKind = Exclude<LoopNode["kind"], "event" | "action"> | `event:${FlowEventKind}` | `do:${FlowActionKind}`;
+export type AddKind = Exclude<LoopNode["kind"], "event" | "action"> | /** It starts the flow. */ `start:${FlowEventKind}` | /** The flow waits for it. */ `event:${FlowEventKind}` | `do:${FlowActionKind}`;
+/** A flow's edits to undo and redo, oldest first; `tag` and `at`: the last one, so that typing a word is one edit. */
+interface History {
+  past: LoopGraph[];
+  next: LoopGraph[];
+  tag?: string;
+  at?: number;
+}
+const HISTORY_MAX = 100;
+/** Edits of one thing within this long are one. */
+const SAME_MS = 1000;
 
 interface LoopEditorState {
   /** The dialog is open on this project's draft. */
@@ -43,18 +55,40 @@ interface LoopEditorState {
   drafts: Record<string, Draft>;
   /** A save is in flight: another is ignored (S5). */
   saving: boolean;
+  /** The one selected step. */
   selected?: string;
+  /** Several selected steps (then `selected` is none); one, when it was marked in the list to pick more. */
+  several: readonly string[];
+  /** The selected connection: open in the panel of the step it leaves. */
+  edge?: string;
+  /** By draft key. */
+  history: Record<string, History>;
   pane: "step" | "role";
-  /** A one-line notice in the toolbar's status slot. */
+  /** A one-line notice in the dialog's title bar; `undo`: it is about an edit that can be undone. */
   notice?: string;
-  /** A group waiting for Remove to be confirmed (D8). */
-  confirmRemove?: string;
+  noticeUndo?: boolean;
+  /** Words for the line that asks an assistant for a change; `n` counts them, so the same words can come twice. */
+  ask?: { text: string; n: number };
   /** `scope`: where the loop's file is (or, new, where it will be saved). */
   openLoop: (root: string, graph: LoopGraph, saved?: LoopGraph, scope?: LibraryScope) => void;
   /** Where the open loop is saved: the next Save writes (or moves) it there. */
   setScope: (scope: LibraryScope) => void;
   close: () => void;
   select: (id: string | undefined) => void;
+  /** Selects these: none, one or several. */
+  pick: (ids: readonly string[]) => void;
+  /** Adds a step to what is selected, or takes it out; `mark`: a first one is only marked (the list stays). */
+  toggle: (id: string, mark?: boolean) => void;
+  /** Selects a connection, with the step it leaves. */
+  openEdge: (id: string | undefined) => void;
+  undo: () => void;
+  redo: () => void;
+  /** These run in parallel from now on: a new group, or the group among them. */
+  group: (ids: readonly string[]) => boolean;
+  ungroup: (id: string) => boolean;
+  lineUp: (ids: readonly string[], row: boolean) => boolean;
+  /** Puts words in the line that asks an assistant for a change. */
+  askAbout: (ids: readonly string[]) => void;
   setPane: (pane: "step" | "role") => void;
   setNotice: (notice: string | undefined) => void;
   addStep: (kind: AddKind) => string | undefined;
@@ -63,13 +97,20 @@ interface LoopEditorState {
   connect: (from: string, to: string, when?: LoopWhen) => boolean;
   setWhen: (edge: string, when: LoopWhen) => void;
   setLimit: (edge: string, max: number | undefined) => void;
+  /** Leads a connection to another step. */
+  setTo: (edge: string, to: string) => boolean;
   reverse: (edge: string) => boolean;
   removeConnection: (edge: string) => void;
   removeStep: (id: string) => boolean;
+  removeSteps: (ids: readonly string[]) => boolean;
   setStart: (id: string) => void;
   patchStep: (id: string, patch: Partial<LoopNode>) => void;
+  /** Changes several steps in one edit. */
+  patchAll: (ids: readonly string[], patch: (n: LoopNode) => Partial<LoopNode>) => void;
   patchLoop: (patch: Partial<Pick<LoopGraph, "title" | "description" | "max" | "handoff" | "limit">>) => void;
   move: (id: string, x: number, y: number) => void;
+  /** Several steps moved together: one edit. */
+  moveAll: (to: readonly { id: string; x: number; y: number }[]) => void;
   arrange: () => void;
   setLayout: (layout: "LR" | "TB") => void;
   markSaved: (graph: LoopGraph) => void;
@@ -91,20 +132,8 @@ export const whensOf = (n: LoopNode | undefined): LoopWhen[] => (n?.kind === "ev
 /** The contracts step has nothing to edit, its name neither. */
 export const CONTRACTS_LABEL = "Contracts";
 const PREFIX: Record<Exclude<LoopNode["kind"], "event" | "action">, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel", contracts: "contracts" };
-/** A group's branches put back in their places inside the frame, by branch order (D4). */
-const placeBranches = (g: LoopGraph): LoopGraph => {
-  const at = new Map<string, { x: number; y: number }>();
-  for (const n of g.nodes) if (n.kind === "parallel") branchesOf(g, n.id).forEach((b, i) => at.set(b.id, branchPos(i, g.layout)));
-  return { ...g, nodes: g.nodes.map((n) => (at.has(n.id) ? { ...n, ...at.get(n.id)! } : n)) };
-};
 const isBranch = (g: LoopGraph, id: string) => !!groupOf(g, id);
 
-/** The step list's order: along the layout's direction (left to right, or top to bottom); a group's steps right after it, in branch order. */
-export const stepRows = (g: LoopGraph): LoopNode[] =>
-  g.nodes
-    .filter((n) => !groupOf(g, n.id))
-    .sort((a, b) => (g.layout === "LR" ? a.x - b.x || a.y - b.y : a.y - b.y || a.x - b.x))
-    .flatMap((n): LoopNode[] => (n.kind === "parallel" ? [n, ...branchesOf(g, n.id)] : [n]));
 /** Where focus goes after a step is removed (spec: the previous row, else the next one; undefined: the list itself). */
 export function focusAfterRemove(rows: string[], removed: string): string | undefined {
   const i = rows.indexOf(removed);
@@ -135,29 +164,75 @@ export function reverseProblem(g: LoopGraph, edgeId: string): string | undefined
   if (g.edges.some((x) => x.id !== e.id && x.from === e.to && x.to === e.from)) return `${to?.label ?? e.to} already leads to ${from?.label ?? e.from}`;
   return undefined;
 }
-/** A free id with this prefix. */
-const freeId = (g: LoopGraph, prefix: string, used = new Set([...g.nodes.map((n) => n.id), ...g.edges.map((e) => e.id)])) => {
-  for (let i = 1; ; i++) if (!used.has(`${prefix}-${i}`)) return `${prefix}-${i}`;
-};
+/** Every selected step. */
+export const pickedIds = (s: Pick<LoopEditorState, "selected" | "several">): readonly string[] => (s.several.length ? s.several : s.selected ? [s.selected] : NONE);
+const NONE: readonly string[] = [];
+/** What is selected goes with the connection and the notice about something else. */
+const only = (selected: string | undefined) => ({ selected, several: NONE, edge: undefined, pane: "step" as const });
+const withoutKey = <T,>(o: Record<string, T>, key: string) => Object.fromEntries(Object.entries(o).filter(([k]) => k !== key));
+
+/** A step with a change in it; a field set to undefined goes. */
+const patched = (n: LoopNode, patch: Partial<LoopNode>) => Object.fromEntries(Object.entries({ ...n, ...patch }).filter(([, v]) => v !== undefined)) as LoopNode;
+
+/** Why a connection can't lead to a step, if it can't. */
+export function targetProblem(g: LoopGraph, edgeId: string, to: string): string | undefined {
+  const e = g.edges.find((x) => x.id === edgeId);
+  const n = g.nodes.find((x) => x.id === to);
+  if (!e || !n || isBranch(g, to) || e.from === to) return "It can't lead there";
+  if (n.kind === "event" && onlyStarts(n.on)) return `${n.label} only starts a flow`;
+  if (g.edges.some((x) => x.id !== e.id && x.from === e.from && x.to === to)) return "It leads there in another case";
+  return undefined;
+}
 
 export const useLoopEditor = create<LoopEditorState>((set, get) => {
+  /** The graph from before an edit, kept for Undo; edits with the same `tag` soon after each other are one. */
+  const remember = (key: string, g: LoopGraph, tag?: string): Pick<LoopEditorState, "history"> => {
+    const { history } = get();
+    const h = history[key] ?? { past: [], next: [] };
+    const now = Date.now();
+    const same = tag !== undefined && h.tag === tag && now - (h.at ?? 0) < SAME_MS;
+    return { history: { ...history, [key]: { past: same ? h.past : [...h.past, g].slice(-HISTORY_MAX), next: [], ...(tag === undefined ? {} : { tag, at: now }) } } };
+  };
+  /** Undo or redo: the graph from there; what was selected stays when it is still there. */
+  const step = (back: boolean) => {
+    const { current, drafts, history, selected, several } = get();
+    const d = current ? drafts[current] : undefined;
+    const h = current ? history[current] : undefined;
+    if (!current || !d || !h) return;
+    const held = heldWords(d);
+    if (held) return set({ notice: held, noticeUndo: false });
+    const to = back ? h.past.at(-1) : h.next[0];
+    if (!to) return;
+    const there = pickedIds({ selected, several }).filter((id) => to.nodes.some((n) => n.id === id));
+    set({
+      ...only(there.length === 1 ? there[0] : undefined),
+      ...(there.length > 1 ? { several: there } : {}),
+      drafts: { ...drafts, [current]: { ...d, graph: to } },
+      history: { ...history, [current]: back ? { past: h.past.slice(0, -1), next: [d.graph, ...h.next] } : { past: [...h.past, d.graph], next: h.next.slice(1) } },
+      notice: undefined,
+      noticeUndo: false,
+    });
+  };
   /** Changes the open draft's graph. */
-  const edit = (fn: (g: LoopGraph) => LoopGraph | undefined) => {
+  const edit = (fn: (g: LoopGraph) => LoopGraph | undefined, tag?: string) => {
     const { current, drafts } = get();
     const d = current ? drafts[current] : undefined;
     if (!current || !d) return false;
     const held = heldWords(d);
     if (held) {
-      set({ notice: held });
+      set({ notice: held, noticeUndo: false });
       return false;
     }
     const next = fn(d.graph);
     if (!next) return false;
-    set({ drafts: { ...drafts, [current]: { ...d, graph: next } } });
+    // what was said about the edit before this one is over
+    set({ ...remember(current, d.graph, tag), drafts: { ...drafts, [current]: { ...d, graph: next } }, ...(get().noticeUndo ? { notice: undefined, noticeUndo: false } : {}) });
     return true;
   };
   return {
     drafts: {},
+    history: {},
+    several: NONE,
     pane: "step",
     saving: false,
     openLoop: (root, graph, saved, scope = "project") => {
@@ -166,7 +241,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       // the loop's unsaved draft comes back as it was (A2), whatever other loop was opened since (S4)
       const keep = d && (saved ? d.saved === graphKey(saved) : d.saved === undefined);
       const fresh: Draft = { graph, ...(saved ? { saved: graphKey(saved), savedScope: scope } : {}), scope };
-      set({ open: root, current: key, selected: undefined, pane: "step", notice: undefined, drafts: keep ? get().drafts : { ...get().drafts, [key]: fresh } });
+      set({ open: root, current: key, ...only(undefined), notice: undefined, ask: undefined, ...(keep ? {} : { history: withoutKey(get().history, key) }), drafts: keep ? get().drafts : { ...get().drafts, [key]: fresh } });
     },
     setScope: (scope) => {
       const { current, drafts } = get();
@@ -174,13 +249,55 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       if (current && d) set({ drafts: { ...drafts, [current]: { ...d, scope } } });
     },
     close: () => set({ open: undefined, current: undefined, pane: "step", notice: undefined }),
-    select: (selected) => set({ selected, pane: "step" }),
+    select: (selected) => set(only(selected)),
+    pick: (ids) => set({ ...only(ids.length === 1 ? ids[0] : undefined), ...(ids.length > 1 ? { several: ids } : {}) }),
+    toggle: (id, mark) => {
+      const was = pickedIds(get());
+      const ids = was.includes(id) ? was.filter((x) => x !== id) : [...was, id];
+      if (mark && ids.length === 1) set({ ...only(undefined), several: ids });
+      else get().pick(ids);
+    },
+    openEdge: (id) => {
+      const from = id && currentGraph(get())?.edges.find((e) => e.id === id)?.from;
+      set(from ? { ...only(from), edge: id } : { edge: undefined });
+    },
+    undo: () => step(true),
+    redo: () => step(false),
+    group: (ids) => {
+      let id: string | undefined;
+      const ok = edit((g) => {
+        const r = groupSteps(g, ids);
+        id = r?.id;
+        return r?.graph;
+      });
+      if (ok) set({ ...only(id), notice: `${plural(branchesOf(currentGraph(get())!, id!).length, "step")} run in parallel`, noticeUndo: true });
+      return ok;
+    },
+    ungroup: (id) => {
+      let ids: string[] = [];
+      const ok = edit((g) => {
+        const r = ungroupSteps(g, id);
+        ids = r?.ids ?? [];
+        return r?.graph;
+      });
+      if (ok) {
+        get().pick(ids);
+        set({ notice: "Ungrouped: the steps run one after another", noticeUndo: true });
+      }
+      return ok;
+    },
+    lineUp: (ids, row) => edit((g) => lineUp(g, ids, row)),
+    askAbout: (ids) => {
+      const names = ids.map((id) => currentGraph(get())?.nodes.find((n) => n.id === id)?.label).filter((n) => n !== undefined).map((n) => `"${n}"`);
+      set({ ask: { text: `${names.length > 1 ? `${names.slice(0, -1).join(", ")} and ${names.at(-1)}` : names.join("")}: `, n: (get().ask?.n ?? 0) + 1 } });
+    },
     setPane: (pane) => set({ pane }),
-    setNotice: (notice) => set({ notice }),
+    setNotice: (notice) => set({ notice, noticeUndo: false }),
     addStep: (kind) => {
       let id: string | undefined;
       edit((g) => {
-        const on = kind.startsWith("event:") ? (kind.slice(6) as FlowEventKind) : undefined;
+        const starts = kind.startsWith("start:");
+        const on = starts || kind.startsWith("event:") ? (kind.slice(6) as FlowEventKind) : undefined;
         const act = kind.startsWith("do:") ? (kind.slice(3) as FlowActionKind) : undefined;
         id = kind === "end" && !g.nodes.some((n) => n.id === "end") ? "end" : freeId(g, on ? `on-${on.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`)}` : act ? `do-${act}` : PREFIX[kind as keyof typeof PREFIX]);
         const last = [...g.nodes].reverse().find((n) => !isBranch(g, n.id));
@@ -202,8 +319,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label, ...(on === "schedule" ? { every: DEFAULT_SCHEDULE } : {}), ...(isFileKind(on) ? { files: defaultFiles(on) } : {}) } : act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
         const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script" || on || act) ? id : g.start;
         const first = g.nodes.find((n) => n.id === g.start);
-        if (on && onlyStarts(on) && first) {
-          // it can only start the flow: beside the start, leading where that one leads (or to it)
+        if (on && (starts || onlyStarts(on)) && first) {
+          // it starts the flow: beside the start, leading where that one leads (or to it)
           const goes = first.kind === "event" ? g.edges.find((e) => e.from === first.id)?.to : first.id;
           const taken = new Set(flowStarts(g).map((n) => (g.layout === "LR" ? n.y : n.x)));
           let off = g.layout === "LR" ? first.y : first.x;
@@ -214,7 +331,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         }
         return { ...g, start, nodes: [...g.nodes, node] };
       });
-      if (id) set({ selected: id, pane: "step" });
+      if (id) set(only(id));
       return id;
     },
     addBranch: (group) => {
@@ -243,28 +360,38 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
         edges: g.edges.map((e): LoopEdge => {
           if (e.id !== id) return e;
           const { max: _drop, ...rest } = e;
-          return max ? { ...rest, max } : rest;
+          return max ? { ...rest, max: Math.min(max, LOOP_MAX) } : rest;
         }),
       })),
+    setTo: (id, to) => edit((g) => (targetProblem(g, id, to) ? undefined : { ...g, edges: g.edges.map((e) => (e.id === id ? { ...e, to } : e)) })),
     reverse: (id) => edit((g) => (reverseProblem(g, id) ? undefined : { ...g, edges: g.edges.map((e) => (e.id === id ? { ...e, from: e.to, to: e.from } : e)) })),
     removeConnection: (id) => edit((g) => ({ ...g, edges: g.edges.filter((e) => e.id !== id) })),
-    removeStep: (id) => {
-      const g = currentGraph(get());
-      const { current, drafts } = get();
-      if (g && !heldWords(current ? drafts[current] : undefined) && g.start === id && g.nodes.length > 1) {
-        set({ notice: "Pick another start first (Start here), then remove this step." });
-        return false;
-      }
-      // a group goes with its steps; a step leaves its group (which may then show P1)
-      const gone = new Set([id, ...(g ? branchesOf(g, id).map((b) => b.id) : [])]);
-      const ok = edit((x) => placeBranches({ ...x, start: gone.has(x.start) ? "" : x.start, nodes: x.nodes.filter((n) => !gone.has(n.id)), edges: x.edges.filter((e) => !gone.has(e.from) && !gone.has(e.to)) }));
-      if (ok && gone.has(get().selected ?? "")) set({ selected: undefined });
-      return ok;
+    removeStep: (id) => get().removeSteps([id]),
+    removeSteps: (ids) => {
+      let r: ReturnType<typeof removeSteps>;
+      let start = false;
+      const ok = edit((g) => {
+        r = removeSteps(g, ids);
+        start = !r;
+        return r?.graph;
+      });
+      if (start) set({ notice: "Pick another start first (Start here), then remove this step.", noticeUndo: false });
+      if (!ok || !r) return false;
+      const { gone, said } = r;
+      const left = pickedIds(get()).filter((id) => !gone.has(id));
+      get().pick(left);
+      set({ notice: said, noticeUndo: true });
+      return true;
     },
     setStart: (id) => edit((g) => (g.nodes.some((n) => n.id === id && (n.kind === "agent" || n.kind === "script" || n.kind === "event" || n.kind === "action")) && !isBranch(g, id) ? { ...g, start: id } : undefined)),
-    patchStep: (id, patch) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? (Object.fromEntries(Object.entries({ ...n, ...patch }).filter(([, v]) => v !== undefined)) as LoopNode) : n)) })),
-    patchLoop: (patch) => edit((g) => Object.fromEntries(Object.entries({ ...g, ...patch }).filter(([, v]) => v !== undefined)) as unknown as LoopGraph),
-    move: (id, x, y) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? { ...n, x: Math.round(x), y: Math.round(y) } : n)) })),
+    patchStep: (id, patch) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (n.id === id ? patched(n, patch) : n)) }), `step:${id}:${Object.keys(patch).join()}`),
+    patchAll: (ids, patch) => edit((g) => ({ ...g, nodes: g.nodes.map((n) => (ids.includes(n.id) ? patched(n, patch(n)) : n)) })),
+    patchLoop: (patch) => edit((g) => Object.fromEntries(Object.entries({ ...g, ...patch }).filter(([, v]) => v !== undefined)) as unknown as LoopGraph, `flow:${Object.keys(patch).join()}`),
+    move: (id, x, y) => get().moveAll([{ id, x, y }]),
+    moveAll: (to) => {
+      const at = new Map(to.map((t) => [t.id, { x: Math.round(t.x), y: Math.round(t.y) }]));
+      edit((g) => (g.nodes.some((n) => at.has(n.id) && (at.get(n.id)!.x !== n.x || at.get(n.id)!.y !== n.y)) ? { ...g, nodes: g.nodes.map((n) => (at.has(n.id) ? { ...n, ...at.get(n.id)! } : n)) } : undefined), `move:${[...at.keys()].join()}`);
+    },
     arrange: () => edit((g) => arrangeLoop(g)),
     setLayout: (layout) => edit((g) => arrangeLoop({ ...g, layout })),
     markSaved: (graph) => {
@@ -295,7 +422,8 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const root = get().open ?? current.slice(0, current.indexOf("\n"));
           const key = draftKey(root, graph.name, scope);
           const { [current]: _old, ...rest } = get().drafts;
-          set({ drafts: { ...rest, [key]: { graph: now.graph, saved: graphKey(graph), scope: now.scope ?? scope, savedScope: scope, ...(now.drawn ? { drawn: { ...now.drawn, notes: [] } } : {}), ...(now.drawing !== undefined ? { drawing: now.drawing } : {}), ...(now.before ? { before: now.before } : {}) } }, ...(get().current === current ? { current: key } : {}) });
+          const past = get().history[current];
+          set({ ...(past ? { history: { ...withoutKey(get().history, current), [key]: past } } : {}), drafts: { ...rest, [key]: { graph: now.graph, saved: graphKey(graph), scope: now.scope ?? scope, savedScope: scope, ...(now.drawn ? { drawn: { ...now.drawn, notes: [] } } : {}), ...(now.drawing !== undefined ? { drawing: now.drawing } : {}), ...(now.before ? { before: now.before } : {}) } }, ...(get().current === current ? { current: key } : {}) });
         }
         return scope !== (from ?? scope) ? `Saved in ${scope === "user" ? "~/.claude/loops" : ".claude/loops"}` : "Saved";
       } catch (e) {
@@ -315,7 +443,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       const fresh = !from.nodes.length;
       const same = !fresh && sameFlow(from, graph);
       const { before: _was, ...clean } = rest;
-      set({ drafts: { ...drafts, [key]: same ? { ...clean, graph: from } : { ...clean, graph, drawn, ...(fresh ? {} : { before: from }) } }, ...(key === current ? { selected: undefined, pane: "step" as const, notice: undefined } : {}) });
+      set({ drafts: { ...drafts, [key]: same ? { ...clean, graph: from } : { ...clean, graph, drawn, ...(fresh ? {} : { before: from }) } }, ...(key === current ? { ...only(undefined), notice: undefined } : {}), ...(fresh && !same ? remember(key, from) : {}) });
       return !same;
     },
     setDrawing: (key, asked) => {
@@ -329,20 +457,21 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
       const d = current ? drafts[current] : undefined;
       if (!current || !d?.before) return;
       const { before: _was, ...rest } = d;
-      set({ drafts: { ...drafts, [current]: rest }, notice: undefined });
+      // kept, it is an edit like any other: Undo takes it back
+      set({ ...remember(current, d.before), drafts: { ...drafts, [current]: rest }, notice: undefined });
     },
     undoChanges: () => {
       const { current, drafts } = get();
       const d = current ? drafts[current] : undefined;
       if (!current || !d?.before) return;
       const { before, drawn: _drawn, ...rest } = d;
-      set({ drafts: { ...drafts, [current]: { ...rest, graph: before } }, selected: undefined, notice: undefined });
+      set({ drafts: { ...drafts, [current]: { ...rest, graph: before } }, ...only(undefined), notice: undefined });
     },
     forget: (root, name, scope) => {
       const key = draftKey(root, name, scope);
       if (!get().drafts[key]) return;
       const { [key]: _drop, ...rest } = get().drafts;
-      set({ drafts: rest, ...(get().current === key ? { open: undefined, current: undefined } : {}) });
+      set({ drafts: rest, history: withoutKey(get().history, key), ...(get().current === key ? { open: undefined, current: undefined } : {}) });
     },
   };
 });

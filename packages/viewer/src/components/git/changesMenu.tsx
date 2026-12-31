@@ -51,7 +51,7 @@ export interface ChangesMenuContext {
   worktree: boolean;
   /** Paths of the changed files (a file not in it is unchanged). */
   changed: ReadonlySet<string>;
-  /** The window's "Hide whitespace changes" switch (IDE-202). */
+  /** The window's "Hide whitespace changes" switch (IDE-205). */
   whitespace?: { hidden: boolean; toggle: () => void };
   /** The window's Coverage switch (F17): on, why it can't be, flip it. */
   coverage?: { on: boolean; reason?: string; toggle: () => void };

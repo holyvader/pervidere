@@ -1,4 +1,4 @@
-import { Box, Button, Checkbox, Flex, FormField, Input, Select, Text, textPx } from "@pervidere/design-system";
+import { Box, Button, Checkbox, Flex, FormField, Input, Select, SettingLine, Text, textPx } from "@pervidere/design-system";
 import { IconPlus } from "@pervidere/design-system/icons";
 import type { FlowFileEventKind, FlowFiles, FlowFilesPreview, LoopNode } from "@pervidere/schema";
 import { type MouseEvent, useEffect, useState } from "react";
@@ -36,7 +36,7 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
   const chosen = !!f.rules;
   const toggle = (r: string, yes: boolean) => put({ rules: yes ? [...(f.rules ?? []), r] : (f.rules ?? []).filter((x) => x !== r) });
   return (
-    <Flex direction="column" gap="2.5" data-loop-event={on}>
+    <Flex direction="column" gap="1.5" data-loop-event={on}>
       <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {EVENTS[on].about}
       </Text>
@@ -47,9 +47,9 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
         </Box>
       ) : (
         <>
-          <FormField label="Which rules">
-            <Select size="sm" label="Which rules" value={chosen ? "some" : "all"} onValueChange={(v) => put({ rules: v === "some" ? (rules?.length ? [rules[0]!.id] : []) : undefined })} options={[{ value: "all", label: "Every import rule" }, { value: "some", label: "Only the ones I choose" }]} />
-          </FormField>
+          <SettingLine label="Which rules">
+            <Select variant="plain" fit label="Which rules" value={chosen ? "some" : "all"} onValueChange={(v) => put({ rules: v === "some" ? (rules?.length ? [rules[0]!.id] : []) : undefined })} options={[{ value: "all", label: "Every import rule" }, { value: "some", label: "Only the ones I choose" }]} />
+          </SettingLine>
           <Box role="group" aria-label="Import rules" bg="bg.subtle" rounded="l2" px="3" py="2" fontSize="body" lineHeight={textPx(19)} maxH="220px" overflowY="auto" data-import-rules="" aria-live="polite">
             {found?.error ? <Text>{found.error}</Text> : !rules ? <Text color="fg.muted">Looking…</Text> : null}
             {rules?.map((r) => (
@@ -91,9 +91,9 @@ export function ArchitectureStep({ id, on, files: f }: { id: string; on: FlowFil
       <FormField label={on === "ruleLoosened" ? "In which contracts" : "In which files"} hint="From the project's folder. ** is everywhere, src/features/* one level of names.">
         <Input size="sm" fontFamily="mono" aria-label={on === "ruleLoosened" ? "In which contracts" : "In which files"} value={f.where} maxLength={200} spellCheck={false} onChange={(e) => put({ where: e.target.value.trimStart() })} />
       </FormField>
-      <FormField label="Look when">
-        <Select size="sm" label="Look when" value={f.after} onValueChange={(v) => put({ after: v as FlowFiles["after"] })} options={AFTERS.map(({ value, label }) => ({ value, label }))} />
-      </FormField>
+      <SettingLine label="Look when">
+        <Select variant="plain" fit label="Look when" value={f.after} onValueChange={(v) => put({ after: v as FlowFiles["after"] })} options={AFTERS.map(({ value, label }) => ({ value, label }))} />
+      </SettingLine>
       <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
         {on === "importForbidden" ? "The next step gets each import with its line and the rule it breaks." : "The next step gets each rule with what it lets through now."} {f.after === "turn" ? "What the assistant puts right before it finishes, and what you change by hand, doesn't start it." : "What the commits hold counts, whoever wrote them."}
       </Text>

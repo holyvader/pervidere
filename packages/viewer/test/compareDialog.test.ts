@@ -59,7 +59,7 @@ describe("long diffs", () => {
 
 describe("Hide whitespace changes", () => {
   const f = (path: string, additions: number, deletions: number, status: "modified" | "renamed" = "modified") => ({ path, status, additions, deletions });
-  test("IDE-202 whitespace-only files leave, the others are counted without it", () => {
+  test("IDE-205 whitespace-only files leave, the others are counted without it", () => {
     const lines = new Map([
       ["indent.ts", changedLines("a {\nb\n}\n", "a {\n  b\n}\n")],
       ["eof.ts", changedLines("a", "a\n")],
@@ -71,7 +71,7 @@ describe("Hide whitespace changes", () => {
     expect(withoutWhitespace(files, lines).map((x) => [x.path, x.additions, x.deletions])).toEqual([["both.ts", 1, 0], ["mode.sh", 0, 0], ["moved.ts", 0, 0], ["unread.png", 0, 0]]);
     expect(withoutWhitespace(files, lines, new Set(["indent.ts"]))[0]!.path).toBe("indent.ts"); // it has comments
   });
-  test("IDE-202 shown, a re-indented line is a change", () => {
+  test("IDE-205 shown, a re-indented line is a change", () => {
     expect(diffLines(["a", "b"], ["a", "  b"], 1, 1, true).map((l) => l.type)).toEqual(["same", "del", "add"]);
     expect(diffLines(["a", "b"], ["a", "  b"]).map((l) => l.type)).toEqual(["same", "same"]);
   });

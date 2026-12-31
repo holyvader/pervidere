@@ -146,7 +146,7 @@ describe("From tickets", () => {
   const shown = (q = "") => ticketGroups(filterModel(m, q, "tickets"));
   const rows = (t: ReturnType<typeof shown>[number]) => t.rows.map((x) => `${x.group.title}${x.branch ? ` ${x.row.branch}` : ""}`);
 
-  test("IDE-205 by ticket, the newest first, each with its projects; the branch only where a project has it twice", () => {
+  test("IDE-206 by ticket, the newest first, each with its projects; the branch only where a project has it twice", () => {
     expect(shown().map((t) => [t.key, t.projects, rows(t)])).toEqual([
       ["ticket:jira:SK-4046", 1, ["web"]],
       ["ticket:jira:SK-4030", 2, ["skyfall nav", "skyfall nav-2", "web"]],
@@ -155,7 +155,7 @@ describe("From tickets", () => {
     ]);
   });
 
-  test("IDE-205 the search finds a ticket and a project, and never a checkout without a ticket", () => {
+  test("IDE-206 the search finds a ticket and a project, and never a checkout without a ticket", () => {
     expect(shown("mfa").map((t) => t.issue.kicker)).toEqual(["SK-4046"]);
     expect(shown("web").flatMap(rows)).toEqual(["web", "web"]);
   });

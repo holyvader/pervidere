@@ -1,6 +1,6 @@
 import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
 import type { StackNode } from "../graph/renderStack.ts";
-import type { ChangedElement, RemovedDeclaration } from "./changedElements.ts";
+import type { ChangedElement, ChangedLines, RemovedDeclaration } from "./changedElements.ts";
 
 /*
  * Show all changes (components/git/ChangesModal.tsx): what the window is looking at, its own Back /
@@ -114,24 +114,25 @@ export function wasRenderedIn(name: string, before: Map<string, string>, now: Ma
   return [...before].filter(([path, text]) => tag.test(text) && !tag.test(now.get(path) ?? "")).map(([path]) => path);
 }
 
-/** What "All files" draws and lists of a project: every scanned element of its own files (no libraries, routes or assets). */
+/** What the window's diagram can draw of a project: every scanned element of its own files (no libraries, routes or assets). */
 export const isProjectElement = (n: GraphNode) => n.kind !== "external" && n.kind !== "route" && !n.asset && !n.id.startsWith("asset:") && !!n.filePath;
 
-/** The project's scanned files (paths), sorted: "All files" lists them beside the changed ones. */
+/** The project's scanned files (paths), sorted. */
 export function projectFiles(snapshot: Snapshot): string[] {
   const out = new Set<string>();
   for (const n of Object.values(snapshot.nodes)) if (isProjectElement(n)) out.add(n.filePath);
   return [...out].sort();
 }
 
-/** A row of the left list: a changed file (its git status), or with "All files" an unchanged one. */
-export type ListedFile = GitStatusFile | { path: string; status: "unchanged" };
+/** Lock files: written by a package manager, long, and rarely read. */
+const LOCK_FILE = /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|pnpm-lock\.yaml|bun\.lockb?|deno\.lock|composer\.lock|Gemfile\.lock|Podfile\.lock|Cargo\.lock|poetry\.lock|uv\.lock|Pipfile\.lock|pdm\.lock|go\.sum|pubspec\.lock|mix\.lock|flake\.lock|gradle\.lockfile|packages\.lock\.json|Package\.resolved)$/;
+export const isLockFile = (path: string) => LOCK_FILE.test(path);
 
-/** The changed files, and with `all` every other scanned file of the project as unchanged, in path order. */
-export function listedFiles(changed: GitStatusFile[], all: readonly string[] | undefined): ListedFile[] {
-  if (!all) return changed;
-  const seen = new Set(changed.map((f) => f.path));
-  return [...changed, ...all.filter((p) => !seen.has(p)).map((path) => ({ path, status: "unchanged" as const }))];
+/** The elements added to the window's diagram without one (a file: with everything of it). */
+export function takeOff(snapshot: Snapshot, added: ReadonlySet<string>, id: string): Set<string> {
+  const n = snapshot.nodes[id];
+  const whole = n && (n.kind === "module" || n.file) ? n.filePath : undefined;
+  return new Set([...added].filter((x) => x !== id && (!whole || snapshot.nodes[x]?.filePath !== whole)));
 }
 
 /**
@@ -257,4 +258,19 @@ export function hangGone(n: StackNode, ghost: StackNode, spot: OldSpot, nameOf: 
     const name = nameOf(x);
     return name ? spot.tags.get(name) : undefined;
   }) };
+}
+
+/**
+ * The files listed with "Hide whitespace changes" on (IDE-205): without those where only whitespace
+ * changed, the others counted without it. One in `keep` (it has comments), a renamed one and one that
+ * couldn't be read stay.
+ */
+export function withoutWhitespace(files: GitStatusFile[], lines: ReadonlyMap<string, ChangedLines>, keep: ReadonlySet<string> = new Set()): GitStatusFile[] {
+  return files.flatMap((f) => {
+    const l = lines.get(f.path);
+    if (!l?.counts) return [f];
+    const { additions, deletions } = l.counts;
+    if (!additions && !deletions && f.status === "modified" && l.before !== l.after && !keep.has(f.path)) return [];
+    return additions === f.additions && deletions === f.deletions ? [f] : [{ ...f, additions, deletions }];
+  });
 }

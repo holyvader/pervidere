@@ -9,6 +9,8 @@ GIT-2 a commit takes only the files you ticked
 GIT-3 a push never forces
 GIT-4 switching a branch never loses work: it's refused, or your changes are put aside and kept
 GIT-5 reverting changes keeps a backup that brings them back
+GIT-6 what a branch or a pull or merge request changed is counted from the same point everywhere: where it left the branch it goes into, as origin has that branch, not an older copy of it here; for a request that branch is read from origin first
+GIT-7 a comparison lists every file git says changed, one where only whitespace did too, with the line counts GitHub and GitLab show; an element counts as changed only when more than its whitespace did
 FILE-1 reading a project writes nothing into it
 FILE-2 nothing outside the project, or in its .git folder, is created, moved or deleted
 FILE-3 a new, renamed or moved file never replaces another

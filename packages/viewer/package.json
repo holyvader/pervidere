@@ -34,6 +34,7 @@
     "e2e:name-groups": "bun e2e/nameGroups.ts",
     "e2e:top-bar": "bun e2e/topBar.ts",
     "e2e:change-strip": "bun e2e/changeStrip.ts",
+    "e2e:all-changes": "bun e2e/allChanges.ts",
     "e2e:show-diff": "bun e2e/showDiff.ts",
     "e2e:density": "bun e2e/density.ts",
     "e2e:calm-panels": "bun e2e/calmPanels.ts",

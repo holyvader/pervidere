@@ -272,9 +272,9 @@ try {
   await (await openFilter(page, panel)).getByRole("radio", { name: /From tickets/ }).click();
   check((await row(ticket).count()) === 1 && (await row(web).count()) === 0, "chip From tickets: only ticket worktrees");
   const th = panel.locator('[data-ticket="ACME-7"]');
-  check((await th.innerText()).replace(/\s+/g, " ") === "Fix login redirect ACME-7 · 1 project" && (await header.count()) === 0, `IDE-205 the ticket is the header (${JSON.stringify(await th.innerText())})`);
+  check((await th.innerText()).replace(/\s+/g, " ") === "Fix login redirect ACME-7 · 1 project" && (await header.count()) === 0, `IDE-206 the ticket is the header (${JSON.stringify(await th.innerText())})`);
   const under = (await row(ticket).innerText()).replace(/\s+/g, " ");
-  check(under.startsWith("web-app") && !under.includes("ACME-7") && !/(^| )0( |$)/.test(under), `IDE-205 its row is the project, the ticket not said again (${under})`);
+  check(under.startsWith("web-app") && !under.includes("ACME-7") && !/(^| )0( |$)/.test(under), `IDE-206 its row is the project, the ticket not said again (${under})`);
   await until(async () => (await row(ticket).locator("[data-request]").count()) === 1, 5000);
   check((await row(ticket).locator("[data-request]").innerText()).replace(/\s+/g, " ") === "#482 open", "…with its pull request");
   await shot("by-ticket");

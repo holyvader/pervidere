@@ -17,6 +17,7 @@ import { RevertDialog } from "./RevertDialog.tsx";
 import { dropComparison, OPEN_COMPARE_EVENT, openCompare, openKeptComparison, useCompareDialog } from "../../lib/compareDialog.ts";
 import { leaveWorkspace } from "../../lib/leaveWorkspace.ts";
 import { canExit } from "../../lib/workspace.ts";
+import { requestBase } from "../../lib/gitCompare.ts";
 import { baseBranchOf, branchOptions, checkoutMoved, groupByPrefix, remoteLabel } from "../../lib/branches.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { openView, read, type View } from "../../lib/projects.ts";
@@ -641,10 +642,8 @@ function CompareChoices({ dir, git, repo, active, stacked, field, onCompare }: {
   const against = mergeBase ? "merge-base" : "base";
   const pick = (d: Diff) => onCompare(d);
   const pickRequest = (r: GitRequest) => {
-    // compared with the branch it merges into, when that branch is here
-    const names = new Set(git.branches.map((b) => b.name));
-    const into = r.baseBranch && [r.baseBranch, `origin/${r.baseBranch}`].find((n) => names.has(n));
-    pick({ base: into || base, request: r.ref, against, ...(r.title || r.url ? { requestInfo: { title: r.title, author: r.author, url: r.url } } : {}) });
+    // compared with the branch it merges into
+    pick({ base: requestBase(r, base), request: r.ref, against, ...(r.title || r.url ? { requestInfo: { title: r.title, author: r.author, url: r.url } } : {}) });
   };
   const sourceName = listed?.list ? { gh: "GitHub CLI", glab: "GitLab CLI", git: "git" }[listed.list.source] : undefined;
 

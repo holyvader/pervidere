@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import type { GitRefs, GitRequest } from "@pervidere/schema";
 import { requestLabel } from "../src/lib/compareDialog.ts";
 import { baseBranchOf } from "../src/lib/branches.ts";
-import { branchBase, branchRequest, checkoutRequest, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestOf, unrelatedNote, worktreeRequest } from "../src/lib/gitCompare.ts";
+import { branchBase, branchRequest, checkoutRequest, commitLabel, commitRequest, compareTwoRequest, currentRequest, isAncestorIn, rangeLabel, rangeRequest, rangeText, requestForm, requestOf, unrelatedNote, worktreeRequest } from "../src/lib/gitCompare.ts";
 
 const S = (c: string) => c.repeat(40);
 const refs = {
@@ -65,6 +65,10 @@ describe("what changed on this branch (A9)", () => {
     expect(branchBase(refs, pr)).toBe("main");
     expect(branchBase(refs, { ...pr, baseBranch: "develop" })).toBe("origin/develop");
     expect(branchBase(refs, { ...pr, baseBranch: "gone" })).toBe("main");
+    // a request goes into its own branch, here or not: the comparison reads that from origin
+    expect(requestForm({ ...pr, baseBranch: "gone" }, "main").base).toBe("gone");
+    expect(requestForm({ ...pr, baseBranch: "develop" }, "origin/develop").base).toBe("origin/develop");
+    expect(requestForm({ ...pr, baseBranch: undefined }, "main").base).toBe("main");
     expect(baseBranchOf(["x", "master"], null)).toBe("master");
     expect(baseBranchOf(["origin/trunk"], { defaultBranch: "trunk" })).toBe("origin/trunk");
   });

@@ -186,7 +186,7 @@ Bart (2026-12-30): Ctrl / Shift with a click should select several files, to mov
 ## IDE-96 files cut or copied in Files paste into any project or worktree of the app; a name taken there gets a new one, and a file with unsaved text isn't moved until it's saved
 Bart (2026-12-30): copy and paste should work with several files, also from one worktree into another. The clipboard kept only paths inside the project, so after a switch it looked for them in the wrong folder. It now remembers which project they are from, and the server copies between the two. Moving a file on disk would leave its unsaved text without a file, so that is refused with what to do.
 
-## IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the default branch, read from origin; a link of another repository says whose it is
+## IDE-98 a link pasted into Compare, of a pull or merge request or a branch of this repository, is compared at once with the newest commit of the branch the request goes into, or of the default branch, read from origin; a link of another repository says whose it is
 Bart (2026-12-30): when he has the link he wants a field to paste it into, compared against the latest master. A checkout is often behind, so main is read from origin, into a ref of ours that goes away (GIT-1). It is compared from where the branch left main, as the request's own page does: otherwise what main got since would show as removed. The field is the list's search field, so there is one field, not two
 tickets: #270
 
@@ -256,6 +256,18 @@ Bart (2026-12-30): "I must turn on jira plugin every time". The desktop app's pa
 
 ## IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed
 Bart (2026-12-30): "can we keep it enabled between updates?". A built-in plugin is the app's own code, checked with the update itself, so asking again for each new version of Jira or Linear protected nothing. A plugin you added, also one that replaces a built-in one, still waits for a review when its files change (IDE-8).
+
+## IDE-172 All changes and Compare list only the files that changed; files the change didn't touch are added to its diagram with Add files, drawn there beside the changes and taken off again, and never counted among them
+Bart (2026-12-31): "We drop Tab - All files but on diagram I can still add files that was not modified". A list of every file hid what changed; on the diagram an unchanged file next to a change explains it. An added file that is picked is shown in the other views while it is picked
+tickets: #293
+
+## IDE-173 the diff of a file starts with its first 300 lines and Show all, which says how many more there are; a line that was picked or has a comment is always shown
+Bart (2026-12-31): "long files should present only first 300 lines - the rest after click - Show all". Counted in the lines drawn, after unchanged ones are folded
+tickets: #293
+
+## IDE-174 a file in a list of diffs is collapsed and opened again with its arrow, or all of them from the right-click menu; a lock file starts collapsed, and picking a file opens it
+Bart (2026-12-31): "files like package-lock.json want to collapse and do not scroll". A collapsed file isn't read until it is opened, and it says how many comments it holds
+tickets: #293
 
 ## IDE-190 a panel can hold switches of the app's own settings: each is the setting itself, under the name and in the section Settings has for it, and changes only when you click it; the panel's file names which, never what one is called or set to
 Bart (2026-12-30) asked for "switches from the settings" in the panels an assistant builds, "without sacrificing security". A panel's file can come with a cloned project or from an assistant's answer, so it must not be able to dress a switch up as something else or flip one: it only picks from the app's list, and the app shows its own name and where the setting lives. Stage 3 of the custom panels plan.
@@ -330,6 +342,10 @@ tickets: #294
 The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
 
-## IDE-205 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
+## IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
+Bart (2026-12-31): "I would like to skip whitespace changes in Changes dialog (only from the UI) if the switch is on like gitlab does". Git is read the same either way, only the window leaves them out. Off at first, so the counts are those of GitLab, which also starts by showing them. A hidden file's comments would have no place to be read, so it stays
+tickets: #293
+
+## IDE-206 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
 Bart (2026-12-31): "when From tickets is selected I would like to have grouped this view by ticket". One ticket often spans several repositories, and by project its title was repeated in each. He picked two-line rows over one-line ones, where long project names were cut.
 tickets: #295

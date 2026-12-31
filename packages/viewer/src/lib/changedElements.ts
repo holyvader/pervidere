@@ -25,6 +25,8 @@ export interface ChangedLines {
   after?: string;
   /** Top-level declarations the file had then and no longer has (a deleted file: all of them). */
   removed?: RemovedDeclaration[];
+  /** Its lines added and removed when whitespace doesn't count (a file there then and now). */
+  counts?: { additions: number; deletions: number };
 }
 
 /** A declaration the change removed: read from the old text, so only its name, a guessed kind and its old line. */
@@ -69,10 +71,20 @@ export function changedLines(before: string, now: string): ChangedLines {
   const touched = new Set<number>();
   let lastB = 0;
   let pending = false;
-  for (const r of diffLines(before.replace(/\r/g, "").split("\n"), now.replace(/\r/g, "").split("\n"))) {
-    if (r.type === "del") pending = true;
-    else {
-      if (r.type === "add") added.add(r.b);
+  const a = before.replace(/\r/g, "").split("\n");
+  const b = now.replace(/\r/g, "").split("\n");
+  const counts = { additions: 0, deletions: 0 };
+  // the empty "line" after a final newline is none
+  const last = (text: string, at: number, of: string[]) => text === "" && at === of.length;
+  for (const r of diffLines(a, b)) {
+    if (r.type === "del") {
+      pending = true;
+      if (!last(r.text, r.a, a)) counts.deletions++;
+    } else {
+      if (r.type === "add") {
+        added.add(r.b);
+        if (!last(r.text, r.b, b)) counts.additions++;
+      }
       if (pending) {
         touched.add(r.b);
         if (lastB) touched.add(lastB);
@@ -85,7 +97,7 @@ export function changedLines(before: string, now: string): ChangedLines {
   const then = declarationsIn(before);
   const names = declarationsIn(now).names;
   const removed = then.top.filter((d) => !names.has(d.name));
-  return { added, touched, before, after: now, removed };
+  return { added, touched, before, after: now, removed, counts };
 }
 
 /**

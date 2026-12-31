@@ -105,9 +105,15 @@ export function requestOf(branch: { name: string; remote?: boolean }, requests: 
   return requests.find((r) => r.headBranch === own && r.state !== "closed" && r.state !== "merged") ?? requests.find((r) => r.headBranch === own);
 }
 
+/**
+ * What a request is compared with: the branch it goes into, whether that is here or not (its newest
+ * commit is read from origin, scanner's diffScan.ts); `base` when the host didn't say which.
+ */
+export const requestBase = (r: Pick<GitRequest, "baseBranch"> | undefined, base: string): string => (!r?.baseBranch || base === r.baseBranch || base === `origin/${r.baseBranch}` ? base : r.baseBranch);
+
 /** The request form (review threads load with it). */
 export function requestForm(r: GitRequest, base: string): CompareRequest {
-  return { base, request: r.ref, against: "merge-base", ...(r.title || r.url ? { requestInfo: { title: r.title, author: r.author, url: r.url } } : {}) };
+  return { base: requestBase(r, base), request: r.ref, against: "merge-base", ...(r.title || r.url ? { requestInfo: { title: r.title, author: r.author, url: r.url } } : {}) };
 }
 
 /**

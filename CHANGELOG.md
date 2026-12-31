@@ -11,11 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.170
+## 0.8.172
 - Better: From tickets in Projects groups the list by ticket (#295)
   Each ticket has its title and number once, with the projects it is checked out in under it, newest ticket first.
   Right-click a ticket to open it, copy its key or title, or ask about it; a folded one says what runs and needs you.
 - Fixed: A stray "0" in Projects on a worktree with no commits ahead or behind (#295)
+
+## 0.8.170
+- Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)
+  It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.
+  Branches, Changes against the base branch and the Git log count from the same point.
+  Files where only whitespace changed are listed too, as GitLab lists them.
+- New: Hide whitespace changes, a switch in All changes, leaves out files and lines where only whitespace changed (#293)
+- Better: All changes lists only what changed; Add files on its diagram draws files that didn't (#293)
+- New: In Code in All changes, a long file starts with its first 300 lines and a Show all (#293)
+- New: Collapse and open each file in Code in All changes; lock files start collapsed (#293)
+  Right-click a file's header to collapse or open all of them.
 
 ## 0.8.169
 - New: Select several steps in the flow editor, and move, line up, group or remove them together (#294)

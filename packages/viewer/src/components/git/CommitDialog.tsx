@@ -31,6 +31,8 @@ import { openMenu } from "../../lib/menuHost.ts";
 import { usePersistentState } from "../../lib/settings.ts";
 import { FileIcon } from "../views/HitCode.tsx";
 import { ChangesCode } from "./ChangesCode.tsx";
+import { foldEntries } from "./changesMenu.tsx";
+import { groups } from "../menus/menuParts.ts";
 import { CommitContractsLine } from "./CommitContracts.tsx";
 import { type CommitMenuActions, commitFileMenu, commitFolderMenu, commitWindowMenu } from "./commitMenus.tsx";
 import { FolderRow } from "./FolderLabel.tsx";
@@ -190,7 +192,7 @@ function CommitWindow() {
             const path = section?.dataset.path ?? s.picked;
             const f = path ? s.files.find((x) => x.path === path) : undefined;
             if (row && path) return openMenu(e, diffRowMenu(row, path, e.target));
-            if (f) return openMenu(e, fileMenuFor(f, s.unticked, rootDir), baseName(f.path));
+            if (f) return openMenu(e, groups(fileMenuFor(f, s.unticked, rootDir), foldEntries(section?.closest(".pv-allch__code"), section)), baseName(f.path));
             ownMenu(e);
           }}
         >

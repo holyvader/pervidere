@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.185
+- New: Ask an assistant for a theme (#PRNUM)
+  Settings › Appearance › New theme with Claude, Codex or Gemini: say how it should look, and it shows in the whole app. Save keeps it.
+  In the theme editor, say what should change; colours you don't mention stay, and Undo takes the last change back.
+  The app checks that text and code can be read, and says which colours it had to move.
+
 ## 0.8.183
 - Better: Messages at the bottom of the window follow your theme's colours and shape (#303)
   The icon says whether something was done, is worth knowing, needs care or failed; a failure's whole card is red.

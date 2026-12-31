@@ -220,7 +220,17 @@ describe("theme editor: a group's live sample", () => {
     expect(said).toEqual(["save", "stay", "drop"]);
   });
   test("Reset the group's colours (only when one is set), then Copy ▸ the group as JSON", async () => {
-    const { colorGroupMenu } = await import("../src/components/settings/themeMenus.tsx");
+    const { colorGroupMenu, aiThemeEntry, changeThemeMenu, newThemeMenu } = await import("../src/components/settings/themeMenus.tsx");
+    // asking an assistant (IDE-209): under its own name, with the others beside it, gone with every one off
+    const { menuFor } = await import("../src/lib/assistantMenus.ts");
+    const both = { on: ["codex", "gemini"] as const, busy: true, askAs: () => {} };
+    expect(labels(menuFor([aiThemeEntry((await import("@pervidere/design-system")).BUILT_IN_THEMES[0]!)], "codex", both))).toEqual(["New theme from this with Codex", "Ask another assistant"]);
+    expect(labels(menuFor(newThemeMenu(() => {}), undefined))).toEqual(["New theme from the one in use"]);
+    const box = changeThemeMenu({ ask: "darker", making: false, says: "Codex changed 1 colour.", change: () => {} });
+    expect(labels(menuFor(box, "gemini", both))).toEqual(["Undo the last change", "|", "Copy the message", "|", "Change with Gemini", "Ask another assistant"]);
+    // busy in the chat: a theme is asked apart from it
+    const others = menuFor(box, "gemini", both).at(-1);
+    expect(others?.type === "submenu" && others.entries[0]).toMatchObject({ label: "Change with Codex", disabled: false });
     const { BUILT_IN_THEMES, optionalDefaults } = await import("@pervidere/design-system");
     const paper = BUILT_IN_THEMES.find((t) => t.id === "paper")!;
     const defaults = optionalDefaults(paper);

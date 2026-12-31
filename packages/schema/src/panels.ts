@@ -404,6 +404,7 @@ export const PANEL_COMMANDS_HELD: Readonly<Record<string, keyof typeof PANEL_COM
   "claude.thread": "assistant",
   "claude.follow": "assistant",
   "claude.lite": "assistant",
+  "theme.new": "assistant",
   "contracts.write": "assistant",
   "project.connect": "assistant",
   "mcp.manage": "reach",

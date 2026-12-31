@@ -51,6 +51,7 @@ import { BACKENDS_BODY_MAX, backendsRequest, readAsBackend } from "@pervidere/sc
 import { LOOPS_BODY_MAX, loopsRequest } from "@pervidere/scanner/agent-loops";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "@pervidere/scanner/flow-draft";
 import { PANELS_BODY_MAX, panelsRequest } from "@pervidere/scanner/panels";
+import { THEME_BODY_MAX, themeDraftRequest } from "@pervidere/scanner/theme-draft";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "@pervidere/scanner/flow-files";
 import { followTestRun, stopAllTestRuns, TESTS_BODY_MAX, testsEvents, testsGate, testsRequest } from "@pervidere/scanner/tests";
 import { testsWatchStream } from "@pervidere/scanner/tests-watch";
@@ -1195,6 +1196,21 @@ async function api(req: Request, url: URL): Promise<Response> {
       }
     }
     const r = loopsRequest(path.slice("/api/agent/loops".length), req.method, url.searchParams, req.headers.get("content-type") ?? "", body, { knownRoot: (d) => isIndexedRoot(listIndex(), d) });
+    return json(r.body, r.status);
+  }
+  // Colours for a theme, asked of an assistant (scanner/src/themeDraft.ts): of no project, nothing is saved
+  if (path === "/api/themes/draft") {
+    let body: unknown;
+    if (req.method === "POST") {
+      const text = await readCapped(req, THEME_BODY_MAX);
+      if (text === null) return json({ error: "Request body too large" }, 413);
+      try {
+        body = JSON.parse(text);
+      } catch {
+        body = undefined;
+      }
+    }
+    const r = await themeDraftRequest(req.method, req.headers.get("content-type") ?? "", body, req.signal);
     return json(r.body, r.status);
   }
   // Custom panels (scanner/src/panels.ts): listed, saved, deleted, and one asked of an assistant

@@ -14,7 +14,7 @@ const ASKS = /^Ask Claude\b|\bwith Claude$/;
 const ABOUT_AI = /^Start (?:Claude|Assistant) Thread$|^Follow Claude$/;
 
 /** Entries that start something of their own: the conversation on screen isn't part of it, busy or not. */
-const APART = new Set(["ask-review", "generate", "ask-connect", "ask-connect-all"]);
+const APART = new Set(["ask-review", "generate", "ask-connect", "ask-connect-all", "theme-ai", "theme-change"]);
 
 /** What only Claude can do, with whichever assistant in use: it reads a claude.ai design with your claude.ai sign-in, and Codex and Gemini have no way in (AI-1's list, test/assistantParity.test.ts). */
 const CLAUDE_ALONE = new Set(["build-design"]);

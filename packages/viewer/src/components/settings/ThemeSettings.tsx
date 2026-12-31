@@ -33,7 +33,7 @@ import {
   NoticeCard,
 } from "@pervidere/design-system";
 import { CovChip } from "../coverage/CovGlyph.tsx";
-import { IconCopy, IconDownload, IconEdit, IconLogpoint, IconPlus, IconTrash, IconUpload } from "@pervidere/design-system/icons";
+import { IconAgent, IconCopy, IconDownload, IconEdit, IconLogpoint, IconPlus, IconTrash, IconUpload } from "@pervidere/design-system/icons";
 import { type MouseEvent as ReactMouseEvent, useEffect, useRef, useState } from "react";
 import { EditorPreview } from "./EditorColours.tsx";
 import { PluginIcon } from "../plugins/pluginIcon.tsx";
@@ -48,8 +48,12 @@ import "../debug/debug.css";
 import "./settings.css";
 import "../views/preview.css";
 import { openMenu } from "../../lib/menuHost.ts";
+import { useAiName, useEngine } from "../../lib/agent.ts";
+import { openAiTheme } from "../../lib/aiTheme.ts";
+import { useOnLeave } from "../../lib/onLeave.ts";
+import { ChangeThemeBox } from "./AiTheme.tsx";
 import { ShapePicker } from "./ShapePicker.tsx";
-import { colorGroupMenu, colorRowMenu, leaveThemeMenu, themeEditorMenu } from "./themeMenus.tsx";
+import { aiThemeEntry, colorGroupMenu, colorRowMenu, leaveThemeMenu, newThemeMenu, themeEditorMenu } from "./themeMenus.tsx";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
@@ -345,10 +349,12 @@ const GROUP_HINT: Partial<Record<ThemeColorGroup, string>> = {
 
 /**
  * The themes as tiles, dark, light, then custom: a click applies one. A custom tile edits on its
- * pencil; "New theme" starts one from the theme in use.
+ * pencil; "New theme" starts one from the theme in use, "New theme with …" asks an assistant for one.
  */
 export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => void; note?: string; onNote: (message?: string) => void }) {
   const { custom, contributed, active, sync, light, dark } = useAppThemes();
+  const engine = useEngine();
+  const ai = useAiName();
   const groups: [string, AppTheme[]][] = [
     ["Dark", BUILT_IN_THEMES.filter((t) => t.mode === "dark")],
     ["Light", BUILT_IN_THEMES.filter((t) => t.mode === "light")],
@@ -422,6 +428,7 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
                           { type: "item", value: "export", label: "Export file", icon: <IconDownload size={14} />, onSelect: () => downloadTheme(t) },
                           { type: "item", value: "copy", label: "Copy JSON", onSelect: () => copyText(themeFile(t), "the theme") },
                         ],
+                        [aiThemeEntry(t)],
                       ),
                       t.label,
                     )
@@ -444,10 +451,17 @@ export function ThemePicker({ onEdit, note, onNote }: { onEdit: (id: string) => 
               );
             })}
             {group === "Custom" && (
-              <button type="button" className="pv-theme-tile pv-theme-tile--new" onClick={create}>
+              <button type="button" className="pv-theme-tile pv-theme-tile--new" onClick={create} onContextMenu={(e) => openMenu(e, () => newThemeMenu(create), "New theme")}>
                 <IconPlus size={14} />
                 <span>New theme</span>
                 <span className="pv-theme-tile__hint">from {active.label}</span>
+              </button>
+            )}
+            {group === "Custom" && engine && (
+              <button type="button" className="pv-theme-tile pv-theme-tile--new" onClick={() => openAiTheme()} onContextMenu={(e) => openMenu(e, () => newThemeMenu(create), "New theme")}>
+                <IconAgent size={14} />
+                <span>New theme with {ai}</span>
+                <span className="pv-theme-tile__hint">from your words</span>
               </button>
             )}
           </div>
@@ -549,13 +563,15 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
  */
 export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (message?: string) => void; onEdit?: (id: string) => void }) {
   const { custom } = useAppThemes();
-  const saved = custom.find((t) => t.id === id);
   const draft = useThemeDraft((s) => (s.draft?.id === id ? s.draft : undefined));
+  // a new theme an assistant made: nothing is stored yet (IDE-209)
+  const fresh = useThemeDraft((s) => !!s.fresh && s.draft?.id === id);
+  const saved = custom.find((t) => t.id === id) ?? (fresh ? draft : undefined);
   const asking = useThemeDraft((s) => !!s.leaving);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // gone some other way than through the question: what isn't saved doesn't stay on screen
-  useEffect(() => dropThemeDraft, []);
+  useOnLeave(dropThemeDraft);
   if (!saved)
     return (
       <Box px="5" py="4">
@@ -599,7 +615,11 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
     onDone(`Deleted “${saved.label}”: back to ${getAppTheme().label}.`);
   };
   const actions = {
-    save: () => (saveThemeDraft(), onDone()),
+    save: () => {
+      saveThemeDraft();
+      const shown = getAppTheme().mode;
+      onDone(fresh ? `Saved “${theme.label}”${getAppTheme().id === id ? " and switched to it" : `: it shows when the system is ${shown === "dark" ? "light" : "dark"}`}.` : undefined);
+    },
     cancel: () => (dropThemeDraft(), onDone()),
     // the copy has the changes; the theme itself stays as it's saved
     duplicate: () => {
@@ -625,6 +645,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           {isDark(theme.colors.background) ? "Dark" : "Light"} theme
         </Text>
       </Flex>
+      <ChangeThemeBox id={id} />
       <Flex gap="6" align="flex-start" wrap="wrap">
         <Box flex="1 1 250px" minW="0">
           {THEME_COLOR_GROUPS.map((group) => (
@@ -714,17 +735,19 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
         </Box>
       </Flex>
       </Box>
-      <Flex data-dialog-actions="" flexShrink={0} px="5" py="2.5" gap="2" align="center" wrap="wrap" borderTopWidth="1px" borderColor="border" onContextMenu={(e) => openMenu(e, () => themeEditorMenu(actions), theme.label)}>
-        <Button size="xs" variant="outline" onClick={actions.duplicate}>
-          <IconCopy size={12} /> Duplicate
-        </Button>
+      <Flex data-dialog-actions="" flexShrink={0} px="5" py="2.5" gap="2" align="center" wrap="wrap" borderTopWidth="1px" borderColor="border" onContextMenu={(e) => openMenu(e, () => themeEditorMenu(actions, fresh), theme.label)}>
+        {!fresh && (
+          <Button size="xs" variant="outline" onClick={actions.duplicate}>
+            <IconCopy size={12} /> Duplicate
+          </Button>
+        )}
         <Button size="xs" variant="outline" onClick={actions.exportFile}>
           <IconDownload size={12} /> Export file
         </Button>
         <Button size="xs" variant="outline" onClick={() => void copy()}>
           {copied ? "Copied" : "Copy JSON"}
         </Button>
-        <Button
+        {!fresh && <Button
           size="xs"
           variant={confirmDelete ? "solid" : "outline"}
           colorPalette={confirmDelete ? "red" : undefined}
@@ -733,7 +756,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           onClick={() => (confirmDelete ? remove() : setConfirmDelete(true))}
         >
           <IconTrash size={12} /> {confirmDelete ? "Delete for good?" : "Delete"}
-        </Button>
+        </Button>}
         <Flex ms="auto" gap="2" align="center">
           <Text fontSize="note" color="fg.muted" whiteSpace="nowrap" role="status">
             {changed ? "● Not saved" : ""}
@@ -746,20 +769,20 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           </Button>
         </Flex>
       </Flex>
-      {asking && <LeaveQuestion label={theme.label} />}
+      {asking && <LeaveQuestion label={theme.label} fresh={fresh} />}
     </Flex>
   );
 }
 
 /** Leaving the editor with changes that aren't saved: another section, a search, closing Settings (IDE-208). */
-function LeaveQuestion({ label }: { label: string }) {
+function LeaveQuestion({ label, fresh }: { label: string; fresh: boolean }) {
   const stay = useRef<HTMLButtonElement>(null);
   return (
     <Modal
       open
       size="sm"
       stays
-      title="Save changes to this theme?"
+      title={fresh ? "Save this theme?" : "Save changes to this theme?"}
       initialFocusEl={stay}
       onOpenChange={(open) => !open && answerLeaving("stay")}
       footer={
@@ -777,7 +800,7 @@ function LeaveQuestion({ label }: { label: string }) {
       }
     >
       <Text data-menu="" tabIndex={-1} overflowWrap="anywhere" onContextMenu={(e) => openMenu(e, leaveThemeMenu(answerLeaving), "Save changes?")}>
-        {label || "This theme"} has changes you haven’t saved. Without saving, it goes back to how it was.
+        {fresh ? `${label || "This theme"} is new and isn’t saved yet. Without saving, it is gone.` : `${label || "This theme"} has changes you haven’t saved. Without saving, it goes back to how it was.`}
       </Text>
     </Modal>
   );

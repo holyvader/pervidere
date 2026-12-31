@@ -32,6 +32,7 @@ import { sweepAttachments, ATTACHMENT_HEADERS, attachmentFile } from "../scanner
 import { LOOPS_BODY_MAX, loopsRequest } from "../scanner/src/agentLoops.ts";
 import { FLOW_DRAFT_BODY_MAX, flowDraftRequest } from "../scanner/src/flowDraft.ts";
 import { PANELS_BODY_MAX, panelsRequest } from "../scanner/src/panels.ts";
+import { THEME_BODY_MAX, themeDraftRequest } from "../scanner/src/themeDraft.ts";
 import { FLOW_FILES_BODY_MAX, flowFilesRequest } from "../scanner/src/flowFiles.ts";
 import { builtinPluginsDirFor, pluginsApi, pluginsBodyMax, pluginsContext, pluginsDirFor, pluginSourcesOf } from "../scanner/src/plugins.ts";
 import { projectChanges, revertFile, revertFiles, revertProject } from "../scanner/src/revert.ts";
@@ -977,6 +978,22 @@ export function snapshotsPlugin(repoRoot: string): Plugin {
       });
       // the project's backends in other repositories (scanner/src/backends.ts): list, check a folder, save, read one
       // custom panels (scanner/src/panels.ts): listed, saved, deleted, and one asked of an assistant
+      // colours for a theme, asked of an assistant (scanner/src/themeDraft.ts)
+      server.middlewares.use("/api/themes/draft", async (req, res) => {
+        let body: unknown;
+        if (req.method === "POST") {
+          try {
+            body = JSON.parse(await readBody(req, THEME_BODY_MAX));
+          } catch (e) {
+            if ((e as Error).message === TOO_LARGE) return json(res, 413, { error: TOO_LARGE });
+            body = undefined;
+          }
+        }
+        const gone = new AbortController();
+        res.on("close", () => gone.abort());
+        const r = await themeDraftRequest(req.method, req.headers["content-type"] ?? "", body, gone.signal);
+        return json(res, r.status, r.body);
+      });
       server.middlewares.use("/api/panels", async (req, res) => {
         const url = new URL(req.url ?? "/", "http://localhost");
         let body: unknown;

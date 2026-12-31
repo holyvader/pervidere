@@ -21,6 +21,7 @@ const APART: Record<string, [lines: number, why: string]> = {
   "viewer/src/lib/agent.ts": [10, "Claude Code's own / commands, its setting for the model, and requests that name no assistant mean Claude"],
   "viewer/src/lib/agentLibrary.ts": [1, "a request that names no assistant means Claude"],
   "viewer/src/lib/api.ts": [1, "a request that names no assistant means Claude"],
+  "viewer/src/lib/aiTheme.ts": [1, "each has its own setting for the model"],
   "viewer/src/lib/assistantMenus.ts": [2, "the menus are written with Claude's name, and renamed for the others; Build this with Claude stays Claude's: a claude.ai design is read with your claude.ai sign-in, which Codex and Gemini don't have"],
   "viewer/src/lib/assistants.ts": [3, "names, and where Claude's tool and models are listed"],
   "viewer/src/lib/chatWorktree.ts": [2, "each has its own setting for the model"],

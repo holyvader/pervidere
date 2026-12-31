@@ -56,6 +56,7 @@ import { copyText } from "../menus/menuParts.ts";
 import { leaveTheme } from "../../lib/themeDraft.ts";
 import { EditorPreview, TokenCustomizer } from "./EditorColours.tsx";
 import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/editorThemeOptions.ts";
+import { AiThemeDialog } from "./AiTheme.tsx";
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { pluginLanguages, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
@@ -1103,6 +1104,14 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         })}
       </Box>
       )}
+      <AiThemeDialog
+        onMade={(id) => {
+          setQuery("");
+          setSection("Appearance");
+          setThemeNote(undefined);
+          setEditing(id);
+        }}
+      />
     </Modal>
   );
 }

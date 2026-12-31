@@ -53,6 +53,7 @@ import { type AiScope, applyAiToComposer, readProjectAi, readUserAi, useAiVersio
 import { screenKey } from "../../lib/threads.ts";
 import { EDITOR_LANGUAGES, resetEditorThemes, setEditorDefaultTheme, setEditorLanguageTheme, useEditorThemes } from "../../lib/editorThemes.ts";
 import { copyText } from "../menus/menuParts.ts";
+import { leaveTheme } from "../../lib/themeDraft.ts";
 import { EditorPreview, TokenCustomizer } from "./EditorColours.tsx";
 import { languageValue, useDefaultOptions, useLanguageOptions } from "../../lib/editorThemeOptions.ts";
 import { ThemeEditor, ThemeImportForm, ThemePicker } from "./ThemeSettings.tsx";
@@ -226,6 +227,8 @@ function Marked({ text, query }: { text: string; query: string }) {
 export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const [query, setQuery] = useState("");
   const [section, setSection] = useState<Section>("Appearance");
+  // the custom theme being edited, in Appearance's place
+  const [editing, setEditing] = useState<string>();
   // a section asked for (D1: "Plugins: Manage Plugins", a plugin notice's action)
   const asked = useExplorer((s) => s.settingsSection);
   const [seen, setSeen] = useState(asked);
@@ -234,12 +237,12 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
     if (asked && (SECTIONS as readonly string[]).includes(asked.name)) {
       setSection(asked.name as Section);
       setQuery("");
+      setEditing(undefined);
     }
   }
   useLanguagesVersion();
   const searchRef = useRef<HTMLInputElement>(null);
   const themes = useAppThemes();
-  const [editing, setEditing] = useState<string>();
   const [importing, setImporting] = useState(false);
   const [themeNote, setThemeNote] = useState<string>();
   const editorThemes = useEditorThemes();
@@ -295,6 +298,12 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   const { setShowAssets, setAnimateEdges, setConfirmAbove, setAddWithFile, setBigFile, setLayoutMode, setSettingsOpen } = useExplorer.getState();
 
   const open = useExplorer((s) => s.settingsOpen);
+  // opened again it shows the themes, not the one last edited
+  const [wasOpen, setWasOpen] = useState(open);
+  if (open !== wasOpen) {
+    setWasOpen(open);
+    if (open) setEditing(undefined);
+  }
   const [keymap, setKeymap] = useKeymap();
 
   const updates = useUpdatesSettings();
@@ -968,12 +977,19 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   // searching: every section's matches; else the chosen section alone
   const listed = q ? SECTIONS.filter((x) => shown.some((s) => s.section === x)) : [section];
 
+  /** Out of the theme editor to somewhere else in Settings, asking first when its changes aren't saved. */
+  const leaveEditor = (go: () => void) =>
+    leaveTheme(() => {
+      setEditing(undefined);
+      go();
+    });
+
   return (
-    <Modal open={open} onOpenChange={setSettingsOpen} title="Settings" description={!q && section === "Project" && shownRoot ? `Project: ${labelOf(shownRoot)}` : undefined} size="xl" height="min(620px, 82vh)" flush initialFocusEl={searchRef}>
+    <Modal open={open} onOpenChange={setSettingsOpen} title="Settings" description={!q && section === "Project" && shownRoot ? `Project: ${labelOf(shownRoot)}` : undefined} size="xl" height="min(620px, 82vh)" flush resizeId="settings" initialFocusEl={searchRef}>
       {/* the menu: search, then the sections (a section's count of matches while searching) */}
       <Flex direction="column" w="210px" flexShrink={0} borderRightWidth="1px" borderColor="border" bg="bg.subtle" fontSize="body">
         <FilterRow>
-          <FilterField inputRef={searchRef} value={query} onValueChange={setQuery} placeholder="Find a setting" label="Find a setting" />
+          <FilterField inputRef={searchRef} value={query} onValueChange={(v) => (v.trim() ? leaveEditor(() => setQuery(v)) : setQuery(v))} placeholder="Find a setting" label="Find a setting" />
         </FilterRow>
         <Flex as="nav" direction="column" py="1.5" overflowY="auto" aria-label="Settings sections">
           {SECTIONS.filter((x) => x !== "Assistants" || aiOn.length > 0).map((x) => {
@@ -996,10 +1012,12 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
                 _hover={active ? undefined : { bg: "bg.muted" }}
                 _focusVisible={{ outline: "1.5px solid", outlineColor: "selection.solid", outlineOffset: "-1.5px" }}
                 aria-current={active ? "page" : undefined}
-                onClick={() => {
-                  setQuery("");
-                  setSection(x);
-                }}
+                onClick={() =>
+                  leaveEditor(() => {
+                    setQuery("");
+                    setSection(x);
+                  })
+                }
               >
                 <Box as="span" flex="1" minW="0" truncate>
                   {x}
@@ -1015,30 +1033,25 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
         </Flex>
       </Flex>
 
-      {/* the pane: the chosen section's settings, or every match */}
+      {/* the pane: the theme being edited, else the chosen section's settings, or every match */}
+      {editing && !q ? (
+        <ThemeEditor
+          key={editing}
+          id={editing}
+          onDone={(message) => {
+            setEditing(undefined);
+            setThemeNote(message);
+          }}
+          onEdit={setEditing}
+        />
+      ) : (
       <Box flex="1" minW="0" overflowY="auto" fontSize="body" pb="3">
-        {editing && !q ? (
-          <Box pt="3">
-            <Text textStyle="panelLabel" color="fg.subtle" px="5" pt="1" pb="1">
-              Appearance › Edit theme
-            </Text>
-            <ThemeEditor
-              key={editing}
-              id={editing}
-              onDone={(message) => {
-                setEditing(undefined);
-                setThemeNote(message);
-              }}
-              onEdit={setEditing}
-            />
-          </Box>
-        ) : null}
         {q && !shown.length && (
           <Text px="5" py="4" color="fg.muted">
             No setting matches “{query}”.
           </Text>
         )}
-        {!(editing && !q) && listed.map((x, i) => {
+        {listed.map((x, i) => {
           const rows = shown.filter((s) => s.section === x);
           return (
             <Box key={x} borderTopWidth={i ? "1px" : undefined} borderColor="border.muted" pt="3" pb="1">
@@ -1089,6 +1102,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           );
         })}
       </Box>
+      )}
     </Modal>
   );
 }

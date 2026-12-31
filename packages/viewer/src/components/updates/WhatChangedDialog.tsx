@@ -44,7 +44,7 @@ export function WhatChangedDialog() {
     <Modal
       open={open}
       onOpenChange={(o) => !o && closeSyncNews()}
-      size="lg"
+      size="lg" resizeId="what-changed"
       title={`${target} brought ${n} new ${n === 1 ? "commit" : "commits"}`}
       description={
         <span data-testid="what-changed-into">

@@ -13,6 +13,7 @@ import { DEFAULT_EXCLUDED } from "./graph/packages.ts";
 import { absoluteRect, arrangeWithin, autoPlaceSoleChildren, type CanvasPoint, movedTo, type PlaceOptions, placeLocally } from "./graph/placement.ts";
 import { ALL_GROUPS, type EdgeGroup, type EdgeKinds, type EnabledGroups, type GraphIndex, graphIndexOf, reachable, type RelationFilter } from "./graph/relations.ts";
 import { changesToShow, isComparison, withFiles, withFilesOfChanges } from "./lib/diff.ts";
+import { leaveSettings } from "./lib/leaveSettings.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { clampPanelWidth, columnsOf, type FileView, type GroupSide, type GroupViews, isFileView, migrateViews, PANEL_WIDTH, type PanelId, type Panels, readGroupViews, readPanels } from "./lib/viewModel.ts";
 
@@ -971,7 +972,11 @@ export const useExplorer = create<ExplorerState>((set, get) => {
       redraw({ showAssets: on }, null);
     },
 
-    setSettingsOpen: (settingsOpen, section) => set(section && settingsOpen ? { settingsOpen, settingsSection: { name: section, n: (get().settingsSection?.n ?? 0) + 1 } } : { settingsOpen }),
+    setSettingsOpen: (settingsOpen, section) => {
+      const go = () => set(section && settingsOpen ? { settingsOpen, settingsSection: { name: section, n: (get().settingsSection?.n ?? 0) + 1 } } : { settingsOpen });
+      if (get().settingsOpen && (!settingsOpen || section)) leaveSettings(go);
+      else go();
+    },
 
     setAnimateEdges: (animateEdges) => {
       writeSetting(KEYS.animateEdges, animateEdges);

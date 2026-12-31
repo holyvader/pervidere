@@ -76,7 +76,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
       onOpenChange={(o) => !o && close()}
       title={change ? `Change ${title ?? "panel"}` : "New panel"}
       description={change ? `Say what should be different. ${nameOf(by)} rewrites the panel; nothing else changes.` : `Say what you want to see. ${nameOf(by)} writes the panel as a recipe the app draws: it holds no code and reads only the app's own data.`}
-      size="md"
+      size="md" resizeId="panel"
       initialFocusEl={field}
       onContextMenu={menu}
       footer={

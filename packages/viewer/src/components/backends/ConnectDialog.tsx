@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Checkbox, Flex, FormField, Modal, Spinner, Text, Textarea } from "@pervidere/design-system";
+import { Alert, Box, Button, Checkbox, Flex, FormField, Modal, ModalActions, Spinner, Text, Textarea } from "@pervidere/design-system";
 import { IconAgent } from "@pervidere/design-system/icons";
 import type { Connector, ConnectorsDraft, ConnectorWork } from "@pervidere/schema";
 import { useEffect, useRef, useState } from "react";
@@ -79,7 +79,7 @@ function ConnectDialog() {
       onOpenChange={(o) => !o && closeConnect()}
       title={title}
       description={draft?.state === "ready" ? "Nothing is kept until you accept it" : `For ${requestsWord(draft?.asked ?? work.length)} the code doesn't tell`}
-      size="lg"
+      size="lg" resizeId="connect-requests"
       onContextMenu={(e) => openMenu(e, connectDialogEntries(useConnect.getState()), "Connect requests")}
     >
       <Box data-connect={draft?.state ?? "ask"}>
@@ -156,14 +156,14 @@ function Ask({ work, busy }: { work: readonly ConnectorWork[]; busy: boolean }) 
           <Alert status="warning">{missing}</Alert>
         </Box>
       )}
-      <Flex gap="2" mt="4" justify="flex-end">
+      <ModalActions>
         <Button size="sm" variant="outline" onClick={closeConnect}>
           Cancel
         </Button>
         <Button size="sm" colorPalette="accent" type="submit" loading={busy} disabled={!!missing} data-connect-start="">
           <IconAgent size={13} /> Connect {requestsWord(work.length)}
         </Button>
-      </Flex>
+      </ModalActions>
     </form>
   );
 }
@@ -187,14 +187,14 @@ function Working({ draft, busy }: { draft: ConnectorsDraft; busy: boolean }) {
       <Text {...small} mt="2">
         You can close this and go on working: it tells you when the proposals are ready. Nothing in the project changes meanwhile.
       </Text>
-      <Flex gap="2" mt="4" justify="flex-end">
+      <ModalActions>
         <Button size="sm" variant="outline" onClick={closeConnect}>
           Close
         </Button>
         <Button size="sm" variant="outline" loading={busy} onClick={() => void stopConnect()}>
           Stop
         </Button>
-      </Flex>
+      </ModalActions>
     </Box>
   );
 }
@@ -205,14 +205,14 @@ function Failed({ draft, busy }: { draft: ConnectorsDraft; busy: boolean }) {
       <Alert status="error" title={`${nameOf(draft.engine)} connected nothing`}>
         {draft.error}
       </Alert>
-      <Flex gap="2" mt="4" justify="flex-end">
+      <ModalActions>
         <Button size="sm" variant="outline" onClick={closeConnect}>
           Close
         </Button>
         <Button size="sm" colorPalette="accent" loading={busy} onClick={() => void dropConnect()}>
           Ask again
         </Button>
-      </Flex>
+      </ModalActions>
     </Box>
   );
 }
@@ -225,7 +225,7 @@ function Ready({ draft, busy }: { draft: ConnectorsDraft; busy: boolean }) {
     <Box>
       {!draft.proposals.length && <Alert status="warning" title={`Nothing ${ai} said held against the code`} />}
       {!!draft.proposals.length && (
-        <Box role="list" aria-label="Proposed connectors" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" maxH="46vh" overflowY="auto">
+        <Box role="list" aria-label="Proposed connectors" borderWidth="1px" borderColor="border" rounded="l3" bg="panel.bg" maxH="46vh" overflowY="auto" data-dialog-list="">
           {draft.proposals.map((c, i) => (
             <Proposal key={connectorKey(c)} c={c} first={!i} on={!off.includes(connectorKey(c))} />
           ))}
@@ -243,7 +243,7 @@ function Ready({ draft, busy }: { draft: ConnectorsDraft; busy: boolean }) {
           </Box>
         </Box>
       )}
-      <Flex gap="2" mt="4" align="center">
+      <ModalActions>
         <Text {...small} flex="1">
           {draft.proposals.length} of {requestsWord(draft.asked)} told by {ai}; each quoted line was found in the code
         </Text>
@@ -253,7 +253,7 @@ function Ready({ draft, busy }: { draft: ConnectorsDraft; busy: boolean }) {
         <Button size="sm" colorPalette="accent" loading={busy} disabled={!ticked} onClick={() => void acceptConnect()} data-connect-accept="">
           Accept {ticked || ""}
         </Button>
-      </Flex>
+      </ModalActions>
     </Box>
   );
 }

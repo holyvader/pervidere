@@ -1471,7 +1471,7 @@ let pending: AppTheme | undefined;
 let frame = 0;
 /**
  * Shows a custom theme's colours while they're being picked: applied at most once a frame, nothing
- * stored or re-rendered (`saveCustomTheme` does that when the pick settles).
+ * stored or re-rendered (`saveCustomTheme` does that, `endThemePreview` goes back).
  */
 export function previewCustomTheme(theme: AppTheme) {
   pending = { ...theme, mode: isDark(theme.colors.background) ? "dark" : "light" };
@@ -1484,36 +1484,10 @@ export function previewCustomTheme(theme: AppTheme) {
   frame = typeof requestAnimationFrame === "function" ? requestAnimationFrame(run) : (run(), 0);
 }
 
-let unsaved: AppTheme | undefined;
-let saveTimer: ReturnType<typeof setTimeout> | undefined;
-let flushHooked = false;
-
-/**
- * A custom theme being edited: shown at once (`previewCustomTheme`), stored once the edits pause
- * (400 ms), and before the page goes away or hides, so a reload never loses the last pick.
- */
-export function editCustomTheme(theme: AppTheme) {
-  unsaved = theme;
-  previewCustomTheme(theme);
-  clearTimeout(saveTimer);
-  saveTimer = setTimeout(flushThemeEdits, 400);
-  if (!flushHooked && typeof addEventListener === "function") {
-    flushHooked = true;
-    addEventListener("pagehide", flushThemeEdits);
-    addEventListener("beforeunload", flushThemeEdits);
-    if (typeof document !== "undefined" && "addEventListener" in document)
-      document.addEventListener("visibilitychange", () => {
-        if (document.visibilityState === "hidden") flushThemeEdits();
-      });
-  }
-}
-
-/** Stores an edit still waiting (no-op when none is, or its theme was deleted). */
-export function flushThemeEdits() {
-  clearTimeout(saveTimer);
-  const t = unsaved;
-  unsaved = undefined;
-  if (t && current().custom.some((c) => c.id === t.id)) saveCustomTheme(t);
+/** Ends a preview without storing it: the theme in use shows as it's stored. */
+export function endThemePreview() {
+  pending = undefined;
+  apply(current().active);
 }
 
 /** Removes a custom theme; if it was in use, its mode's default takes over. */
@@ -1521,10 +1495,7 @@ export function deleteCustomTheme(id: string) {
   const s = current();
   const gone = s.custom.find((c) => c.id === id);
   if (!gone) return;
-  if (unsaved?.id === id) {
-    clearTimeout(saveTimer);
-    unsaved = undefined;
-  }
+  if (pending?.id === id) pending = undefined;
   const custom = s.custom.filter((c) => c.id !== id);
   writeJson(K.custom, custom.map(storedTheme));
   const next = { ...s, custom };

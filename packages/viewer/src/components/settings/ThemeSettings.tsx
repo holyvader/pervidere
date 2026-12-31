@@ -1,5 +1,6 @@
 import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 import "../views/endpoints.css";
+import { answerLeaving, dropThemeDraft, editTheme, saveThemeDraft, useThemeDraft } from "../../lib/themeDraft.ts";
 import {
   type AppTheme,
   Box,
@@ -10,11 +11,10 @@ import {
   duplicateTheme,
   Flex,
   Input,
-  editCustomTheme,
   getAppTheme,
-  flushThemeEdits,
   isDark,
   isOptionalColorKey,
+  Modal,
   optionalDefaults,
   type ThemeColors,
   TagChip,
@@ -49,7 +49,7 @@ import "./settings.css";
 import "../views/preview.css";
 import { openMenu } from "../../lib/menuHost.ts";
 import { ShapePicker } from "./ShapePicker.tsx";
-import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
+import { colorGroupMenu, colorRowMenu, leaveThemeMenu, themeEditorMenu } from "./themeMenus.tsx";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */
 function ThemeSwatch({ theme }: { theme: AppTheme }) {
@@ -543,19 +543,20 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
 }
 
 /**
- * A custom theme's colours: name, the interface's seeds, the code's, a code sample. While a colour
- * is being picked the theme is only previewed (once a frame); it's saved once the picking pauses,
- * and when the editor closes. Contrast problems are listed by the sample.
+ * A custom theme's colours: name, the interface's seeds, the code's, a code sample. The app shows a
+ * change at once (once a frame); Save keeps it (lib/themeDraft.ts). The buttons stay under what
+ * scrolls. Contrast problems are listed by the sample.
  */
 export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (message?: string) => void; onEdit?: (id: string) => void }) {
   const { custom } = useAppThemes();
   const saved = custom.find((t) => t.id === id);
-  const [draft, setDraft] = useState(saved);
+  const draft = useThemeDraft((s) => (s.draft?.id === id ? s.draft : undefined));
+  const asking = useThemeDraft((s) => !!s.leaving);
   const [copied, setCopied] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // stored when it closes, whatever is still waiting
-  useEffect(() => flushThemeEdits, []);
-  if (!saved || !draft)
+  // gone some other way than through the question: what isn't saved doesn't stay on screen
+  useEffect(() => dropThemeDraft, []);
+  if (!saved)
     return (
       <Box px="5" py="4">
         <Text color="fg.muted">This theme was deleted.</Text>
@@ -564,7 +565,8 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
         </Button>
       </Box>
     );
-  const theme = draft;
+  const theme = draft ?? saved;
+  const changed = !!draft;
   const warnings = themeWarnings(theme.colors);
   const defaults = optionalDefaults(theme);
   const sampleMenu = (group: ThemeColorGroup, title = `${group} sample`) => (e: ReactMouseEvent) =>
@@ -579,11 +581,9 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       title,
     );
   const update = (patch: Partial<AppTheme>) => {
-    const next = { ...theme, ...patch };
-    setDraft(next);
-    editCustomTheme(next);
+    // (the newest draft: a colour field can report twice before the next render)
+    editTheme({ ...(useThemeDraft.getState().draft ?? saved), ...patch });
   };
-  const flush = flushThemeEdits;
   const copy = async () => {
     try {
       await navigator.clipboard.writeText(themeFile(theme));
@@ -593,8 +593,32 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
       useExplorer.getState().notify("Couldn't copy the theme", "failed");
     }
   };
+  const remove = () => {
+    dropThemeDraft();
+    deleteCustomTheme(theme.id);
+    onDone(`Deleted “${saved.label}”: back to ${getAppTheme().label}.`);
+  };
+  const actions = {
+    save: () => (saveThemeDraft(), onDone()),
+    cancel: () => (dropThemeDraft(), onDone()),
+    // the copy has the changes; the theme itself stays as it's saved
+    duplicate: () => {
+      const t = duplicateTheme(theme);
+      dropThemeDraft();
+      saveCustomTheme(t);
+      setAppTheme(t.id);
+      onEdit?.(t.id);
+    },
+    exportFile: () => downloadTheme(theme),
+    copy: () => void copy(),
+    remove,
+  };
   return (
-    <Box px="5" pt="1" pb="3" aria-label={`Edit theme ${theme.label}`} role="group">
+    <Flex direction="column" flex="1" minW="0" minH="0" fontSize="body" aria-label={`Edit theme ${theme.label}`} role="group">
+      <Box flex="1" minH="0" overflowY="auto" px="5" pt="4" pb="4" data-theme-scroll="">
+      <Text textStyle="panelLabel" color="fg.subtle" pb="1">
+        Appearance › Edit theme
+      </Text>
       <Flex align="center" gap="3" minH="48px">
         <Input size="xs" flex="1" aria-label="Theme name" value={theme.label} maxLength={40} onChange={(e) => update({ label: e.currentTarget.value })} />
         <Text fontSize="note" color="fg.subtle" whiteSpace="nowrap">
@@ -689,46 +713,72 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
           )}
         </Box>
       </Flex>
-      <Flex gap="2" mt="4" align="center" wrap="wrap">
-        <Button size="xs" colorPalette="accent" onClick={() => (flush(), onDone())}>
-          Done
-        </Button>
-        <Button
-          size="xs"
-          variant="outline"
-          onClick={() => {
-            flush();
-            const t = duplicateTheme(theme);
-            saveCustomTheme(t);
-            setAppTheme(t.id);
-            setDraft(t);
-            onEdit?.(t.id);
-          }}
-        >
+      </Box>
+      <Flex data-dialog-actions="" flexShrink={0} px="5" py="2.5" gap="2" align="center" wrap="wrap" borderTopWidth="1px" borderColor="border" onContextMenu={(e) => openMenu(e, () => themeEditorMenu(actions), theme.label)}>
+        <Button size="xs" variant="outline" onClick={actions.duplicate}>
           <IconCopy size={12} /> Duplicate
         </Button>
-        <Button size="xs" variant="outline" onClick={() => (flush(), downloadTheme(theme))}>
+        <Button size="xs" variant="outline" onClick={actions.exportFile}>
           <IconDownload size={12} /> Export file
         </Button>
         <Button size="xs" variant="outline" onClick={() => void copy()}>
           {copied ? "Copied" : "Copy JSON"}
         </Button>
-        <Box flex="1" />
         <Button
           size="xs"
           variant={confirmDelete ? "solid" : "outline"}
           colorPalette={confirmDelete ? "red" : undefined}
           color={confirmDelete ? undefined : "red.fg"}
           onBlur={() => setConfirmDelete(false)}
-          onClick={() => {
-            if (!confirmDelete) return setConfirmDelete(true);
-            deleteCustomTheme(theme.id);
-            onDone(`Deleted “${theme.label}”: back to ${getAppTheme().label}.`);
-          }}
+          onClick={() => (confirmDelete ? remove() : setConfirmDelete(true))}
         >
           <IconTrash size={12} /> {confirmDelete ? "Delete for good?" : "Delete"}
         </Button>
+        <Flex ms="auto" gap="2" align="center">
+          <Text fontSize="note" color="fg.muted" whiteSpace="nowrap" role="status">
+            {changed ? "● Not saved" : ""}
+          </Text>
+          <Button size="xs" variant="outline" onClick={actions.cancel}>
+            Cancel
+          </Button>
+          <Button size="xs" colorPalette="accent" onClick={actions.save}>
+            Save
+          </Button>
+        </Flex>
       </Flex>
-    </Box>
+      {asking && <LeaveQuestion label={theme.label} />}
+    </Flex>
+  );
+}
+
+/** Leaving the editor with changes that aren't saved: another section, a search, closing Settings (IDE-208). */
+function LeaveQuestion({ label }: { label: string }) {
+  const stay = useRef<HTMLButtonElement>(null);
+  return (
+    <Modal
+      open
+      size="sm"
+      stays
+      title="Save changes to this theme?"
+      initialFocusEl={stay}
+      onOpenChange={(open) => !open && answerLeaving("stay")}
+      footer={
+        <>
+          <Button ref={stay} size="sm" variant="ghost" onClick={() => answerLeaving("stay")}>
+            Keep editing
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => answerLeaving("drop")}>
+            Don’t save
+          </Button>
+          <Button size="sm" colorPalette="accent" onClick={() => answerLeaving("save")}>
+            Save
+          </Button>
+        </>
+      }
+    >
+      <Text data-menu="" tabIndex={-1} overflowWrap="anywhere" onContextMenu={(e) => openMenu(e, leaveThemeMenu(answerLeaving), "Save changes?")}>
+        {label || "This theme"} has changes you haven’t saved. Without saving, it goes back to how it was.
+      </Text>
+    </Modal>
   );
 }

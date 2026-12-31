@@ -211,6 +211,14 @@ test("key hints follow the keymap (JetBrains unless VS Code was picked)", () => 
 });
 
 describe("theme editor: a group's live sample", () => {
+  test("the bar's menu has its buttons, Delete last; the question's has its answers", async () => {
+    const { leaveThemeMenu, themeEditorMenu } = await import("../src/components/settings/themeMenus.tsx");
+    const no = () => {};
+    expect(labels(themeEditorMenu({ save: no, cancel: no, duplicate: no, exportFile: no, copy: no, remove: no }))).toEqual(["Save", "Cancel", "Duplicate", "Export file", "|", "Copy", "|", "Delete"]);
+    const said: string[] = [];
+    for (const e of leaveThemeMenu((a) => said.push(a))) if (e.type === "item") e.onSelect();
+    expect(said).toEqual(["save", "stay", "drop"]);
+  });
   test("Reset the group's colours (only when one is set), then Copy ▸ the group as JSON", async () => {
     const { colorGroupMenu } = await import("../src/components/settings/themeMenus.tsx");
     const { BUILT_IN_THEMES, optionalDefaults } = await import("@pervidere/design-system");

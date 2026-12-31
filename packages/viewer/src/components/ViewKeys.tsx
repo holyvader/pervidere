@@ -30,7 +30,7 @@ export function ViewKeysDialog() {
   const part = keysFor(parts, area);
   if (!open || !part) return null;
   return (
-    <Modal open onOpenChange={(o) => !o && useViewKeys.setState({ open: false })} title={part.title} size="md">
+    <Modal open onOpenChange={(o) => !o && useViewKeys.setState({ open: false })} title={part.title} size="md" resizeId="view-keys">
       <ShortcutList shortcuts={part.shortcuts} />
       {part.note && (
         <Text mt="3" fontSize="note" color="fg.subtle">

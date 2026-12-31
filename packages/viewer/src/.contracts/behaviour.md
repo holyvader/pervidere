@@ -286,3 +286,5 @@ IDE-206 From tickets in the Projects list groups by ticket: the ticket's title a
   tags: projects
 IDE-207 All changes and Compare list every file that changed in the repository, also when the open project is a folder of it; the Changes list holds the project's own files, the ones Commit and Revert take, and says how many more changed outside it
   tags: git
+IDE-208 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
+  tags: settings

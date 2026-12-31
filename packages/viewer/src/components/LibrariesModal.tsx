@@ -38,7 +38,7 @@ export function LibrariesModal({ open, onOpenChange }: { open: boolean; onOpenCh
   };
 
   return (
-    <Modal open={open} onOpenChange={onOpenChange} title="3rd-party libraries" size="md">
+    <Modal open={open} onOpenChange={onOpenChange} title="3rd-party libraries" size="md" resizeId="libraries">
       <Stack gap="3">
         <Switch checked={hideAll} onCheckedChange={(v) => setLibraryFilter({ hideAllLibraries: v })}>
           Hide all 3rd-party libraries
@@ -59,7 +59,7 @@ export function LibrariesModal({ open, onOpenChange }: { open: boolean; onOpenCh
             Reset (hide React)
           </Button>
         </HStack>
-        <Box maxH="50vh" overflowY="auto" borderWidth="1px" borderColor="border" rounded="md" py="1">
+        <Box maxH="50vh" overflowY="auto" data-dialog-list="" borderWidth="1px" borderColor="border" rounded="md" py="1">
           {shownList.length === 0 && (
             <Text px="3" py="2" fontSize="sm" color="fg.muted">
               No libraries in this snapshot.

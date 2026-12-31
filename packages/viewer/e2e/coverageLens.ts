@@ -449,6 +449,7 @@ try {
     await page.keyboard.press("Enter");
     await page.waitForTimeout(200);
   }
+  await dlg.getByRole("button", { name: "Save", exact: true }).click();
   for (let i = 0; i < 3 && (await page.locator("[role=dialog]").count()); i++) {
     await page.keyboard.press("Escape");
     await page.waitForTimeout(250);
@@ -472,10 +473,8 @@ try {
   const wrong = seeds.chips.filter((c) => c.paint !== seeds.page[c.st]);
   check(!!seeds.theme?.startsWith("custom-") && seeds.chips.some((c) => c.where === "frame") && seeds.chips.some((c) => c.where === "row") && wrong.length === 0, `a custom theme's coverage seeds: every Diagram chip (${[...new Set(seeds.chips.map((c) => c.where))].join(", ")}) paints as the page does (${wrong.length ? JSON.stringify(wrong.slice(0, 3)) + " vs " + JSON.stringify(seeds.page) : seeds.chips.length + " chips"})`);
   await shot("05b-diagram-theme-seeds");
-  // back to the built-in theme (the editor may still be open: Done first)
+  // back to the built-in theme
   dlg = await openSettings();
-  const done = dlg.getByRole("button", { name: "Done", exact: true });
-  if (await done.count()) await done.first().click();
   await dlg.getByRole("radiogroup", { name: "Dark themes" }).getByRole("radio").first().click();
   for (let i = 0; i < 3 && (await page.locator("[role=dialog]").count()); i++) {
     await page.keyboard.press("Escape");

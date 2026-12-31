@@ -14,7 +14,7 @@
 .pv-clone__cmd { font-family: var(--chakra-fonts-mono); font-size: var(--pv-text-note); padding: 0 3px; border-radius: 3px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); user-select: all; }
 .pv-clone__note:focus-visible { box-shadow: 0 0 0 2px var(--chakra-colors-selection-solid); }
 
-.pv-clone__list { height: min(300px, 40vh); overflow-y: auto; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 3px; }
+.pv-clone__list { height: max(120px, calc(var(--pv-dialog-h, min(300px, 40vh) + 330px) - 330px)); overflow-y: auto; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 3px; }
 .pv-clone__empty { padding: 10px 12px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
 .pv-clone__row { padding: 5px 9px; border-radius: 5px; cursor: pointer; outline: none; }
 .pv-clone__row:hover { background: var(--chakra-colors-bg-subtle); }

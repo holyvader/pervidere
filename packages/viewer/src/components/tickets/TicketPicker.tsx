@@ -89,7 +89,7 @@ function Picker({ ask }: { ask: PickAsk }) {
           "To the new branch."
         )
       }
-      size="lg"
+      size="lg" resizeId="ticket"
       initialFocusEl={input}
       footer={
         <HStack>

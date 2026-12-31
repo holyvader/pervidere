@@ -1,6 +1,6 @@
 import { EditorSelection, EditorState } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
-import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, FormField, Input, Modal, Spinner, TagChip, Text } from "@pervidere/design-system";
+import { ActionIconButton, Alert, Box, Button, EmptyState, Flex, FormField, Input, Modal, ModalActions, Spinner, TagChip, Text } from "@pervidere/design-system";
 import { IconAgent, IconBack, IconEdit, IconFolderOpen, IconPlus, IconServer, IconTrash } from "@pervidere/design-system/icons";
 import type { Backend, BackendElsewhere, BackendFolderInfo } from "@pervidere/schema";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -115,7 +115,7 @@ function BackendsDialog({ root, edit, choose, add }: { root: string; edit?: stri
   const title = form ? (editing ? `Change ${editing.name}` : inBackend ? `Add a backend of ${project}` : "Add a backend") : asked !== undefined ? "Which backend answers this request?" : "Backends";
   const kept = inBackend ? `Kept in ${project}'s repository, in .pervidere/backends.json: commit it there` : undefined;
   return (
-    <Modal open onOpenChange={(o) => !o && closeBackends()} title={title} description={form ? kept : asked !== undefined ? asked : `The servers that answer ${project}'s requests. Kept with the project, in .pervidere/backends.json`} size="lg" onContextMenu={form ? undefined : area}>
+    <Modal open onOpenChange={(o) => !o && closeBackends()} title={title} description={form ? kept : asked !== undefined ? asked : `The servers that answer ${project}'s requests. Kept with the project, in .pervidere/backends.json`} size="lg" resizeId="backends" onContextMenu={form ? undefined : area}>
       {!list && (
         <Flex align="center" gap="2" {...small}>
           <Spinner size="xs" /> Reading the project's file…
@@ -498,7 +498,7 @@ function BackendForm({ root, backend, from, fromDir, start, choose, onBack, back
         </>
       )}
       {problem && <Alert status="error" title={problem} />}
-      <Flex gap="2">
+      <ModalActions>
         {(backLabel || backend) && (
           <Button size="sm" variant="ghost" onClick={onBack}>
             <IconBack size={14} /> {backLabel ?? "All backends"}
@@ -511,7 +511,7 @@ function BackendForm({ root, backend, from, fromDir, start, choose, onBack, back
         <Button size="sm" colorPalette="accent" disabled={!ready || busy} onClick={() => void save()}>
           {backend ? "Save" : "Add"}
         </Button>
-      </Flex>
+      </ModalActions>
     </Flex>
   );
 }
@@ -597,9 +597,10 @@ function CodeDialog({ code }: { code: BackendCode }) {
       }
       description={<Trail code={code} onProject={close} />}
       size="cover"
+      resizeId="backend-code"
       onContextMenu={menu}
     >
-      <Flex direction="column" h="calc(100dvh - 210px)" minH="0" data-backend-code={code.file}>
+      <Flex direction="column" h="100%" minH="0" data-backend-code={code.file}>
         {state?.error && <Alert status="error" title="Couldn't read the file">{state.error}</Alert>}
         {!state && (
           <Flex align="center" gap="2" {...small}>

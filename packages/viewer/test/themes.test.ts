@@ -37,6 +37,7 @@ g.matchMedia = () => ({ matches: systemDark, addEventListener: () => {} });
 const color = await import("../../design-system/src/color.ts");
 const themes = await import("../../design-system/src/appThemes.ts");
 const editor = await import("../src/lib/editorThemes.ts");
+const draft = await import("../src/lib/themeDraft.ts");
 
 const css = () => byId.get("pv-app-theme")?.textContent ?? "";
 
@@ -299,28 +300,62 @@ describe("the chosen theme", () => {
     expect(store.get("pervidere.customThemes")).toBe(stored);
   });
 
-  test("an edit still waiting is stored by a flush (page hide / close), so a reload keeps it", () => {
+  test("IDE-208 an edit shows at once, is stored by Save alone, and Don't save puts the theme back", () => {
     themes.applyStoredAppTheme();
     const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "midnight")!, "Mine");
     themes.saveCustomTheme(t);
     themes.setAppTheme(t.id);
-    themes.editCustomTheme({ ...t, colors: { ...t.colors, background: "#101010" } });
-    themes.editCustomTheme({ ...t, colors: { ...t.colors, background: "#404040" } });
-    expect(store.get("pervidere.customThemes")).not.toContain("#404040");
-    themes.flushThemeEdits();
+    const stored = store.get("pervidere.customThemes");
+    const edited = (background: string) => ({ ...t, colors: { ...t.colors, background } });
+    draft.editTheme(edited("#101010"));
+    expect(css()).toContain("--chakra-colors-bg: #101010;");
+    expect(store.get("pervidere.customThemes")).toBe(stored);
+    draft.dropThemeDraft();
+    expect(css()).toContain(`--chakra-colors-bg: ${t.colors.background};`);
+    draft.editTheme(edited("#404040"));
+    draft.saveThemeDraft();
     themes.applyStoredAppTheme(); // a reload
     expect(themes.getAppTheme().colors.background).toBe("#404040");
     // the first paint's hint follows the theme in use
     expect(JSON.parse(store.get("pervidere.themeBoot")!)).toEqual({ mode: "dark", bg: t.colors.sidebar });
   });
 
-  test("a waiting edit of a theme deleted meanwhile is dropped", () => {
+  test("IDE-208 leaving with changes asks and goes on after the answer; without any it goes at once", () => {
+    themes.applyStoredAppTheme();
+    const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "snow")!, "Mine");
+    themes.saveCustomTheme(t);
+    themes.setAppTheme(t.id);
+    let left = 0;
+    const leave = () => draft.leaveTheme(() => left++);
+    const label = () => themes.getThemeState().custom[0]!.label;
+    leave();
+    expect(left).toBe(1);
+    draft.editTheme({ ...t, label: "Other" });
+    leave();
+    expect([left, !!draft.useThemeDraft.getState().leaving]).toEqual([1, true]);
+    draft.answerLeaving("stay");
+    expect([left, draft.useThemeDraft.getState().draft?.label]).toEqual([1, "Other"]);
+    leave();
+    draft.answerLeaving("drop");
+    expect([left, label()]).toEqual([2, "Mine"]);
+    draft.editTheme({ ...t, label: "Other" });
+    leave();
+    draft.answerLeaving("save");
+    expect([left, label()]).toEqual([3, "Other"]);
+    // changed back to how it's stored: nothing to ask about
+    draft.editTheme({ ...t, label: "Third" });
+    draft.editTheme({ ...t, label: "Other" });
+    leave();
+    expect(left).toBe(4);
+  });
+
+  test("an edit of a theme deleted meanwhile is dropped", () => {
     themes.applyStoredAppTheme();
     const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "snow")!, "Gone");
     themes.saveCustomTheme(t);
-    themes.editCustomTheme({ ...t, label: "Renamed" });
+    draft.editTheme({ ...t, label: "Renamed" });
     themes.deleteCustomTheme(t.id);
-    themes.flushThemeEdits();
+    draft.saveThemeDraft();
     expect(themes.getThemeState().custom).toEqual([]);
   });
 

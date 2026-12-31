@@ -6,6 +6,7 @@ import {
   advance,
   armedChip,
   arrangeLoop,
+  changesTo,
   edgeAria,
   endText,
   graphNext,
@@ -40,7 +41,7 @@ export function drive(g: LoopGraph, results: Record<string, StepResult[]>) {
   let s: RunState = { at: "", visits: {}, taken: {} };
   let a: RunAction = graphStart(g);
   while (a.kind === "run") {
-    s = advance(s, a);
+    s = advance(s, a, g);
     order.push(a.node);
     const list = results[a.node] ?? [{ kind: "agent", ok: true }];
     a = graphNext(g, s, list[Math.min(a.visit, list.length) - 1]!);
@@ -281,5 +282,61 @@ describe("counts are pluralised", () => {
     expect(loopRowChips(graph([agent("a"), human("h"), human("i")], []), 3)).toEqual(["3 steps", "2 checkpoints"]);
     expect(loopRowChips(graph([agent("a")], []), 1)).toEqual(["1 step"]);
     expect(armedChip(graph([agent("a"), end()], []), "edit")).toContain(" · 1 step · ");
+  });
+});
+
+describe("IDE-124 changes asked for at a checkpoint with no connection for them", () => {
+  const yes: StepResult = { kind: "human", approved: true };
+  const no: StepResult = { kind: "human", approved: false };
+  const commit: LoopNode = { id: "commit", kind: "action", do: "commit", label: "commit", x: 0, y: 0 };
+  const done: StepResult = { kind: "action", ok: true };
+  const event: LoopNode = { id: "start", kind: "event", on: "commit", label: "start", x: 0, y: 0 };
+  /** Bart's flow (2026-12-31): two read-only reviews, "Fix the findings?" with only Approve, the fix, a commit, round again. */
+  const reviews = () =>
+    graph(
+      [event, { id: "both", kind: "parallel", label: "both", join: "all", x: 0, y: 0 }, agent("code", { group: "both", readOnly: true }), agent("security", { group: "both", readOnly: true }), end("ok"), human("ask"), agent("fix"), commit],
+      [edge("start", "both"), edge("both", "ok", "pass"), edge("both", "ask", "fail"), edge("ask", "fix", "pass"), edge("fix", "commit"), edge("commit", "both", "pass", 3)],
+    );
+  const both = (security: "pass" | "fail"): StepResult => ({ kind: "parallel", branches: [{ id: "code", ok: true, verdict: "pass" }, { id: "security", ok: true, verdict: security }] });
+
+  test("after a review's findings they go on to the fix, and the flow goes on from there", () => {
+    const r = drive(reviews(), { start: [{ kind: "event" }], both: [both("fail"), both("pass")], ask: [no], commit: [done] });
+    expect(r.order).toEqual(["start", "both", "ask", "fix", "commit", "both"]);
+    expect(r.end).toMatchObject({ phase: "passed", at: "ok" });
+  });
+  test("after work they go back to it, never past the checkpoint", () => {
+    const toCommit = graph([agent("work"), human("ask"), commit], [edge("work", "ask"), edge("ask", "commit", "pass")]);
+    expect(drive(toCommit, { ask: [no, yes], commit: [done] }).order).toEqual(["work", "ask", "work", "ask", "commit"]);
+    // an approved review in between isn't findings, and a step that releases isn't a fix
+    const release = graph([agent("work"), agent("review", { readOnly: true }), human("ask"), agent("release")], [edge("work", "review"), edge("review", "ask", "pass"), edge("ask", "release", "pass")]);
+    expect(drive(release, { review: [approve], ask: [no, yes] }).order).toEqual(["work", "review", "ask", "work", "review", "ask", "release"]);
+  });
+  test("the rounds still end it", () => {
+    const g = graph([agent("work"), human("ask"), commit], [edge("work", "ask"), edge("ask", "commit", "pass")]);
+    expect(drive(g, { ask: [no] }).end).toMatchObject({ phase: "max", at: "work" });
+    const limited = graph([agent("review", { readOnly: true }), human("ask"), agent("fix")], [edge("review", "ask", "fail"), edge("ask", "fix", "pass", 1), edge("fix", "review")], { max: 5 });
+    expect(drive(limited, { review: [reject], ask: [no] }).end).toMatchObject({ phase: "max", reason: "limit", at: "fix" });
+  });
+  test("nobody to make them: it ends and says why, and never commits", () => {
+    const r = drive(graph([agent("review", { readOnly: true }), human("ask"), commit], [edge("review", "ask"), edge("ask", "commit", "pass")]), { ask: [no] });
+    expect(r.order).toEqual(["review", "ask"]);
+    expect(r.text).toBe('Flow ended at "ask": you asked for changes and no step before or after it can make them');
+  });
+  test("a connection of its own is followed as drawn", () => {
+    const g = graph([agent("plan"), agent("work"), human("ask"), end()], [edge("plan", "work"), edge("work", "ask"), edge("ask", "end", "pass"), edge("ask", "plan", "fail")]);
+    expect(drive(g, { ask: [no, yes] }).order).toEqual(["plan", "work", "ask", "plan", "work", "ask"]);
+    expect(changesTo(g, { at: "ask", visits: {}, taken: {} })).toBeUndefined();
+  });
+  test("the step gets the findings with the answer", () => {
+    const g = reviews();
+    const fix = g.nodes.find((x) => x.id === "fix") as Extract<LoopNode, { kind: "agent" }>;
+    const text = "skip the merged code";
+    const p = stepPrompt(g, fix, {
+      visit: 1, task: "t", taken: {}, written: [], changed: [], notes: [{ at: "ask", approved: false, text }],
+      prev: { label: "ask", kind: "human", outcome: "asked for changes", text, about: { label: "both", kind: "parallel", outcome: "failed", branches: [{ label: "security", outcome: "failed", text: "cookie.ts:252 has no origin check" }] } },
+    });
+    expect(p).toContain('What "ask" was about, "both" (parallel: failed):\n- "security" (failed): cookie.ts:252 has no origin check');
+    expect(p).toContain('From the previous step, "ask" (asked for changes):\nskip the merged code');
+    expect(p).toContain(`- At "ask" (asked for changes): ${text}`);
   });
 });

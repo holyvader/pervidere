@@ -90,7 +90,7 @@ export function StepInspector({ graph, problems }: { graph: LoopGraph; problems:
         {node.kind === "parallel" && <GroupFields node={node} graph={graph} />}
         {node.kind === "script" && <ScriptField node={node} />}
         {node.kind === "human" && (
-          <FormField label="What to ask" hint="Shown on the card when the flow pauses.">
+          <FormField label="What to ask" hint="Shown on the card when the flow pauses. With no connection for changes, the ones you ask for go to the step that can make them.">
             <Textarea size="sm" rows={4} value={node.instructions} onChange={(e) => patch({ instructions: e.target.value })} />
           </FormField>
         )}

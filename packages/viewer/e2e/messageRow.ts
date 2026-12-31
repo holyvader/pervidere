@@ -32,6 +32,9 @@ const loops = join(proj, ".claude/loops");
 mkdirSync(loops, { recursive: true });
 writeFileSync(join(loops, "review-and-fix.json"), JSON.stringify({ ...asks, name: "review-and-fix" }));
 writeFileSync(join(loops, "on-commit.json"), JSON.stringify({ version: 5, name: "on-commit", title: "After a commit", max: 5, layout: "LR", start: "commit", nodes: [event("commit", "commit", 0), work, end], edges: [e("a", "commit", "work"), e("b", "work", "end")] }));
+// Bart's flow (2026-12-31): two reviews at once, and "Fix the findings?" with only Approve
+const branch = (id: string, words: string) => ({ id, kind: "agent", label: id, agent: "", readOnly: true, group: "both", instructions: words, x: 0, y: 0 });
+writeFileSync(join(loops, "both-reviews.json"), JSON.stringify({ version: 11, name: "both-reviews", title: "Both reviews", max: 5, layout: "LR", start: "manual", nodes: [event("manual", "manual", 0), { id: "both", kind: "parallel", label: "both", join: "all", ...at(1) }, branch("code", "[[verdict done]]"), branch("security", "[[verdict changes turn=1]] [[verdict done turn=2]]"), end, { ...ask, label: "Fix the findings?" }, { ...work, id: "fix", label: "Fix the findings", instructions: "[[echo]]" }], edges: [e("a", "manual", "both"), e("b", "both", "end", "pass"), e("c", "both", "ask", "fail"), e("d", "ask", "fix", "pass"), e("f", "fix", "both")] }));
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 git("init", "-q");
 git("add", "-A");
@@ -155,7 +158,7 @@ try {
   const list = page.getByRole("dialog", { name: "Flows" });
   const review = list.getByRole("option", { name: /Review and fix/ });
   check(await seen(review), "IDE-73 a flow with a Manual start is in the menu, beside its Commit start");
-  check((await list.getByRole("option").count()) === 1 && /1 more flow starts only by itself/.test(await list.innerText()), "IDE-73 the one that only starts by itself isn't, and the menu says so");
+  check((await list.getByRole("option").count()) === 2 && /1 more flow starts only by itself/.test(await list.innerText()), "IDE-73 the one that only starts by itself isn't, and the menu says so");
   await review.click({ button: "right" });
   check(await menuHas("Open in the flow editor"), "right-click on a flow in the menu");
   if (!(await review.isVisible())) await flows.click();
@@ -209,6 +212,20 @@ try {
   await panel.getByRole("article", { name: "Checkpoint ask" }).getByRole("button", { name: "Approve" }).click();
   await idle();
   check(await gone(dock), "IDE-74 answered: the box is the chat's again");
+
+  // changes asked for at a checkpoint that only has Approve
+  await flows.click();
+  await list.getByRole("option", { name: /^Both reviews/ }).click();
+  await type("review it");
+  const both = panel.getByRole("group", { name: "Both reviews needs your answer" });
+  await both.waitFor({ timeout: 30000 });
+  check(await seen(both.getByText('Or write below what to change: it goes to "Fix the findings"')), "IDE-124 the question says who gets the changes");
+  await shot("asks-no-connection");
+  await type("skip the merged code");
+  await idle();
+  const said = await panel.getByRole("log").innerText();
+  check(/fake-prompt .*skip the merged code/.test(said) && /fake-prompt .*fix it/.test(said), "IDE-124 the fix gets the answer and the findings");
+  check((said.match(/Passed after \d+ steps/g) ?? []).length === 2 && !/no connection says/.test(said), "IDE-124 …and the flow goes on to its end");
 
   // a run outside the chat
   await flows.click();

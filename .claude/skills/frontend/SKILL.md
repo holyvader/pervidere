@@ -101,7 +101,7 @@ src/components/agent/   the Claude panel (AgentPanel: a view of the right sideba
                         rounds per step, layout LR / TB, `start`, an optional `handoff` folder), read and written
                         through GET /api/agent/loops?path= and POST /api/agent/loops/save | /delete on both servers (scanner/src/agentLoops.ts:
                         the isTrusted gate, 128 KB body → 413, known project roots only, no links, canonical JSON).
-                        lib/loopGraph.ts is the pure engine (`graphNext` per spec §7, `stepPrompt`, `validateLoop`,
+                        lib/loopGraph.ts is the pure engine (`graphNext` per spec §7, `changesTo`: who gets the changes asked for at a checkpoint with no connection for them, IDE-124, `stepPrompt`, `validateLoop`,
                         `arrangeLoop`; `verdictLine("DONE","CHANGES")` is VERDICT_PROTOCOL byte for byte). Limits:
                         30 steps, 60 connections, 1–10 rounds and per-connection limits, 50 steps per run, 8,000
                         chars of instructions, 64 KB per file, 100 files listed. The editor is a dialog

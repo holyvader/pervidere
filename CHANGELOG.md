@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.166
+- Fixed: A flow no longer ends when you ask for changes at a question that only has an Approve connection
+  What you write goes to the step that can make the changes, and the question names that step before you answer.
+  The step also gets the findings the question was about, not only your answer. Flows you already saved work this way too.
+
 ## 0.8.165
 - New: Custom panels get buttons for the app's commands, sharing in a project, and six ready-made panels (#290)
   A button runs a command of the command palette (never commit, push or delete); running tests or contracts needs a trusted project.

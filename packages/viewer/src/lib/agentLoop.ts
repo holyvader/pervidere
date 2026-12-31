@@ -7,7 +7,7 @@ import { createFork, finishFork, type ForkRecord, mergeClause, useForks } from "
 import { readLibrary, useLibrary } from "./agentLibrary.ts";
 import { currentGraph, useLoopEditor } from "./loopEditor.ts";
 import { useThreads } from "./threads.ts";
-import { advance, asksVerdict, branchesOf, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
+import { advance, asksVerdict, branchesOf, changesTo, endText, graphNext, graphStart, noteWritten, type PrevMerge, type PrevOutcome, type PromptCtx, type RunAction, type RunState, type StepResult, stepPrompt, stepsTaken, stepVerdict, validateLoop, writesIn } from "./loopGraph.ts";
 import { planOf } from "./flowRunView.ts";
 import { useScripts } from "./scripts.ts";
 import { loadContracts } from "./contracts.ts";
@@ -376,7 +376,10 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
   /** A card with a question for the owner; resolves with the answer (Stop flow answers too). `yes`: an action's own button. */
   const askOwner = async (n: LoopNode, visit: number, words: string, yes?: string) => {
     const id = `cp-${Date.now().toString(36)}-${visit}`;
-    add({ kind: "checkpoint", id, step: n.label, text: words, state: "waiting", ...(yes ? { yes } : {}) });
+    // no connection for changes: the question says who gets them, before the answer
+    const changes = changesTo(g, state);
+    const to = g.nodes.find((x) => x.id === changes?.to)?.label;
+    add({ kind: "checkpoint", id, step: n.label, text: words, state: "waiting", ...(yes ? { yes } : {}), ...(changes ? { changes: { ...(to ? { to } : {}) } } : {}) });
     const answer = await new Promise<{ approved?: boolean; text?: string; stopped?: boolean }>((ok) => {
       waiting = ok;
       useLoop.setState({ checkpoint: id });
@@ -662,7 +665,8 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
         if (!r.stopped) {
           divider(n, visit, answer.approved ? "approved" : "failed", answer.approved ? "approved" : "asked for changes");
           notes.push({ at: n.label, approved: !!answer.approved, text });
-          prev = { label: n.label, kind: "human", outcome: answer.approved ? "approved" : "asked for changes", text };
+          const about = prev?.kind === "human" ? prev.about : prev;
+          prev = { label: n.label, kind: "human", outcome: answer.approved ? "approved" : "asked for changes", text, ...(about ? { about } : {}) };
         }
       } else if (n.kind === "parallel") {
         const out = await runGroup(n, visit, { written, prev, notes, taken: state.taken });

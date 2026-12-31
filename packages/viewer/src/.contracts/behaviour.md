@@ -276,7 +276,7 @@ IDE-202 several steps of a flow are selected as on the diagram, with ⇧ or ⌘ 
   tags: flows, menus
 IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outside a group, not the start, that don't lead to different steps in the same case; otherwise the menu says why, and a step that edits gets its own copy of the project
   tags: flows, menus
-IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
+IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo; the icons and ⌘Z / ⇧⌘Z do the same wherever the focus is, except in a field you typed in, where the keys are about its words
   tags: flows
 IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
   tags: git

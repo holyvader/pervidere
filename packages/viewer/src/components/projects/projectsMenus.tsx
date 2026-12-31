@@ -6,7 +6,7 @@ import { issueUrl } from "../../lib/pluginBridge.ts";
 import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { runName, type RunningScript } from "../../lib/runningScripts.ts";
 import { scriptLabel } from "../../lib/scripts.ts";
-import { type Chip, type PanelGroup, type PanelRow, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
+import { type Chip, type PanelGroup, type PanelRow, type TicketGroup, toggleGroup, useProjectsPanel } from "../../lib/projectsPanel.ts";
 import { revealEntries } from "../menus/fileMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
 import { askClaudeAbout } from "../menus/textMenu.tsx";
@@ -130,6 +130,41 @@ export function groupMenuEntries(g: PanelGroup, collapsed: boolean, a: GroupMenu
     ],
     [item("ask", "Ask Claude about this project", () => askClaudeAbout(`Project ${g.title}${g.version ? ` ${g.version}` : ""}\nFolder ${g.path}${g.remote ? `\nRemote ${g.remote}` : ""}\nWorktrees: ${g.rows.map((r) => `${r.badge ?? ""} ${r.title} (${r.branch ?? r.head ?? "?"})`).join("; ")}`), { icon: <IconAgent size={I} /> })],
     [item("forget", "Remove from list", a.forget)],
+  );
+}
+
+export interface TicketMenuActions {
+  ticket: (browser?: boolean) => void;
+}
+/** A ticket's header (From tickets). */
+export function ticketMenuEntries(t: TicketGroup, collapsed: boolean, a: TicketMenuActions & Pick<AreaMenuActions, "collapseAll" | "expandAll">): MenuEntry[] {
+  const { kicker, title } = t.issue;
+  const url = issueUrl(t.issue);
+  return groups(
+    [item("ticket", `Open ticket ${kicker}`, () => a.ticket(false), { icon: <IconTicket size={I} /> }), ...(url ? [item("ticket-browser", `Open ${kicker} in the browser`, () => a.ticket(true), { icon: <IconExternal size={I} /> })] : [])],
+    [item("fold", collapsed ? "Expand" : "Collapse", () => toggleGroup(t.key, !collapsed)), item("collapse-all", "Collapse all", a.collapseAll), item("expand-all", "Expand all", a.expandAll)],
+    [
+      {
+        type: "submenu",
+        value: "copy",
+        label: "Copy",
+        icon: <IconCopy size={I} />,
+        entries: [item("copy:key", "Ticket key", () => copyText(kicker, "ticket key")), item("copy:title", "Title", () => copyText(title, "title")), ...(url ? [item("copy:link", "Ticket link", () => copyText(url, "ticket link"))] : [])],
+      },
+    ],
+    [item("ask", "Ask Claude about this ticket", () => askClaudeAbout(`Ticket ${kicker}: ${title}\nIts checkouts:\n${t.rows.map((x) => rowSummary(x.row, x.group.title)).join("\n\n")}`), { icon: <IconAgent size={I} /> })],
+  );
+}
+
+/** A running script's address in a row's card. */
+export function runMenuEntries(run: RunningScript, a?: Pick<RowMenuActions, "output" | "stop">): MenuEntry[] {
+  return groups(
+    [
+      ...(run.url ? [item("url", "Open in the browser", () => openInBrowser(run.url!), { icon: <IconExternal size={I} /> })] : []),
+      ...(a?.output ? [item("output", "Show the output", () => a.output!(run), { icon: <IconScripts size={I} /> })] : []),
+    ],
+    a?.stop ? [item("stop", "Stop", () => a.stop!([run]), { icon: <IconStop size={I} /> })] : [],
+    run.url ? [item("copy:url", "Copy address", () => copyText(run.url!, "address"), { icon: <IconCopy size={I} /> })] : [],
   );
 }
 

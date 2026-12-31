@@ -1,11 +1,13 @@
 import { ActionIconButton, Tooltip } from "@pervidere/design-system";
 import { IconCopy } from "@pervidere/design-system/icons";
 import type { MouseEvent, ReactElement } from "react";
+import { openMenu } from "../../lib/menuHost.ts";
 import { copyText } from "../menus/menuParts.ts";
 import type { Tip } from "./panelRows.ts";
 
 /* The Projects list's card: the name in bold, then a line a fact; labels and the start of paths are dim.
-   It holds what a row's two lines have no room for, and stays while the cursor is on it: its links work. */
+   It holds what a row's two lines have no room for, and stays while the cursor is on it: its links work
+   and have their own right-click menu; the rest of the card has its row's (`onMenu`). */
 
 export function ProjectTip({ tip, still, onMenu, children }: { tip: Tip; /** Only read (the top bar's list closes at a press outside it). */ still?: boolean; onMenu?: (e: MouseEvent) => void; children: ReactElement }) {
   return (
@@ -21,7 +23,7 @@ function TipBody({ tip, still, onMenu }: { tip: Tip; still?: boolean; onMenu?: (
       <div className="pv-ptip__head">
         {tip.ticket &&
           (tip.openTicket && !still ? (
-            <button type="button" className="pv-link pv-proj__ticket" data-origin={tip.origin} onClick={tip.openTicket}>
+            <button type="button" className="pv-link pv-proj__ticket" data-origin={tip.origin} onClick={tip.openTicket} onContextMenu={tip.ticketMenu && ((e) => openMenu(e, tip.ticketMenu!, tip.ticket))}>
               {tip.ticket}
             </button>
           ) : (
@@ -37,7 +39,7 @@ function TipBody({ tip, still, onMenu }: { tip: Tip; still?: boolean; onMenu?: (
             <dd data-tone={f.tone} className={f.code ? "pv-proj__mono" : undefined}>
               {f.lead && <span className="pv-ptip__dim">{f.lead}</span>}
               {f.open && !still ? (
-                <button type="button" className="pv-link" onClick={f.open}>
+                <button type="button" className="pv-link" onClick={f.open} onContextMenu={f.menu && ((e) => openMenu(e, f.menu!, f.value))}>
                   {f.value}
                 </button>
               ) : (

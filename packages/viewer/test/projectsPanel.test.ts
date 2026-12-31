@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { WorktreeList } from "@pervidere/schema";
-import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart } from "../src/lib/projectsPanel.ts";
-import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries } from "../src/components/projects/projectsMenus.tsx";
-import { groupTip, missingTip, rowTip, type Tip } from "../src/components/projects/panelRows.ts";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart, ticketGroups } from "../src/lib/projectsPanel.ts";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries, ticketMenuEntries } from "../src/components/projects/projectsMenus.tsx";
+import { groupTip, missingTip, rowTip, ticketTip, type Tip } from "../src/components/projects/panelRows.ts";
 import { byFolder, ranFor, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
 import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
@@ -130,6 +130,45 @@ describe("projects panel model", () => {
   });
 });
 
+describe("From tickets", () => {
+  const issue = (kicker: string, title: string, plugin = "jira") => ({ plugin, view: "issues", row: kicker, kicker, title });
+  const repo = (name: string, trees: { dir: string; kind?: "main"; branch: string; issue?: ReturnType<typeof issue> }[]) => ({ key: `/w/${name}/.git`, top: `/w/${name}`, defaultBranch: "main", worktrees: trees.map((t) => ({ tree: t.dir, dir: t.dir, kind: t.kind ?? ("worktree" as const), branch: t.branch, head: "abc1234" })).map((w, i) => ({ ...w, ...(trees[i]!.issue ? { issue: trees[i]!.issue } : {}) })) });
+  const nav = issue("SK-4030", "Navigation bar");
+  const mfa = issue("SK-4046", "MFA");
+  const list = {
+    repos: [
+      repo("web", [{ dir: "/w/web", kind: "main", branch: "nav", issue: nav }, { dir: "/t/web-mfa", branch: "mfa", issue: mfa }, { dir: "/t/web-x", branch: "x" }]),
+      repo("skyfall", [{ dir: "/w/skyfall", kind: "main", branch: "main" }, { dir: "/t/sky-nav", branch: "nav", issue: nav }, { dir: "/t/sky-nav-2", branch: "nav-2", issue: nav }, { dir: "/t/sky-old", branch: "old", issue: issue("SK-999", "Old one") }, { dir: "/t/sky-lin", branch: "lin", issue: issue("SK-4030", "Another tracker's", "linear") }]),
+    ],
+    folders: [{ path: "/w/web", repo: "/w/web/.git" }, { path: "/w/skyfall", repo: "/w/skyfall/.git" }],
+  } as WorktreeList;
+  const m = panelModel(list, ctx({ onScreen: undefined, open: new Set(), label: () => undefined }));
+  const shown = (q = "") => ticketGroups(filterModel(m, q, "tickets"));
+  const rows = (t: ReturnType<typeof shown>[number]) => t.rows.map((x) => `${x.group.title}${x.branch ? ` ${x.row.branch}` : ""}`);
+
+  test("IDE-206 by ticket, the newest first, each with its projects; the branch only where a project has it twice", () => {
+    expect(shown().map((t) => [t.key, t.projects, rows(t)])).toEqual([
+      ["ticket:jira:SK-4046", 1, ["web"]],
+      ["ticket:jira:SK-4030", 2, ["skyfall nav", "skyfall nav-2", "web"]],
+      ["ticket:linear:SK-4030", 1, ["skyfall"]],
+      ["ticket:jira:SK-999", 1, ["skyfall"]],
+    ]);
+  });
+
+  test("IDE-206 the search finds a ticket and a project, and never a checkout without a ticket", () => {
+    expect(shown("mfa").map((t) => t.issue.kicker)).toEqual(["SK-4046"]);
+    expect(shown("web").flatMap(rows)).toEqual(["web", "web"]);
+  });
+
+  test("a ticket's menu and tooltip", () => {
+    const t = shown()[1]!;
+    const es = ticketMenuEntries(t, true, { ticket: noop, collapseAll: noop, expandAll: noop });
+    expect(labels(es)).toEqual(["Open ticket SK-4030", "|", "Expand", "Collapse all", "Expand all", "|", "Copy", "|", "Ask Claude about this ticket"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Ticket key", "Title"]);
+    expect(ticketTip(t)).toMatchObject({ title: "Navigation bar", ticket: "SK-4030", facts: [{ label: "Projects", value: "skyfall, web" }] });
+  });
+});
+
 describe("projects panel menus", () => {
   const m = panelModel(LIST, ctx());
   const g = m.groups[0]!;
@@ -218,7 +257,7 @@ test("LOOK-R26 a worktree's card has what its two lines leave out: its ticket, p
   const row = { ...panelModel(LIST, ctx()).groups[0]!.rows[1]!, ahead: 2 };
   let opened = 0;
   const request = { number: 482, provider: "github", state: "open", title: "Projects panel", ci: "failed", url: "https://github.com/acme/web/pull/482" } as never;
-  const tip = rowTip(row, "web", request, () => void opened++);
+  const tip = rowTip(row, "web", request, { ...actions(), ticket: () => void opened++ });
   expect(tip.ticket).toBe("ACME-142");
   tip.openTicket!();
   expect(opened).toBe(1);
@@ -226,6 +265,17 @@ test("LOOK-R26 a worktree's card has what its two lines leave out: its ticket, p
   expect(tip.facts.find((f) => f.label === "Branch")).toMatchObject({ copy: "ACME-142-projects-panel" });
   expect(tip.facts.find((f) => f.label === "Commits")?.value).toBe("2 ahead");
   expect(tip.facts.find((f) => f.label === "Folder")?.copy).toBe("/data/worktrees/web-1/ACME-142");
+});
+
+test("LOOK-R41 each link in a worktree's card has a menu of its own", () => {
+  const run: RunningScript = { id: "r1", dir: "/w", script: "dev", url: "http://localhost:3000" };
+  const row = { ...panelModel(LIST, ctx()).groups[0]!.rows[1]!, runs: [run] };
+  const request = { number: 103, provider: "gitlab", state: "open", title: "Sign in", url: "https://gitlab.com/acme/web/-/merge_requests/103" } as never;
+  const tip = rowTip(row, "web", request, { ...actions(), output: noop, stop: noop });
+  for (const f of tip.facts) expect(!!f.menu, f.label).toBe(!!f.open);
+  expect(labels(tip.facts.find((f) => f.label === "Merge request")!.menu!())).toEqual(["Open !103 in Compare", "Open !103 in the browser", "Show !103 in Merge requests", "|", "Copy", "|", "Ask Claude to review"]);
+  expect(labels(tip.facts.find((f) => f.label === "Running")!.menu!())).toEqual(["Open in the browser", "Show the output", "|", "Stop", "|", "Copy address"]);
+  expect(labels(tip.ticketMenu!())).toEqual(labels(badgeMenuEntries(row, actions())));
 });
 
 test("IDE-65 a worktree asked for in a chat has the assistant's colour, and its tooltip names the chat", () => {

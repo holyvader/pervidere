@@ -345,3 +345,7 @@ tickets: #294
 ## IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
 Bart (2026-12-31): "I would like to skip whitespace changes in Changes dialog (only from the UI) if the switch is on like gitlab does". Git is read the same either way, only the window leaves them out. Off at first, so the counts are those of GitLab, which also starts by showing them. A hidden file's comments would have no place to be read, so it stays
 tickets: #293
+
+## IDE-206 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
+Bart (2026-12-31): "when From tickets is selected I would like to have grouped this view by ticket". One ticket often spans several repositories, and by project its title was repeated in each. He picked two-line rows over one-line ones, where long project names were cut.
+tickets: #295

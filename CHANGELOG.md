@@ -11,10 +11,20 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.171
+## 0.8.173
 - Fixed: The selected tab's cut edge follows your theme's accent, not the diagram's blue (#297)
   It stayed blue in a dark theme with an accent when Diagram colours was Tinted, High contrast or Slate.
   Selected rows and focus outlines had the same blue, and follow the accent now too.
+
+## 0.8.172
+- Better: From tickets in Projects groups the list by ticket (#295)
+  Each ticket has its title and number once, with the projects it is checked out in under it, newest ticket first.
+  Right-click a ticket to open it, copy its key or title, or ask about it; a folded one says what runs and needs you.
+- Fixed: A stray "0" in Projects on a worktree with no commits ahead or behind (#295)
+
+## 0.8.171
+- Fixed: A right-click on a link in a project's card opens its menu over the card, not under it (#296)
+  The merge request, the ticket and a running script's address each have their own menu there; the rest of the card has its row's.
 
 ## 0.8.170
 - Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)

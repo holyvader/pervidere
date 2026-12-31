@@ -116,6 +116,10 @@ tickets: #294
 Bart picked it on the canvas on 2026-12-31 (toolbar B, the steps stay in the bar) over one Add menu, and what starts a flow is called Start, not When: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
 
-## LOOK-R41 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
+## LOOK-R41 a right-click menu opens over everything on screen, also over the card or tooltip it was asked for in; a link in a Projects card has its own menu, the rest of the card has its row's
+Bart (2026-12-31): a right-click on the merge request in a worktree's card "ends with context menu displaying under popup". The library puts its menus under its tooltips, and a card with links is a tooltip
+tickets: #296
+
+## LOOK-R42 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
 Bart (2026-12-31): the selected tab's cut edge stayed "darker blue" in his own theme. The diagram colours set the selection's blue on the whole page after the theme does, with a rule as specific as the theme's in dark, so theirs won outside the diagram too.
 tickets: #297

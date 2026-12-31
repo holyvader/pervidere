@@ -126,7 +126,7 @@ describe("the accent (Interface)", () => {
 });
 
 describe("the accent with a diagram palette", () => {
-  test("LOOK-R41 the theme's accent, not the diagram's blue, is on the selected tab with any diagram colours", async () => {
+  test("LOOK-R42 the theme's accent, not the diagram's blue, is on the selected tab with any diagram colours", async () => {
     const { diagramPaletteCss } = await import("../../design-system/src/diagramPalettes.ts");
     const { inTokenScopes } = await import("../../design-system/src/tokens.ts");
     // classes, attributes and :is(.a, .b) weigh the same; the palettes' style comes later, so a tie is lost

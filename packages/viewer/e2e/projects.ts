@@ -239,6 +239,28 @@ try {
   await page.waitForTimeout(600);
   check((await tipCard.count()) === 1 && (await tipCard.getByRole("button", { name: /^#482/ }).isVisible()), "LOOK-R26 the card stays while the cursor is on it, its links ready");
   await shot("row-card");
+  // a right-click on a link in the card: its own menu, over the card
+  const cardMenu = async (link: string) => {
+    await tipCard.getByRole("button", { name: link }).click({ button: "right" });
+    await menu.waitFor({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const text = (await menu.innerText().catch(() => "")).replace(/\s+/g, " ");
+    // (the point of the menu nearest the card's inside: its top left corner opens at the pointer)
+    const box = await menu.boundingBox();
+    const card = await tipCard.boundingBox();
+    const over = !!box && !!card && box.x < card.x + card.width && box.y < card.y + card.height && (await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("[role=menu]"), [box.x + 12, box.y + 12]));
+    await shot(`card-menu-${link.replace(/\W/g, "").slice(0, 8)}`);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail("LOOK-R41 one Escape should close the menu"));
+    return { text, over };
+  };
+  const onRequest = await cardMenu("#482 Fix the login redirect");
+  check(onRequest.over, "LOOK-R41 the menu of a link in the card is over the card");
+  check(onRequest.text.includes("Open #482 in the browser") && onRequest.text.includes("Ask Claude to review") && !onRequest.text.includes("Remove worktree"), `LOOK-R41 …and is the pull request's (${onRequest.text})`);
+  await page.mouse.move(700, 400);
+  await tipOf(t, "ACME-7-fix-login");
+  const onTicket = await cardMenu("ACME-7");
+  check(onTicket.over && onTicket.text.includes("Copy key") && !onTicket.text.includes("Remove worktree"), `LOOK-R41 …the ticket's has its own too (${onTicket.text})`);
   await page.mouse.move(700, 400);
   await tipCard.waitFor({ state: "hidden", timeout: 3000 });
   const wt = await tipOf(h, "Worktree");
@@ -271,6 +293,21 @@ try {
   await panel.getByLabel("Filter projects").fill("");
   await (await openFilter(page, panel)).getByRole("radio", { name: /From tickets/ }).click();
   check((await row(ticket).count()) === 1 && (await row(web).count()) === 0, "chip From tickets: only ticket worktrees");
+  const th = panel.locator('[data-ticket="ACME-7"]');
+  check((await th.innerText()).replace(/\s+/g, " ") === "Fix login redirect ACME-7 · 1 project" && (await header.count()) === 0, `IDE-206 the ticket is the header (${JSON.stringify(await th.innerText())})`);
+  const under = (await row(ticket).innerText()).replace(/\s+/g, " ");
+  check(under.startsWith("web-app") && !under.includes("ACME-7") && !/(^| )0( |$)/.test(under), `IDE-206 its row is the project, the ticket not said again (${under})`);
+  await until(async () => (await row(ticket).locator("[data-request]").count()) === 1, 5000);
+  check((await row(ticket).locator("[data-request]").innerText()).replace(/\s+/g, " ") === "#482 open", "…with its pull request");
+  await shot("by-ticket");
+  const thm = await menuText(th);
+  check(thm.includes("Open ticket ACME-7") && thm.includes("Collapse all") && thm.includes("Copy") && thm.includes("Ask Claude about this ticket"), `the ticket header's menu (${thm})`);
+  await page.keyboard.press("Escape");
+  await th.focus();
+  await page.keyboard.press("ArrowLeft");
+  check(await until(async () => (await row(ticket).count()) === 0, 2000), "← folds the ticket");
+  await page.keyboard.press("ArrowRight");
+  check(await until(async () => (await row(ticket).count()) === 1, 2000), "→ opens it again");
   await panel.getByRole("button", { name: "Stop showing only From tickets" }).click();
   await until(async () => (await row(web).count()) === 1, 3000);
 

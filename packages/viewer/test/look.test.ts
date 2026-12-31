@@ -90,6 +90,14 @@ test("LOOK-R26 a row has at most two lines, and its card stays under the cursor"
   expect(sources.find((s) => s.file.endsWith("projects/ProjectTip.tsx"))!.text).toContain("stays={!still}");
 });
 
+test("LOOK-R41 a right-click menu and its submenus are over tooltips, and a card's links have menus of their own", () => {
+  const menu = sources.find((s) => s.file.endsWith("components/ContextMenu.tsx"))!.text;
+  expect(menu).toContain('"--menu-z-index": "calc(var(--chakra-z-index-tooltip) + 1)"');
+  expect(menu.match(/<Menu\.Content css=\{OVER_ALL\}/g)).toHaveLength(menu.match(/<Menu\.Content /g)!.length);
+  const tip = sources.find((s) => s.file.endsWith("projects/ProjectTip.tsx"))!.text;
+  for (const link of tip.match(/<button [^\n]*pv-link[^\n]*/g)!) expect(link).toContain("onContextMenu=");
+});
+
 test("LOOK-R27 every tree and list of changed files gives the name its change's colour", () => {
   expect(FILE_TONE).toEqual({ modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" });
   for (const file of ["picker/ElementTree.tsx", "git/ChangesView.tsx", "git/ChangesModal.tsx", "git/CommitDialog.tsx", "git/ChangesCode.tsx"])

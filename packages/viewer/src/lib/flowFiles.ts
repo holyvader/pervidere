@@ -88,7 +88,7 @@ export function addEvent(waiting: readonly FlowEvent[], e: FlowEvent): FlowEvent
 }
 
 /** A push from a copy that began with your uncommitted work would publish that work. */
-export const publishesWork = (g: LoopGraph, starts: readonly Extract<LoopNode, { kind: "event" }>[]) => starts.some((n) => n.files?.after === "turn") && g.nodes.some((n) => n.kind === "action" && n.do !== "commit");
+export const publishesWork = (g: LoopGraph, starts: readonly Extract<LoopNode, { kind: "event" }>[]) => starts.some((n) => n.files?.after === "turn") && g.nodes.some((n) => n.kind === "action" && (n.do === "push" || n.do === "request"));
 export const PUBLISHES = "This flow pushes, and its copy would start with your uncommitted changes: they would be pushed too. Let it work in the project folder, or start it at a commit.";
 
 /** Between a turn and the flows that are on (lib/flowTriggers.ts fills it in). */

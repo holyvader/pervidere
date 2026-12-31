@@ -3,7 +3,7 @@ import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS, whenWord } from "./flowEvents.ts";
 import { filesLine, isFileKind } from "./flowFiles.ts";
 import { scheduleWords } from "./flowSchedule.ts";
-import { type FlowEventKind, flowFilesProblem, flowStarts, onlyStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, needsVersion10 } from "@pervidere/schema";
+import { type FlowEventKind, flowFilesProblem, flowStarts, isNotify, NOTIFY_MAX, onlyStarts, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, needsVersion10 } from "@pervidere/schema";
 import { plural } from "./text.ts";
 
 /*
@@ -41,6 +41,7 @@ export type StepResult =
   | { kind: "contracts"; held: boolean; stopped?: boolean }
   | { kind: "event"; stopped?: boolean }
   | { kind: "action"; ok: boolean; stopped?: boolean }
+  | { kind: "notify"; stopped?: boolean }
   | { kind: "human"; approved: boolean; stopped?: boolean }
   /** A parallel group ended: each branch's result, in branch order. */
   | { kind: "parallel"; branches: { id: string; ok: boolean; stopped?: boolean; verdict?: "pass" | "fail" }[]; /** A writer's changes clashed at the merge (the first, in branch order): the group fails. */ conflict?: { id: string; with: string; files: number } }
@@ -51,11 +52,11 @@ export interface RunState {
   /** By edge id. */
   taken: Record<string, number>;
   /** The steps that ran, in order, and the condition each was reached by. */
-  trail?: { id: string; when?: LoopWhen }[];
+  trail?: { id: string; when?: LoopWhen; after?: string }[];
 }
 export type EndReason = "turn" | "no-route" | "failed-end" | "steps" | "limit" | "conflict";
 export type RunAction =
-  | { kind: "run"; node: string; visit: number; via?: string }
+  | { kind: "run"; node: string; visit: number; via?: string; /** A notification's: the step that failed before it. */ after?: string }
   /** `at`: the step that would have run (or the end reached); `from`: the step that just ran; `via`: the connection. */
   | { kind: "end"; phase: "passed" | "max" | "stopped"; at: string; from?: string; via?: string; reason?: EndReason; /** The parallel step whose turn didn't finish (reason "turn"), or whose changes clashed (reason "conflict"). */ branch?: string; /** Reason "conflict": with whom, in how many files. */ conflict?: { with: string; files: number } };
 
@@ -94,7 +95,7 @@ export function advance(s: RunState, a: RunAction, g?: LoopGraph): RunState {
   const visits = { ...s.visits, [a.node]: (s.visits[a.node] ?? 0) + 1 };
   if (g && nodeOf(g, a.node)?.kind === "parallel") for (const b of branchesOf(g, a.node)) visits[b.id] = (visits[b.id] ?? 0) + 1;
   const when = g?.edges.find((e) => e.id === a.via)?.when;
-  return { at: a.node, visits, taken: a.via ? { ...s.taken, [a.via]: (s.taken[a.via] ?? 0) + 1 } : s.taken, trail: [...(s.trail ?? []), { id: a.node, ...(when ? { when } : {}) }] };
+  return { at: a.node, visits, taken: a.via ? { ...s.taken, [a.via]: (s.taken[a.via] ?? 0) + 1 } : s.taken, trail: [...(s.trail ?? []), { id: a.node, ...(when ? { when } : {}), ...(a.after ? { after: a.after } : {}) }] };
 }
 
 /**
@@ -109,7 +110,10 @@ export function changesTo(g: LoopGraph, s: RunState): { to?: string; via?: strin
   const next = out.find((e) => ["agent", "parallel"].includes(nodeOf(g, e.to)?.kind ?? ""));
   const on = next && { to: next.to, via: next.id };
   const trail = s.trail ?? [];
-  if (on && trail.at(-1)?.when === "fail") return on;
+  // a notification on the way here isn't what led here: what led to it is
+  let led = trail.length - 1;
+  while (led > 0 && isNotify(nodeOf(g, trail[led - 1]!.id))) led--;
+  if (on && trail[led]?.when === "fail") return on;
   const edits = (id: string) => {
     const n = nodeOf(g, id);
     return n?.kind === "agent" ? !n.readOnly : n?.kind === "parallel" && branchesOf(g, id).some((b) => b.tree);
@@ -154,6 +158,8 @@ export function graphNext(g: LoopGraph, s: RunState, r: StepResult): RunAction {
   } else if (r.kind === "stop" || r.stopped) return { kind: "end", phase: "stopped", at: from, from };
   if (r.kind === "agent" && !r.ok) return { kind: "end", phase: "stopped", at: from, from, reason: "turn" };
   const outcome = outcomeOf(g, from, r);
+  // a notification has no result of its own: the failure it was told of is still how the run stands (IDE-213)
+  const broke = outcome === "fail" ? from : r.kind === "notify" ? s.trail?.at(-1)?.after : undefined;
   const out = outOf(g, from);
   const matching = outcome === "none" ? undefined : out.find((e) => e.when === outcome);
   const always = out.find((e) => e.when === "always");
@@ -163,16 +169,17 @@ export function graphNext(g: LoopGraph, s: RunState, r: StepResult): RunAction {
   if (!to) {
     const used = matching ?? always ?? out.find((e) => e.id === changes?.via);
     if (used) return { kind: "end", phase: "max", at: used.to, from, via: used.id, reason: "limit" };
+    if (broke && broke !== from) return { kind: "end", phase: "stopped", at: from, from: broke, reason: "failed-end" };
     return outcome === "fail" ? { kind: "end", phase: "stopped", at: from, from, reason: "no-route" } : { kind: "end", phase: "passed", at: from, from };
   }
   const target = nodeOf(g, to);
   const via = edge ? { via: edge.id } : {};
-  if (target?.kind === "end") return outcome === "fail" ? { kind: "end", phase: "stopped", at: target.id, from, ...via, reason: "failed-end" } : { kind: "end", phase: "passed", at: target.id, from, ...via };
+  if (target?.kind === "end") return broke ? { kind: "end", phase: "stopped", at: target.id, from: broke, ...via, reason: "failed-end" } : { kind: "end", phase: "passed", at: target.id, from, ...via };
   // the cap counts turns: a group's branches all run
   const cost = target?.kind === "parallel" ? branchesOf(g, target.id).length : 1;
   if (stepsTaken(g, s) + cost > LOOP_STEPS_MAX) return { kind: "end", phase: "max", at: to, from, ...via, reason: "steps" };
   if ((s.visits[to] ?? 0) >= g.max) return { kind: "end", phase: "max", at: to, from, ...via };
-  return { kind: "run", node: to, visit: (s.visits[to] ?? 0) + 1, ...via };
+  return { kind: "run", node: to, visit: (s.visits[to] ?? 0) + 1, ...via, ...(broke && isNotify(target) ? { after: broke } : {}) };
 }
 
 /** How a run's end is said (the end divider). */
@@ -431,6 +438,11 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
       else if (count > GROUP_MAX) err(`At most ${GROUP_MAX} steps run in parallel.`, n.id);
     }
     if (n.kind === "event" && outOf(g, n.id).some((e) => e.when !== "always")) err("An event has no result: use one connection, always.", n.id);
+    if (isNotify(n)) {
+      if (!n.text.trim()) err("Write what the notification says.", n.id);
+      else if (n.text.length > NOTIFY_MAX || CONTROL.test(n.text)) err(`Message: one line, up to ${NOTIFY_MAX} characters.`, n.id);
+      if (outOf(g, n.id).some((e) => e.when !== "always")) err("A notification has no result: use one connection, always.", n.id);
+    }
     if (n.kind === "event" && onlyStarts(n.on) && g.edges.some((e) => e.to === n.id)) err(n.on === "schedule" ? "A schedule only starts a flow: nothing can lead to it." : "This event only starts a flow: nothing can lead to it.", n.id);
     if (n.kind === "event" && isFileKind(n.on)) {
       const bad = flowFilesProblem(n.on, n.files);
@@ -577,8 +589,8 @@ export const stepsOf = (g: LoopGraph) => g.nodes.filter((n) => n.kind !== "end" 
 export const startIds = (g: LoopGraph): ReadonlySet<string> => new Set([g.start, ...flowStarts(g).map((n) => n.id)]);
 /** The events a version 5 file can hold; the others came with 6 (the server's rule too). */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
-/** The version a graph is saved as: 11 for a manual start, 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && n.on === "manual") ? 11 : g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 12 for a notification, 11 for a manual start, 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9, the server's rule too). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some(isNotify) ? 12 : g.nodes.some((n) => n.kind === "event" && n.on === "manual") ? 11 : g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 /** A group's join chip: `3 in parallel · waits for all` / `· all approve` / `· any approves`. */
 export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "parallel" }>): string {
   const n = branchesOf(g, group.id).length;
@@ -586,7 +598,7 @@ export function joinChip(g: LoopGraph, group: Extract<LoopNode, { kind: "paralle
 }
 
 /** The app's own steps: nothing in them is edited, their name neither. */
-export const isFixed = (n: LoopNode | undefined) => n?.kind === "contracts" || n?.kind === "event" || n?.kind === "action";
+export const isFixed = (n: LoopNode | undefined) => n?.kind === "contracts" || n?.kind === "event" || (n?.kind === "action" && !isNotify(n));
 
 /** A step's second line on its card and in the step list; `role`: what its role is called. */
 export function secondLine(n: LoopNode, model?: string, role?: string): string {
@@ -595,6 +607,7 @@ export function secondLine(n: LoopNode, model?: string, role?: string): string {
   if (n.kind === "human") return "Waits for you";
   if (n.kind === "contracts") return "Do they still hold?";
   if (n.kind === "event") return n.every ? scheduleWords(n.every) : n.files ? filesLine(n.files, n.on) : EVENTS[n.on].when;
+  if (isNotify(n)) return n.text.replaceAll("`", "").trim() || "No message yet";
   if (n.kind === "action") return ACTIONS[n.do].second;
   if (n.kind === "parallel") return "Parallel group";
   return "End";

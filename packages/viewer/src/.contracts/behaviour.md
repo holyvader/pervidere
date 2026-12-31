@@ -292,17 +292,23 @@ IDE-210 a theme can be asked of any assistant that is on, in words: it shows in 
   tags: settings
 IDE-211 of an assistant's answer only a name, a shape and plain colours are used: what can't be read or told apart goes back to it once, then the app moves what still can't be read and says which; it is sent the wish and the theme, nothing of a project, and needs none
   tags: settings, security
+IDE-212 a notification a flow sends shows in every view, under the flow's name, and opens its run; several wait in line, the app's own messages take none away, one that says something is wrong stays until you close it and the time of the others counts only while the window is in front; in the background it is a system notification too, under the setting that covers waiting assistants
+  tags: flows
+IDE-213 a notification changes nothing else in a flow: the run ends as it would without it, and the next step is told what the step before it said
+  tags: flows
+IDE-214 what flows told you is kept behind the bell in the status bar, newest first and across a restart, the last hundred until you clear them; it counts the ones you haven't seen, and isn't there while there are none
+  tags: flows
 IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
   tags: panels, menus
-IDE-212 Overview, a full view, is a map of every checkout the Projects list knows: a ticket is a frame round the projects it is checked out in, one without a ticket is a card of its own in no group, and a card says its branch, what changed, its request, what runs there and what its assistant does
+IDE-215 Overview, a full view, is a map of every checkout the Projects list knows: a ticket is a frame round the projects it is checked out in, one without a ticket is a card of its own in no group, and a card says its branch, what changed, its request, what runs there and what its assistant does
   tags: projects
-IDE-213 a click on a card of the Overview shows what changed there beside the map, and on a ticket what changed in each of its projects, without opening any: a worktree's since its branch started, commits included, a main checkout's since its last commit, and it says which
+IDE-216 a click on a card of the Overview shows what changed there beside the map, and on a ticket what changed in each of its projects, without opening any: a worktree's since its branch started, commits included, a main checkout's since its last commit, and it says which
   tags: projects, git
-IDE-214 the Chat beside the Overview's map is the project's own chat, whichever project is open: a message sent there runs in that project with its own mode, assistant and queue, and the open project's chat stays as it was
+IDE-217 the Chat beside the Overview's map is the project's own chat, whichever project is open: a message sent there runs in that project with its own mode, assistant and queue, and the open project's chat stays as it was
   tags: projects, assistants
-IDE-215 a ticket's Chat in the Overview lists its projects' chats, and one message goes to each project picked under To, as a message of its own in each
+IDE-218 a ticket's Chat in the Overview lists its projects' chats, and one message goes to each project picked under To, as a message of its own in each
   tags: projects, assistants
-IDE-216 the Overview's right-click menus are about what was clicked, a card, a ticket, the map, a file or a chat; what a ticket's menu does to several projects at once and can't be taken back, Commit and Remove worktrees, asks first with the projects to pick from, and a worktree with changes that aren't committed is kept until it is ticked again
+IDE-219 the Overview's right-click menus are about what was clicked, a card, a ticket, the map, a file or a chat; what a ticket's menu does to several projects at once and can't be taken back, Commit and Remove worktrees, asks first with the projects to pick from, and a worktree with changes that aren't committed is kept until it is ticked again
   tags: projects, menus, git
-IDE-217 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
+IDE-220 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
   tags: projects

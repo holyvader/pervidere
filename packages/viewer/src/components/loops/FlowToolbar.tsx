@@ -37,7 +37,7 @@ export function FlowToolbar({ held, saveOff, runOff, onSave, onRun, onRunWithMes
         <Tool icon={<IconParallel size={14} />} name="Group" tip="Add a parallel group: 2 to 4 agents that run at once" onClick={() => addAndName("parallel")} />
         <Tool icon={<IconScripts size={14} />} name="Check" tip="Add a check: a script or the contracts" menu={checkEntries} />
         <Tool icon={<IconCheckpoint size={14} />} name="Checkpoint" tip="Add a checkpoint: the flow waits" menu={checkpointEntries} />
-        <Tool icon={<IconCommit size={14} />} name="Do" tip="Add what the app does: commit, push, open a PR / MR" menu={actionEntries} />
+        <Tool icon={<IconCommit size={14} />} name="Do" tip="Add what the app does: commit, push, open a PR / MR, send a notification" menu={actionEntries} />
         <Tool icon={<IconEnd size={14} />} name="End" tip="Add an end step" onClick={() => addAndName("end")} />
         <Line />
         <ActionIconButton label={`Undo (${LOOP_KEYS.undo})`} icon={<IconUndo />} size="xs" disabled={!past || !!held} onClick={undo} />

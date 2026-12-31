@@ -35,7 +35,7 @@ beforeEach(() => useOverview.setState({ ...start, moved: {}, folded: {}, only: {
 afterEach(() => useOverviewDialogs.setState({ commit: undefined, remove: undefined, revert: undefined }));
 
 describe("the map", () => {
-  test("IDE-212 a ticket is one frame round its projects; a checkout without a ticket is a card of its own, in no group; one gone from the disk isn't drawn", () => {
+  test("IDE-215 a ticket is one frame round its projects; a checkout without a ticket is a card of its own, in no group; one gone from the disk isn't drawn", () => {
     const us = units();
     expect(us.filter((u) => u.ticket).map((u) => u.cards.map((c) => c.key).sort())).toEqual([["/t/api-7", "/t/web-7"]]);
     const alone = us.filter((u) => !u.ticket);
@@ -43,7 +43,7 @@ describe("the map", () => {
     expect(alone.map((u) => u.key).sort()).toEqual(["/t/hotfix", "/w/api", "/w/notes", "/w/web"]);
     expect(us[0]!.ticket?.issue.kicker).toBe("ACME-7");
   });
-  test("IDE-212 the search and Show leave the cards that pass, inside their ticket", () => {
+  test("IDE-215 the search and Show leave the cards that pass, inside their ticket", () => {
     const us = units({ activity: ({ dir }) => (dir === "/t/api-7" ? "needs-input" : dir === "/w/web" ? "working" : undefined) });
     expect(filterUnits(us, "", "needs").map((u) => [!!u.ticket, u.cards.map((c) => c.key)])).toEqual([[true, ["/t/api-7"]]]);
     expect(filterUnits(us, "", "working").map((u) => u.key)).toEqual(["/w/web"]);
@@ -51,7 +51,7 @@ describe("the map", () => {
     expect(filterUnits(us, "acme-7", "all")[0]!.cards).toHaveLength(2);
     expect(overviewTotals(us)).toEqual({ needs: 1, working: 1, running: 0 });
   });
-  test("IDE-217 cards of any height never overlap, and one that grows changes no card's column", () => {
+  test("IDE-220 cards of any height never overlap, and one that grows changes no card's column", () => {
     const us = units();
     const heights = Object.fromEntries(us.map((u, i) => [u.key, 60 + i * 40]));
     const at = layoutUnits(us, {}, heights);
@@ -60,7 +60,7 @@ describe("the map", () => {
     const taller = layoutUnits(us, {}, { ...heights, [us[0]!.key]: 900 });
     for (const u of us) expect(taller[u.key]!.x).toBe(at[u.key]!.x);
   });
-  test("IDE-217 a moved card keeps its place until Arrange again", () => {
+  test("IDE-220 a moved card keeps its place until Arrange again", () => {
     moveUnit("/w/web", { x: 10.4, y: 20.6 });
     expect(useOverview.getState().moved).toEqual({ "/w/web": { x: 10, y: 21 } });
     arrangeAgain();
@@ -80,7 +80,7 @@ describe("the map", () => {
 
 describe("what changed", () => {
   const row = (dir: string) => units().flatMap((u) => u.cards).find((c) => c.key === dir)!.row;
-  test("IDE-213 a worktree is held against the branch it came from, a main checkout against its last commit", () => {
+  test("IDE-216 a worktree is held against the branch it came from, a main checkout against its last commit", () => {
     expect([againstOf(row("/t/web-7")), againstOf(row("/t/hotfix")), againstOf(row("/w/web"))]).toEqual(["base", "base", "head"]);
   });
   test("a folder is read when it wasn't, when its row changed, and sooner when it is looked at; one without git never", () => {
@@ -112,7 +112,7 @@ describe("the chats", () => {
     expect(lastWords([])).toBe("");
     expect(chatDetail([{ kind: "permission", state: "waiting", tool: "Bash", summary: "bun test" }] as never, "needs-input")).toBe("Bash: bun test");
   });
-  test("IDE-214 a message to another project's chat goes there, not to the chat on screen", async () => {
+  test("IDE-217 a message to another project's chat goes there, not to the chat on screen", async () => {
     const before = { key: threadHooks.key, get: threadHooks.get, update: threadHooks.update, send: useAgent.getState().send };
     const calls: unknown[] = [];
     threadHooks.key = () => ({ root: "/w/web", thread: "main" });
@@ -132,26 +132,26 @@ describe("the chats", () => {
 
 describe("the menus", () => {
   const card = (dir: string, over?: Partial<PanelContext>) => units(over).flatMap((u) => u.cards).find((c) => c.key === dir)!;
-  test("IDE-216 a worktree's card: navigate, its own, copy and show, ask, remove last", () => {
+  test("IDE-219 a worktree's card: navigate, its own, copy and show, ask, remove last", () => {
     const l = labels(projectMenu(card("/t/web-7")));
     expect(l.slice(0, 3)).toEqual(["Open project", "Show changes", "Show chat"]);
     for (const x of ["Ticket ACME-7", "Run a script…", "Commit…", "Copy", "Show in", "Ask Claude about this worktree"]) expect(l).toContain(x);
     expect(l.slice(-2)).toEqual(["Remove worktree…", "Remove worktree and branch…"]);
     expect(l.indexOf("Ask Claude about this worktree")).toBeGreaterThan(l.indexOf("Show in"));
   });
-  test("IDE-216 a main checkout can't be removed, a folder without git has nothing to commit", () => {
+  test("IDE-219 a main checkout can't be removed, a folder without git has nothing to commit", () => {
     const main = labels(projectMenu(card("/w/web")));
     expect(main).toContain("New worktree…");
     expect(main.at(-1)).toBe("Remove from list");
     expect(main.some((x) => x.startsWith("Remove worktree"))).toBe(false);
     expect(labels(projectMenu(card("/w/notes")))).not.toContain("Commit…");
   });
-  test("IDE-216 an assistant that asks is answered first, one that works can be stopped", () => {
+  test("IDE-219 an assistant that asks is answered first, one that works can be stopped", () => {
     const l = labels(projectMenu(card("/t/web-7", { activity: ({ dir }) => (dir === "/t/web-7" ? "needs-input" : undefined) })));
     expect(l[0]).toMatch(/^Answer .+…$/);
     expect(l.some((x) => /^Stop /.test(x))).toBe(true);
   });
-  test("IDE-216 a ticket's Commit and Remove only open their dialogs, with its projects", async () => {
+  test("IDE-219 a ticket's Commit and Remove only open their dialogs, with its projects", async () => {
     const u = units().find((x) => x.ticket)!;
     const m = ticketMenu(u, false);
     for (const x of ["Show changes of every project", "Show chats", "Open ticket ACME-7", "Commit in 2 projects…", "Collapse", "Copy", "Ask Claude about this ticket"]) expect(labels(m)).toContain(x);
@@ -163,7 +163,7 @@ describe("the menus", () => {
     expect(useOverviewDialogs.getState().commit?.cards).toHaveLength(2);
     expect(useOverviewDialogs.getState().remove?.cards).toHaveLength(2);
   });
-  test("IDE-216 the empty map: new things, what it shows, and all tickets folded at once", () => {
+  test("IDE-219 the empty map: new things, what it shows, and all tickets folded at once", () => {
     const u = units();
     const a = { newWorktree: () => {}, openFolder: () => {}, cloneRepo: () => {}, fit: () => {}, refresh: () => {} };
     expect(labels(mapMenu(u, a)).filter((x) => x !== "|")).toEqual(["New worktree…", "Open folder…", "Clone repository…", "Show", "Fit everything", "Arrange again", "Collapse all tickets", "Read again", "Ask Claude what's in progress"]);
@@ -172,7 +172,7 @@ describe("the menus", () => {
     foldTicket(u.find((x) => x.ticket)!.key, false);
     expect(useOverview.getState().folded).toEqual({});
   });
-  test("IDE-216 a file is put back only when it is held against the last commit; a deleted one has nothing to open", () => {
+  test("IDE-219 a file is put back only when it is held against the last commit; a deleted one has nothing to open", () => {
     const f = (status: GitStatusFile["status"]): GitStatusFile => ({ path: "src/a.ts", status, additions: 1, deletions: 0 }) as GitStatusFile;
     const { row } = card("/w/web");
     const m = (s: GitStatusFile["status"], against: "head" | "base") => labels(fileMenu(row, f(s), against, () => {}));
@@ -181,7 +181,7 @@ describe("the menus", () => {
     expect(m("modified", "base")).not.toContain("Revert…");
     expect(m("deleted", "base")).not.toContain("Open in Code");
   });
-  test("IDE-215 a project in a ticket's list of chats can be the only one written to", () => {
+  test("IDE-218 a project in a ticket's list of chats can be the only one written to", () => {
     const c = card("/t/api-7");
     expect(labels(ticketChatMenu(c)).filter((x) => x !== "|")).toEqual(["Show chat", "Open project", "Write to this one only", "Copy path"]);
     run(ticketChatMenu(c), "write");

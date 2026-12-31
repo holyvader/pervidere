@@ -11,11 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.186
-- New: Overview, a map of all your projects by ticket (#307)
+## 0.8.187
+- New: Overview, a map of all your projects by ticket (#308)
   A ticket is a frame round its projects, with what runs, who works and what waits for you on each card. A project without a ticket is a card of its own.
   Click a card for its changes and its chat, a ticket for those of all its projects, without leaving the project you have open.
   Right-click a card, a ticket or the map for the rest, such as one commit message for every project of a ticket.
+
+## 0.8.186
+- New: Flows can send you a notification (#307)
+  In a flow: Do › Send notification, with your message and its kind. It shows in every view, opens the run, and never holds the flow up.
+  The bell in the status bar keeps the last hundred, and counts the ones you haven't seen.
+  In the background it is a system notification too: Settings › Assistants › Notify me while Pervidere is in the background.
 
 ## 0.8.185
 - New: Ask an assistant for a theme (#306)

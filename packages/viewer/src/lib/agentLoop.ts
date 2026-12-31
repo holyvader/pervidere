@@ -1,5 +1,5 @@
 import { asksText } from "./questions.ts";
-import { addOutput, type AgentEngine, type AgentLibrary, flowStarts, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
+import { addOutput, type AgentEngine, type AgentLibrary, flowStarts, isNotify, type LibraryScope, type LoopGraph, type LoopNode, type RunEvent, type RunSummary } from "@pervidere/schema";
 import { shownName } from "./shownName.ts";
 import { sayAs } from "./assistants.ts";
 import { type AgentItem, drainHeld, drainQueue, engineOf, type Lane, laneKey, type LaneState, loopHere, loopHooks, type LoopPhase, pageUnloading, patchLane, refreshClaudeChanges, type SendOverrides, sendLane, sessionOf, threadHooks, TurnRefused, useAgent } from "./agent.ts";
@@ -12,7 +12,8 @@ import { planOf } from "./flowRunView.ts";
 import { useScripts } from "./scripts.ts";
 import { loadContracts } from "./contracts.ts";
 import { ACTIONS } from "./flowActionWords.ts";
-import { startActions } from "./flowActions.ts";
+import { branchIn, startActions } from "./flowActions.ts";
+import { fillNotice, sendNotice } from "./flowNotices.ts";
 import { EVENTS, type EventWatch, type FlowEvent, watchEvents } from "./flowEvents.ts";
 import { type FlowCheck, flowContracts } from "./contractsGuard.ts";
 import { create } from "zustand";
@@ -355,7 +356,7 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
     await events.ready;
   }
   // what was changed before the flow is yours: its Commit asks before taking any of it
-  const actions = g.nodes.some((n) => n.kind === "action") ? await startActions(threadHooks.cwdOf(key.root, key.thread), () => a().changed, engine) : undefined;
+  const actions = g.nodes.some((n) => n.kind === "action" && !isNotify(n)) ? await startActions(threadHooks.cwdOf(key.root, key.thread), () => a().changed, engine) : undefined;
   const models: Record<string, string> = {};
   for (const x of agents) if (x.model && MODEL_RE.test(x.model)) models[x.name] = x.model;
   const send = (text: string, over: SendOverrides) => useAgent.getState().send(text, { ...over, engine, target: key });
@@ -647,6 +648,15 @@ export async function runGraph(graph: LoopGraph, task: string, by?: OwnRun) {
         }
         r = { kind: "event", stopped: stopped() };
         prev = e ? { label: n.label, kind: "event", outcome: "finished", text: e.text } : undefined;
+      } else if (isNotify(n)) {
+        const branch = n.text.includes("{branch}") ? await branchIn(threadHooks.cwdOf(key.root, key.thread)) : undefined;
+        r = { kind: "notify", stopped: stopped() };
+        if (!r.stopped) {
+          const text = fillNotice(n.text.trim(), { step: prev?.label ?? shownName(g), branch: branch ?? "no branch" });
+          sendNotice({ root: key.root, run: key.thread, ...(by ? {} : { chat: true as const }), step: n.id, flow: shownName(g), text, tone: n.tone });
+          divider(n, visit, "approved", text.replaceAll("`", ""));
+        }
+        // `prev` stays: the next step is told what the step before this one said (IDE-213)
       } else if (n.kind === "action") {
         divider(n, visit, "check", ACTIONS[n.do].doing);
         const done = await actions!.run(n.do, async (words, yes) => {

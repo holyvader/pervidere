@@ -2,7 +2,7 @@ import { NOT_JSON, appSent, flowNeeds, inFlow, youGave } from "@pervidere/schema
 import { closeSync, constants as fsc, fstatSync, lstatSync, openSync, readdirSync, readFileSync, unlinkSync } from "node:fs";
 import { homedir } from "node:os";
 import { join } from "node:path";
-import { FILE_EVENT_KINDS, type FlowActionKind, type FlowEventKind, type FlowSchedule, flowStarts, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, onlyStarts, TITLE_MAX } from "@pervidere/schema";
+import { FILE_EVENT_KINDS, FLOW_TONES, type FlowActionKind, type FlowEventKind, type FlowGitAction, type FlowSchedule, flowStarts, type FlowTone, isNotify, type LoopEdge, type LoopGraph, type LoopList, type LoopNode, needsVersion10, NOTIFY_MAX, onlyStarts, TITLE_MAX } from "@pervidere/schema";
 import { type Answer, claudeDir, ENTRY_NAME, folders, isScope, kindAt, NAME_RE, projectRoot, publish, type Scope, scopeLabel } from "./agentLibrary.ts";
 import { parseFlowFiles } from "./flowFileRules.ts";
 
@@ -43,7 +43,7 @@ const INSTRUCTIONS_CONTROL = /[\0-\x08\x0b\x0c\x0e-\x1f\x7f]/;
 /** The events a version 5 file can hold; the others came with 6. */
 const EVENTS_V5: readonly FlowEventKind[] = ["commit", "push", "request", "merged"];
 const EVENT_KINDS: readonly FlowEventKind[] = [...EVENTS_V5, "ciFailed", "feedback", "reviewAsked", "mainMoved", "testsFailed", "contractBroken", "appError", "ticket", "schedule", "manual", ...FILE_EVENT_KINDS];
-const ACTION_KINDS: readonly FlowActionKind[] = ["commit", "push", "request"];
+const ACTION_KINDS: readonly FlowActionKind[] = ["commit", "push", "request", "notify"];
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,31}$/;
 const WORD_RE = /^[A-Z][A-Z ]{0,23}$/;
 const WRITES_RE = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/;
@@ -93,7 +93,13 @@ function parseNode(v: unknown, i: number): LoopNode | string {
     return typeof files === "string" ? `${at}.files: ${files}` : { id, kind: "event", label, on: fileKind, files, ...pos };
   }
   if (v.kind === "event") return EVENT_KINDS.includes(v.on as FlowEventKind) ? { id, kind: "event", label, on: v.on as FlowEventKind, ...pos } : `${at}.on: ${EVENT_KINDS.join(", ")}`;
-  if (v.kind === "action") return ACTION_KINDS.includes(v.do as FlowActionKind) ? { id, kind: "action", label, do: v.do as FlowActionKind, ...pos } : `${at}.do: ${ACTION_KINDS.join(", ")}`;
+  if (v.kind === "action" && v.do === "notify") {
+    // an empty text can be saved, like empty instructions: the editor says it's missing, and the flow won't run
+    if (!line(v.text, NOTIFY_MAX, true)) return inFlow(`${at}.text`, `one line, up to ${NOTIFY_MAX} characters`);
+    if (!FLOW_TONES.includes(v.tone as FlowTone)) return inFlow(`${at}.tone`, FLOW_TONES.join(", "));
+    return { id, kind: "action", label, do: "notify", text: v.text, tone: v.tone as FlowTone, ...pos };
+  }
+  if (v.kind === "action") return ACTION_KINDS.includes(v.do as FlowActionKind) ? { id, kind: "action", label, do: v.do as FlowGitAction, ...pos } : `${at}.do: ${ACTION_KINDS.join(", ")}`;
   if (v.kind === "parallel") return v.join === "all" || v.join === "any" ? { id, kind: "parallel", label, join: v.join, ...pos } : `${at}.join: all or any`;
   if (v.kind === "script") return line(v.script, 200) ? { id, kind: "script", label, script: v.script, ...pos } : `${at}.script: one line, up to 200 characters`;
   if (typeof v.instructions !== "string" || v.instructions.length > 8000) return inFlow(`${at}.instructions`, `up to 8000 characters`);
@@ -148,7 +154,7 @@ function parseEdge(v: unknown, i: number, ids: Set<string>): LoopEdge | string {
 export function parseLoop(v: unknown): LoopGraph | string {
   if (!isObj(v)) return inFlow("the flow", "an object");
   // an older build lists a version 2 file as invalid ("version: 1"), so a graph without a group stays version 1 (A9)
-  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7 && v.version !== 8 && v.version !== 9 && v.version !== 10 && v.version !== 11) return typeof v.version === "number" && v.version > 11 ? "made by a newer version of the app" : "version: 1 to 11";
+  if (v.version !== 1 && v.version !== 2 && v.version !== 3 && v.version !== 4 && v.version !== 5 && v.version !== 6 && v.version !== 7 && v.version !== 8 && v.version !== 9 && v.version !== 10 && v.version !== 11 && v.version !== 12) return typeof v.version === "number" && v.version > 12 ? "made by a newer version of the app" : "version: 1 to 12";
   if (typeof v.name !== "string" || !NAME_RE.test(v.name)) return inFlow("name", "lowercase letters, digits and dashes, starting with a letter or digit");
   if (v.title !== undefined && !line(v.title, TITLE_MAX, true)) return inFlow(`title`, `one line, up to ${TITLE_MAX} characters`);
   if (v.description !== undefined && !line(v.description, 200, true)) return inFlow("description", "one line, up to 200 characters");
@@ -190,6 +196,7 @@ export function parseLoop(v: unknown): LoopGraph | string {
   if (v.version < 9 && nodes.some((n) => n.kind === "event" && n.files)) return flowNeeds(9, "an event about files");
   if (v.version < 10 && nodes.some(needsVersion10)) return flowNeeds(10, "an event about the architecture");
   if (v.version < 11 && nodes.some((n) => n.kind === "event" && n.on === "manual")) return flowNeeds(11, "a manual start");
+  if (v.version < 12 && nodes.some(isNotify)) return flowNeeds(12, "a notification");
   if (v.version < 5 && nodes.some((n) => n.kind === "action")) return flowNeeds(5, "an action step");
   if (nodes.some((n) => n.kind === "event" && onlyStarts(n.on) && edges.some((e) => e.to === n.id))) return "A schedule, a manual start or an event about files only starts a flow, so no line can lead to it. Remove the line that goes to it in the flow's editor.";
   if (nodes.some((n) => n.kind === "contracts" && n.id === v.start)) return "A flow can't start at its contracts step. Pick another step to start from in the flow's editor.";
@@ -223,8 +230,8 @@ function groupProblem(nodes: LoopNode[], edges: LoopEdge[], start: string): stri
   return undefined;
 }
 
-/** The version a graph is saved as: 11 for a manual start, 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 7 for a schedule, more than one start or a time limit, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
-export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some((n) => n.kind === "event" && n.on === "manual") ? 11 : g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
+/** The version a graph is saved as: 12 for a notification, 11 for a manual start, 10 for an event about the architecture, 9 for one about files, 8 when a step names a skill, 7 for a schedule, more than one start or a time limit, 6 for the newer events, 5 when it has an event or an action, 4 when it checks the contracts, 3 when a branch edits its own copy, 2 when it has a parallel group (A9). */
+export const loopVersion = (g: Pick<LoopGraph, "nodes" | "edges" | "start" | "limit">): LoopGraph["version"] => (g.nodes.some(isNotify) ? 12 : g.nodes.some((n) => n.kind === "event" && n.on === "manual") ? 11 : g.nodes.some(needsVersion10) ? 10 : g.nodes.some((n) => n.kind === "event" && n.files) ? 9 : g.nodes.some((n) => n.kind === "agent" && n.skill) ? 8 : g.limit !== undefined || g.nodes.some((n) => n.kind === "event" && n.on === "schedule") || flowStarts(g).some((n) => n.id !== g.start) ? 7 : g.nodes.some((n) => n.kind === "event" && !EVENTS_V5.includes(n.on)) ? 6 : g.nodes.some((n) => n.kind === "event" || n.kind === "action") ? 5 : g.nodes.some((n) => n.kind === "contracts") ? 4 : g.nodes.some((n) => n.kind === "agent" && n.tree) ? 3 : g.nodes.some((n) => n.kind === "parallel") ? 2 : 1);
 
 /** The file's text: canonical JSON (2-space, the fixed key order `parseLoop` builds), a final newline. */
 export const loopText = (g: LoopGraph) => `${JSON.stringify(g, null, 2)}\n`;

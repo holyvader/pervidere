@@ -140,6 +140,12 @@ export async function showRun(root: string, run: string): Promise<void> {
   useLoopEditor.getState().close();
   showFlows(run);
 }
+runView.open = async (root, run) => {
+  if (useExplorer.getState().snapshot?.rootDir !== root) await switchTo(root);
+  // only so many runs are kept, and a notification may be older
+  if (runOf(root, run)) return showRun(root, run);
+  if (useExplorer.getState().snapshot?.rootDir === root) useExplorer.getState().notify("That run is no longer kept", "info");
+};
 /** The run's conversation in the Claude panel, to go on talking about it. */
 export function talkAbout(root: string, r: FlowRun) {
   useAgent.getState().setOpen(true);

@@ -405,9 +405,9 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
           {
             id: "notify-waiting",
             section: "Assistants" as const,
-            label: "Notify me when an assistant waits",
-            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "For a question, an approval or a finished plan, while Pervidere is in the background",
-            keywords: "claude codex gemini agent notification system alert background waiting question permission dock",
+            label: "Notify me while Pervidere is in the background",
+            hint: notify.permission === "denied" ? "Blocked for this page: allow notifications in the browser's site settings" : "When an assistant waits for you, a flow starts by itself or fails, or a flow sends a notification",
+            keywords: "claude codex gemini agent assistant waits flow notification system alert background waiting question permission dock",
             switch: { checked: notify.on && notify.permission === "granted", onChange: (on: boolean) => void setNotifyWaiting(on) },
           },
         ]),

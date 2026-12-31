@@ -30,6 +30,7 @@ export {
   Box as IconModule,
   CodeXml as IconComponent, // "</>"
   Anchor as IconHook,
+  Bell as IconBell,
   Zap as IconEvent,
   CalendarClock as IconSchedule,
   Zap as IconServerAction,

@@ -166,6 +166,14 @@ try {
   check(await until(async () => (await text(chat.locator("[data-ai-log]"))).includes("What is the timeout?") && (await text(chat.locator("[data-ai-log]"))).length > 60, 20000), "IDE-217 a message is sent and answered in a project that isn't the open one");
   check((await root()) === web && !(await page.evaluate((d) => JSON.stringify(Object.values((window as any).__pvThreads?.getState?.().byProject?.[d]?.conv ?? {})), web)).includes("What is the timeout?"), "IDE-217 …which stays open, its own chat untouched");
   await shot("chat");
+  await box.fill("Pick one [[ask]]");
+  await box.press("Enter");
+  check(await until(async () => /asks/.test(await text(card(apiTicket))), 20000), `IDE-215 the card says that its assistant asks (${await text(card(apiTicket))})`);
+  await shot("asks");
+  await chat.getByRole("button", { name: /^Top bar/ }).click();
+  await chat.getByRole("button", { name: /^Price/ }).click();
+  await chat.getByRole("button", { name: "Send answers" }).click();
+  check(await until(async () => (await text(chat.locator("[data-ai-log]"))).includes('"Where should the filters go?":"Top bar"') && !/asks/.test(await text(card(apiTicket))), 20000), "IDE-217 its question is answered from the Overview");
   const chatMenu = await menuText(chat.locator("[data-ai-log]"), { x: 60, y: 60 });
   check(chatMenu.includes("Copy"), `a message has the chat's menu (${chatMenu.slice(0, 120)})`);
 

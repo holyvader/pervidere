@@ -23,3 +23,7 @@ tickets: #240
 ## SEC-11 the editor's link to an assistant's program answers only that program, on this computer: it needs a token made for that one run, takes no web page, and is told of in a file only you can read, which goes when the program ends
 The link hands out the lines you select and takes edits, so another program or a page in a browser must not reach it. Claude Code and Gemini CLI both read a token from a file in the user's own folders and send it with every connection; a web page can open a WebSocket to 127.0.0.1, so any with an Origin, or that came by another name, is refused
 tickets: #285
+
+## SEC-12 in a worktree the app made, Claude reads the whole worktree without asking, also when the project is one folder of it; reading outside it, through a link that leads out, or what your own rules ask about still asks, and so does writing outside the project
+Bart (2026-12-31) got a question for every file search of a flow's review: the project was apps/web of a monorepo and the package it looked in was in the worktree's own node_modules, two folders up. Claude Code counts only the folder it works in as the project, the rule it offers ends with the turn, and a parallel step isn't offered one. The folder isn't added to Claude Code's own (additionalDirectories): that would also let edits there go ahead in Accept edits. Only worktrees the app made, not any repository: a home folder can be one too. Codex never asks before reading, and Gemini refuses to read there instead of asking
+tickets: #298

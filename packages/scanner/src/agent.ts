@@ -18,6 +18,7 @@ import { flowRule } from "./flowDraft.ts";
 import { WORKTREE_RULE } from "./worktreeRule.ts";
 import { fakeAgentOn, fakeQuery, INSTRUCTIONS_MARK } from "./fakeAgent.ts";
 import { findThread, isFinishing, isInside, relInside, resolveLaneTree, resolveThread, THREAD_ID, type ThreadsCtx, updateTip } from "./threads.ts";
+import { worktreesRootOf } from "./worktrees.ts";
 import { FORK_OPEN_TEXT, forkFinishingBlocks, forkLane, openForkOf } from "./forks.ts";
 import { codexModels } from "./codexQuery.ts";
 import { claudeEnv, ENGINE_MODE_RULES, findEngine, modeWith, type OtherEngine, roleSkillsText, roleText } from "./engines.ts";
@@ -518,6 +519,36 @@ export function treeHook(tree: string, guarded: readonly string[], cwd: string):
   };
 }
 
+/** The worktree the app made (for a ticket, a branch, a thread or a parallel step) that `dir` is in; undefined for any other folder. */
+export function appWorktree(dir: string, ctx?: ThreadsCtx): string | undefined {
+  if (!ctx) return undefined;
+  const roots = [worktreesRootOf(ctx), ctx.threadsRoot].map(realOr);
+  for (let d = realOr(dir); roots.some((r) => d !== r && within(r, d)); d = dirname(d)) if (existsSync(join(d, ".git"))) return d;
+  return undefined;
+}
+
+/** Why Claude Code asks about a path that isn't in the folder it works in. A rule of the user's own ("ask") gives another reason, or none. */
+const OUTSIDE = /outside allowed working directories/;
+
+/**
+ * Whether a question is only about reading inside the turn's own worktree (SEC-12): the project may be one
+ * folder of a monorepo, and what it uses (node_modules, a shared package) lies beside it. By real path, so a
+ * link that leads out is asked about; anything that writes or runs always is. In doubt: false, and the user is asked.
+ */
+export function readsWorktree(tree: string | undefined, cwd: string, tool: string, input: Record<string, unknown>, reason?: string): boolean {
+  if (!tree || !reason || !OUTSIDE.test(reason)) return false;
+  if (tool !== "Read" && tool !== "Glob" && tool !== "Grep") return false;
+  const p = tool === "Read" ? input.file_path : (input.path ?? cwd);
+  if (typeof p !== "string" || !p) return false;
+  // a Glob's pattern can name a folder of its own, whatever its path
+  if (tool === "Glob" && (typeof input.pattern !== "string" || /\.\.|(^|[{,])([~/\\]|[a-z]:)/i.test(input.pattern))) return false;
+  try {
+    return within(tree, realDeep(resolve(cwd, p)));
+  } catch {
+    return false;
+  }
+}
+
 /** A turn's identity and folders, resolved and checked before it starts (both servers answer the status). */
 export interface ResolvedTurn {
   root: string;
@@ -857,6 +888,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
   let planned = false;
   // Questions the permission mode leaves to the user: asked in the viewer, answered over HTTP. Plan
   // mode's ExitPlanMode isn't one: its plan becomes a card, and the turn stops there.
+  const tree = appWorktree(dir, opts.threads);
   const canUseTool: CanUseTool = async (toolName, input, ctx) => {
     // the scope's second line (Ask before edits); in Accept edits, Auto and Bypass the PreToolUse hook is the only one
     if (turn.scope !== undefined) {
@@ -888,6 +920,7 @@ export async function runAgent(req: AgentRequest, emit: (e: AgentEvent) => void,
       const answers = allowed ? parseAnswers(message, questions.length) : undefined;
       return answers ? { behavior: "allow", updatedInput: claudeAnswers(input, questions, answers) } : { behavior: "deny", message: message && !allowed ? message : SKIPPED };
     }
+    if (readsWorktree(tree, dir, toolName, input, ctx.decisionReason)) return { behavior: "allow", updatedInput: input };
     return ask(toolName, input, ctx);
   };
   /** Shows a question and waits. `said`: what of the answer the conversation keeps (nothing without it). */

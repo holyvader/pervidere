@@ -210,6 +210,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   `ASK_RULE`), MCP elicitation (`onElicitation`; Codex's `mcpServer/elicitation/request` through `askForm`) and tool approvals all become
   `permission` events, answered by POST /api/agent/permission {id, allow, message?, always?}: `message` is the answers as JSON or a
   refusal's words, `always` adds the rules Claude Code offered (`alwaysOf`: never a mode change; not in worktree threads or lanes).
+  Reading (Read, Glob, Grep) elsewhere in the turn's own app-made worktree is allowed without a question (`readsWorktree`, SEC-12).
   Fake agent: `[[ask]]`, `[[always cmd]]`, `[[form]]`, `[[form url]]`.
 - **A turn outlives a window reload** (`scanner/src/heldTurns.ts`, both servers): POST /api/agent with a new `turn` id keeps the
   turn's events; the page gone, it goes on for `TURN_GRACE_MS` (60 s), then stops. GET /api/agent lists them (`turns`), POST

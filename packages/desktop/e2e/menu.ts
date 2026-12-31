@@ -192,7 +192,7 @@ try {
       const panel = Menu.getApplicationMenu()?.getMenuItemById("panel.toggle");
       return panel ? panel.enabled : null;
     });
-    check(clicked === false, "F1.11 View → Panel can't be chosen there (disabled)");
+    check(clicked === false, "F1.11 Panels → Bottom Panel can't be chosen there (disabled)");
     await app.close();
     apps.pop();
   }
@@ -205,7 +205,7 @@ try {
     const app = await launch(sidecar);
     const page = await app.firstWindow();
     await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
-    await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    await until("the page publishes the menu's state", async () => (await item(app, ["Panels", "Bottom Panel"]))?.enabled, 20000);
     await until("the project opens", async () => page.evaluate(() => !!document.querySelector(".pv-codev, .react-flow, .pv-rtree")), 20000);
     await page.evaluate(() => ((window as unknown as { __e2eAlive: number }).__e2eAlive = 1));
     // "Claude is waiting" (viewer lib/attention.ts): the app itself may notify, a previewed app in its frame may not
@@ -224,12 +224,12 @@ try {
     check(refused, "review #1 the page started a navigation to another site (refused by will-navigate)");
     await Bun.sleep(1500);
     check(await page.evaluate(() => (window as unknown as { __e2eAlive?: number }).__e2eAlive === 1), "review #1 a refused navigation leaves the page where it was");
-    check((await item(app, ["View", "Panel"]))?.enabled === true, "review #1 after a refused navigation the app's items stay enabled");
+    check((await item(app, ["Panels", "Bottom Panel"]))?.enabled === true, "review #1 after a refused navigation the app's items stay enabled");
     const open = () => page.evaluate(() => !!document.querySelector('section.pv-bpanel[aria-label="Panel"]'));
     const kept = await open();
-    await click(app, ["View", "Panel"]);
-    if (await until("View → Panel works after a refused navigation", async () => (await open()) !== kept)) ok("review #1 after a refused navigation View → Panel still works");
-    await click(app, ["View", "Panel"]);
+    await click(app, ["Panels", "Bottom Panel"]);
+    if (await until("Panels → Bottom Panel works after a refused navigation", async () => (await open()) !== kept)) ok("review #1 after a refused navigation Panels → Bottom Panel still works");
+    await click(app, ["Panels", "Bottom Panel"]);
     await until("the panel goes back", async () => (await open()) === kept);
     await app.close();
     apps.pop();
@@ -243,7 +243,7 @@ try {
     const app = await launch(sidecar);
     const page = await app.firstWindow();
     await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
-    await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    await until("the page publishes the menu's state", async () => (await item(app, ["Panels", "Bottom Panel"]))?.enabled, 20000);
     const visible = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]?.isVisible() ?? null);
     const closeWindow = () => app.evaluate(({ BrowserWindow }) => void BrowserWindow.getAllWindows()[0]!.close());
     // the question's answers, one after the other, and what it said
@@ -255,8 +255,8 @@ try {
       void BrowserWindow;
     });
     const asked = () => app.evaluate(() => (globalThis as unknown as { __asked: string[] }).__asked);
-    await page.getByRole("tab", { name: /^Flows/ }).click();
-    const row = page.locator(".pv-fl-side").getByRole("listitem", { name: "tick" });
+    await page.getByRole("tab", { name: /^(Flows|Agents & flows)/ }).click();
+    const row = page.locator(".pv-fl-side").getByRole("listitem", { name: "tick", exact: true });
     await row.waitFor({ timeout: 15000 });
     await row.locator("[data-part=control], label").last().click();
     await page.getByRole("radio", { name: /^The project folder/ }).check();
@@ -281,7 +281,7 @@ try {
     // the Dock icon, then closing again: no question any more
     await app.evaluate(({ app }) => void app.emit("activate"));
     if (await until("the window comes back", visible)) ok("BG the Dock icon brings the window back");
-    await until("the page is back", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+    await until("the page is back", async () => (await item(app, ["Panels", "Bottom Panel"]))?.enabled, 20000);
     await closeWindow();
     await until("it hides again", async () => (await visible()) === false);
     check((await asked()).length === 2, "BG \"Don't ask again\" is kept");
@@ -299,32 +299,43 @@ try {
   const page = await app.firstWindow();
   page.on("pageerror", (e) => fail(`page error: ${e.message}${process.env.PERVIDERE_E2E_STACK ? "\n" + e.stack : ""}`));
   await until("the window reaches the sidecar", async () => page.url().startsWith(sidecar), 20000);
-  await until("the page publishes the menu's state", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+  await until("the page publishes the menu's state", async () => (await item(app, ["Panels", "Bottom Panel"]))?.enabled, 20000);
 
   // F0.4: the bar
   const tops = await app.evaluate(({ Menu }) => Menu.getApplicationMenu()!.items.map((i) => i.label));
-  check(JSON.stringify(tops) === JSON.stringify(["File", "Edit", "View", "Go", "Run", "Git", "Develop", "Window", "Help"]), `F0.4 the bar's menus (Linux, from source): ${tops.join(", ")}`);
+  check(JSON.stringify(tops) === JSON.stringify(["File", "Edit", "View", "Panels", "Go", "Run", "Git", "Develop", "Window", "Help"]), `F0.4 the bar's menus (Linux, from source): ${tops.join(", ")}`);
   await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open"));
 
-  // ── F1.9: View → Panel toggles the bottom panel; the mark follows ──────────────────────────────
+  // ── F1.9: Panels → Bottom Panel toggles the bottom panel; the mark follows ──────────────────────────────
   const panel = page.locator('section.pv-bpanel[aria-label="Panel"]');
   const panelOpen = async () => (await panel.count()) > 0 && (await panel.first().isVisible());
   const wasOpen = await panelOpen();
-  await click(app, ["View", "Panel"]);
-  await until("View → Panel shows the bottom panel", async () => (await panelOpen()) !== wasOpen);
-  if (await until("the Panel item's mark follows within 2 s", async () => (await item(app, ["View", "Panel"]))?.checked === !wasOpen, 2000)) ok("F1.9 View → Panel toggles the panel and its mark follows");
-  await click(app, ["View", "Panel"]);
-  await until("View → Panel again hides it", async () => (await panelOpen()) === wasOpen);
-  await until("the mark follows back", async () => (await item(app, ["View", "Panel"]))?.checked === wasOpen, 2000);
+  await click(app, ["Panels", "Bottom Panel"]);
+  await until("Panels → Bottom Panel shows the bottom panel", async () => (await panelOpen()) !== wasOpen);
+  if (await until("the Panel item's mark follows within 2 s", async () => (await item(app, ["Panels", "Bottom Panel"]))?.checked === !wasOpen, 2000)) ok("F1.9 Panels → Bottom Panel toggles the panel and its mark follows");
+  await click(app, ["Panels", "Bottom Panel"]);
+  await until("Panels → Bottom Panel again hides it", async () => (await panelOpen()) === wasOpen);
+  await until("the mark follows back", async () => (await item(app, ["Panels", "Bottom Panel"]))?.checked === wasOpen, 2000);
+  // IDE-221: the panels and full views, each shown and hidden, its mark following
+  for (const label of ["Search", "Details", "Overview"]) {
+    const mark = async () => (await item(app, ["Panels", label]))?.checked;
+    const first = await mark();
+    await click(app, ["Panels", label]);
+    if (await until(`${label}'s mark follows`, async () => (await mark()) === !first, 3000)) ok(`IDE-221 Panels → ${label} ${first ? "hides" : "shows"} it, and its mark follows`);
+    await click(app, ["Panels", label]);
+    if (await until(`${label}'s mark follows back`, async () => (await mark()) === first, 3000)) ok(`IDE-221 Panels → ${label} again ${first ? "shows" : "hides"} it`);
+  }
+  await click(app, ["Panels", "Explorer"]);
+  await until("Explorer is on screen again", async () => (await item(app, ["Panels", "Explorer"]))?.checked, 3000);
 
   // ── F1.10: after a reload the state comes back and the items still work ─────────────────────
   await app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0]!.webContents.reload());
-  await until("the state comes back after a reload", async () => (await item(app, ["View", "Panel"]))?.enabled, 20000);
+  await until("the state comes back after a reload", async () => (await item(app, ["Panels", "Bottom Panel"]))?.enabled, 20000);
   await page.locator(".pv-codev, .react-flow, .pv-rtree").first().waitFor({ timeout: 20000 }).catch(() => fail("the project should open again after the reload"));
   const before = await panelOpen();
-  await click(app, ["View", "Panel"]);
-  if (await until("View → Panel works after the reload", async () => (await panelOpen()) !== before)) ok("F1.10 after a reload View → Panel still works");
-  await click(app, ["View", "Panel"]);
+  await click(app, ["Panels", "Bottom Panel"]);
+  if (await until("Panels → Bottom Panel works after the reload", async () => (await panelOpen()) !== before)) ok("F1.10 after a reload Panels → Bottom Panel still works");
+  await click(app, ["Panels", "Bottom Panel"]);
   await until("the panel goes back", async () => (await panelOpen()) === before);
 
   // ── review #1: a reload the user cancels ("Stay" in the beforeunload prompt) keeps the menu alive ──
@@ -350,11 +361,11 @@ try {
   check(prompted, "review #1 the page asked before the reload (beforeunload)");
   await Bun.sleep(1500);
   check(await page.evaluate(() => (window as unknown as { __e2eAlive?: number }).__e2eAlive === 1), "review #1 \"Stay\": the page wasn't reloaded");
-  check((await item(app, ["View", "Panel"]))?.enabled === true, "review #1 after a cancelled reload the app's items stay enabled");
+  check((await item(app, ["Panels", "Bottom Panel"]))?.enabled === true, "review #1 after a cancelled reload the app's items stay enabled");
   const stayed = await panelOpen();
-  await click(app, ["View", "Panel"]);
-  if (await until("View → Panel works after a cancelled reload", async () => (await panelOpen()) !== stayed)) ok("review #1 after a cancelled reload View → Panel still works");
-  await click(app, ["View", "Panel"]);
+  await click(app, ["Panels", "Bottom Panel"]);
+  if (await until("Panels → Bottom Panel works after a cancelled reload", async () => (await panelOpen()) !== stayed)) ok("review #1 after a cancelled reload Panels → Bottom Panel still works");
+  await click(app, ["Panels", "Bottom Panel"]);
   await until("the panel goes back", async () => (await panelOpen()) === stayed);
   await page.evaluate(() => window.removeEventListener("beforeunload", (window as unknown as { __e2eStay: (e: BeforeUnloadEvent) => void }).__e2eStay));
 
@@ -405,7 +416,7 @@ try {
   // (no commit yet: every file is new, so the first commit can be made — review #3; New Branch… waits for it)
   if (await until("Git → Commit… is enabled for the first commit", async () => (await item(app, ["Git", "Commit…"]))?.enabled, 10000)) ok("review #3 Git → Commit… is enabled in the new repository (the files are new)");
   check((await item(app, ["Git", "New Branch…"]))?.enabled === false, "review #3 Git → New Branch… waits for the first commit (greyed)");
-  await click(app, ["View", "Panel"]);
+  await click(app, ["Panels", "Bottom Panel"]);
 
   // ── F3: the Code view's commands ─────────────────────────────────────────────────────────────
   await click(app, ["Go", "Go to File…"]);

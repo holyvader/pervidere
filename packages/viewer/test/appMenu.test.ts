@@ -17,6 +17,7 @@ import { useScripts } from "../src/lib/scripts.ts";
 import { useTests } from "../src/lib/tests.ts";
 import { useAttention } from "../src/lib/attention.ts";
 import { useAgent } from "../src/lib/agent.ts";
+import { viewSources } from "../src/lib/viewLayout.ts";
 import { useExplorer } from "../src/store.ts";
 
 /* The menu bar's page side (spec F1, F3, F4; owner feedback OF2): state, dispatcher, parity. */
@@ -26,6 +27,7 @@ const snap = (rootDir: string, ids: string[]): Snapshot =>
   ({ schemaVersion: 3, createdAt: "2026-12-10T00:00:00.000Z", rootDir, framework: "react", stats: { files: ids.length, durationMs: 1, phases: {}, cacheHits: 0, types: false }, nodes: Object.fromEntries(ids.map((id) => [id, node(id)])), edges: [] }) as unknown as Snapshot;
 const ROOT = "/work/app";
 const cmd = (id: string) => menuState().commands[id]!;
+const entry = (list: "views" | "spaces", id: string) => menuState().lists[list].find((e) => e.id === id);
 const status = (repo: GitStatus["repo"], files: GitStatus["files"] = [], error?: string): GitStatus => ({ repo, against: "head", files, ...(error ? { error } : {}) });
 const REPO = { root: ROOT, head: "a".repeat(40), branch: "main", remote: { name: "origin", url: "git@github.com:o/r.git" } };
 
@@ -91,10 +93,10 @@ describe("F1 state", () => {
     useExplorer.getState().setTreeOpen(false);
     useExplorer.getState().setDetailsOpen(true);
     useAgent.setState({ open: true });
-    expect([cmd("panel.toggle").checked, cmd("side.toggle").checked, cmd("details.toggle").checked, cmd("claude").checked]).toEqual([true, false, true, true]);
+    expect([cmd("panel.toggle").checked, cmd("side.toggle").checked, cmd("details.toggle").checked, entry("views", "claude")?.checked]).toEqual([true, false, true, true]);
     usePanel.setState({ open: false });
     useAgent.setState({ open: false });
-    expect([cmd("panel.toggle").checked, cmd("claude").checked]).toEqual([false, false]);
+    expect([cmd("panel.toggle").checked, entry("views", "claude")?.checked]).toEqual([false, false]);
   });
 
   test("F1.4 unknown ids and list entries not listed do nothing and never throw", () => {
@@ -125,7 +127,7 @@ describe("F1 state", () => {
     expect(runMenuCommand("file.save")).toBe(false);
   });
 
-  test("View → Panel runs togglePanel", () => {
+  test("Panels → Bottom Panel runs togglePanel", () => {
     expect(runMenuCommand("panel.toggle")).toBe(true);
     expect(usePanel.getState().open).toBe(true);
     expect(runMenuCommand("panel.toggle")).toBe(true);
@@ -314,4 +316,54 @@ test("the desktop close prompt can distinguish background edits and assistant wo
     useOpenProjects.setState({ unsaved: projects });
     useCodeEditor.setState({ dirty });
   }
+});
+
+describe("the Panels menu", () => {
+  test("IDE-221 every panel and full view is listed, also one a plugin or you added; Tests only in a project with tests", () => {
+    const names = () => [menuState().lists.views.map((e) => e.label), menuState().lists.spaces.map((e) => e.label)];
+    useTests.setState({ info: undefined });
+    expect(names()).toEqual([["Projects", "Explorer", "Search", "Changes", "Details", "Claude"], ["Overview", "Git", "Contracts", "Agents & flows"]]);
+    const panels = viewSources.panels;
+    viewSources.panels = () => [{ id: "panel:user/mine", title: "Mine", home: "left", movable: true }];
+    useTests.setState({ info: { packages: [{ dir: ROOT, state: "ready", runner: "vitest", can: { coverage: false } }] } as never });
+    try {
+      expect(names()[0]).toContain("Mine");
+      expect(names()[1]).toContain("Tests");
+    } finally {
+      viewSources.panels = panels;
+      useTests.setState({ info: undefined });
+    }
+  });
+  test("IDE-221 a click shows a panel where it lives and checks it, a second one hides it", () => {
+    useExplorer.setState({ treeOpen: true, treeView: "project", detailsOpen: false, pluginSpace: null });
+    useAgent.setState({ open: false });
+    expect([entry("views", "project")?.checked, entry("views", "diff")?.checked]).toEqual([true, false]);
+    expect(runMenuCommand("views:diff")).toBe(true);
+    expect([entry("views", "project")?.checked, entry("views", "diff")?.checked]).toEqual([false, true]);
+    expect(runMenuCommand("views:diff")).toBe(true);
+    expect([entry("views", "diff")?.checked, useExplorer.getState().treeOpen]).toEqual([false, false]);
+    for (const id of ["details", "claude"]) {
+      runMenuCommand(`views:${id}`);
+      expect([id, entry("views", id)?.checked]).toEqual([id, true]);
+      runMenuCommand(`views:${id}`);
+      expect([id, entry("views", id)?.checked]).toEqual([id, false]);
+    }
+  });
+  test("IDE-221 a full view the same, and a tab of the bottom panel, which a full view covers", () => {
+    useExplorer.setState({ treeOpen: true, treeView: "project", pluginSpace: null });
+    for (const id of ["overview", "git", "contracts", "flows"]) {
+      runMenuCommand(`spaces:${id}`);
+      expect([id, entry("spaces", id)?.checked]).toEqual([id, true]);
+      runMenuCommand(`spaces:${id}`);
+      expect([id, entry("spaces", id)?.checked]).toEqual([id, false]);
+    }
+    runMenuCommand("panel.scripts");
+    expect([cmd("panel.scripts").checked, cmd("panel.problems").checked, cmd("panel.toggle").checked]).toEqual([true, false, true]);
+    runMenuCommand("spaces:overview");
+    expect([cmd("panel.scripts").checked, cmd("panel.toggle").checked]).toEqual([false, false]);
+    runMenuCommand("panel.scripts");
+    expect([entry("spaces", "overview")?.checked, cmd("panel.scripts").checked]).toEqual([false, true]);
+    runMenuCommand("panel.scripts");
+    expect(cmd("panel.toggle").checked).toBe(false);
+  });
 });

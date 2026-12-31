@@ -312,3 +312,5 @@ IDE-219 the Overview's right-click menus are about what was clicked, a card, a t
   tags: projects, menus, git
 IDE-220 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
   tags: projects
+IDE-221 the desktop app's menu bar has a Panels menu: the side, right and bottom panels, every view and full view that has an icon, a plugin's and your own included, and the bottom panel's Problems, Usages, Scripts and Terminal, each checked while it is on screen; a click shows it where it lives, or hides it as its icon does
+  tags: panels, menus

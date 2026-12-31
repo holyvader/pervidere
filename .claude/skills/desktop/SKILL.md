@@ -73,7 +73,7 @@ description: Build, run or change the desktop app (Electron, packages/desktop) a
   referrerpolicy="origin">`: the shell knows the app by the referrer, which the server's `Referrer-Policy: no-referrer` hides from a plain `window.open`.
   Claude reads designs through Claude Code's artifact tools (`scanner/src/designs.ts`: `CLAUDE_CODE_ARTIFACT=1`, undocumented, only in a conversation
   with such a link; a hook refuses everything but reading). e2e: `bun packages/desktop/e2e/designWindow.ts` (a stand-in answers for claude.ai).
-- **The menu bar** (native, macOS-style: App, File, Edit, View, Go, Run, Git, Window, Help; Develop → Web
+- **The menu bar** (native, macOS-style: App, File, Edit, View, Panels, Go, Run, Git, Window, Help; Develop → Web
   Inspector + Reload from source only; never Electron's default menu: its Toggle Developer Tools and zoom
   shortcuts would take ⌘+ / ⌘- from the diagram). `menu.cjs` (pure, no `require("electron")`, bun-tested in
   `test/menu.test.ts`, typed by `menu.d.cts`) owns the skeleton, `sanitizeState`, `buildTemplate`,

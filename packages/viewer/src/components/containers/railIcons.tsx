@@ -5,24 +5,21 @@ import { isWorking, useAgent } from "../../lib/agent.ts";
 import { useAssistants } from "../../lib/assistants.ts";
 import { useContractViews } from "../../lib/contracts.ts";
 import { isComparison } from "../../lib/diff.ts";
-import { toggleGitSpace } from "../../lib/gitSpace.ts";
-import { toggleOverview } from "../../lib/overviewSpace.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
-import { showPlace } from "../../lib/libraryPlace.ts";
 import { useClaudeTabStates } from "../../lib/openProjects.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { hidePanel, showPanel, usePanel } from "../../lib/panel.ts";
+import { pickView, toggleSpace } from "../../lib/panelToggles.ts";
 import { usePanels } from "../../lib/panels.ts";
 import { sideViewItem } from "../../lib/pluginBridge.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
 import { usePluginViews } from "../../lib/pluginViews.ts";
 import { useScripts } from "../../lib/scripts.ts";
-import { pickSideView } from "../../lib/sideViews.ts";
 import { useTests } from "../../lib/tests.ts";
-import { foldContainer, leftOpen, leftTop, lowShownOf, placeOfView, railGroupsOf, railIcons, railOf, revealView, rightContent, useViewLayout } from "../../lib/viewContainers.ts";
+import { leftOpen, leftTop, lowShownOf, placeOfView, railGroupsOf, railIcons, railOf, rightContent, useViewLayout } from "../../lib/viewContainers.ts";
 import { atFoot, markOf, placeAt, type RailMark, type Side, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
-import { detailsShown, isWideSpace, type TreeView, useExplorer } from "../../store.ts";
+import { detailsShown, isWideSpace, useExplorer } from "../../store.ts";
 import { useRuns } from "../flows/useFlows.ts";
 import { groups } from "../menus/menuParts.ts";
 import { newPanelMenu, withNewPanel } from "../panels/panelMenus.tsx";
@@ -111,17 +108,6 @@ function useSays(): (v: ViewInfo) => Says {
       badgeTone: v.id === "claude" ? "run" : undefined,
     };
   };
-}
-
-/** What a click on a full view's icon does: in, and out again. */
-const toggleSpace = (id: ViewId, on: boolean) => (id === "git" ? toggleGitSpace() : id === "overview" ? toggleOverview() : id === "flows" && !on ? showPlace() : pickSideView(id as TreeView, true));
-
-/** A click on a view's icon: shows it where it lives; the one on screen folds its panel. */
-function pickView(id: ViewId, side: Side, onScreen: boolean) {
-  if (onScreen) return foldContainer(side);
-  // (Search takes the keys, and a full view over the main area is left, as from the keyboard)
-  if (side === "left" && placeOfView(id) === "left" && id !== "details" && id !== "claude") return pickSideView(id as TreeView);
-  revealView(id);
 }
 
 /** A rail's icons, ready to draw: `shown` in order, and what each one is by its id. */

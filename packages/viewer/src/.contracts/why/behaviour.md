@@ -410,3 +410,7 @@ tickets: #308
 ## IDE-220 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
 A map is found by place, so nothing on it may move by itself. The columns are chosen from what a card always has, never from its status
 tickets: #308
+
+## IDE-221 the desktop app's menu bar has a Panels menu: the side, right and bottom panels, every view and full view that has an icon, a plugin's and your own included, and the bottom panel's Problems, Usages, Scripts and Terminal, each checked while it is on screen; a click shows it where it lives, or hides it as its icon does
+Bart (2026-12-31): "menu to macos where I can hide/show panels". The menu bar had only some of them, spread over View and mostly without a mark. A menu of its own, so there is one place; showing and hiding is the same code as the rails' icons (lib/panelToggles.ts), so the two never disagree
+tickets: #308

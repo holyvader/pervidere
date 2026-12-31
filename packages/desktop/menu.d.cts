@@ -10,6 +10,7 @@ export interface MenuListItem {
   id: string;
   label: string;
   checked?: boolean;
+  accelerator?: string;
 }
 /** Flows with the window closed (background.cjs). */
 export interface BackgroundState {
@@ -62,7 +63,7 @@ export type MenuPatch = { id: string; enabled?: boolean; checked?: boolean; labe
 
 export const MAX_STATE: number;
 export const LABEL_MAX: number;
-export const LISTS: Record<"recent" | "projects" | "scripts" | "running", number>;
+export const LISTS: Record<"recent" | "projects" | "scripts" | "running" | "views" | "spaces", number>;
 export const ISSUES_URL: string;
 export const COMMAND_IDS: string[];
 export function buildTemplate(state: SanitizedMenuState | null, env?: MenuEnv): TemplateItem[];

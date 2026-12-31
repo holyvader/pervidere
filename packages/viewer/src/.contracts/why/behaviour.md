@@ -358,3 +358,7 @@ tickets: #295
 ## IDE-207 All changes and Compare list every file that changed in the repository, also when the open project is a folder of it; the Changes list holds the project's own files, the ones Commit and Revert take, and says how many more changed outside it
 Bart (2026-12-31): "When I have checkout and opened a project that is served from subdir … "All changes" and MR preview dialog should display files that were applied higher - from the git root level". A merge request is reviewed whole, as on its host. The Changes list stays with what its buttons act on
 tickets: #302
+
+## IDE-208 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
+Bart (2026-12-31): "Changing a setting on the left should ask me if I want to leave the current view without saving". The editor used to store every pick by itself, so there was no way back and nothing to ask about: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
+tickets: #304

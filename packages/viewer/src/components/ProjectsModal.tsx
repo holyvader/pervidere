@@ -93,7 +93,7 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
       open={open}
       onOpenChange={close}
       title="Projects"
-      size="lg"
+      size="lg" resizeId="projects"
       footer={
         confirming ? (
           <HStack w="full">
@@ -134,7 +134,7 @@ export function ProjectsModal({ open, onOpenChange, list, current, onDeleted }: 
             <Checkbox checked={projects.length > 0 && selected.size === projects.length} onCheckedChange={(on) => setSelected(new Set(on ? projects.map((p) => p.dir) : []))}>
               Select all ({projects.length})
             </Checkbox>
-            <Box borderWidth="1px" borderColor="border" rounded="l2" maxH="440px" overflowY="auto">
+            <Box borderWidth="1px" borderColor="border" rounded="l2" maxH="440px" overflowY="auto" data-dialog-list="">
               {projects.map((p, i) => (
                 <Flex
                   key={p.dir}

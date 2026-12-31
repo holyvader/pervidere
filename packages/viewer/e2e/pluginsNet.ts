@@ -819,7 +819,7 @@ async function jiraSection() {
     const sample = await dialog().locator(".pv-theme-issue a[data-plugin-link]").evaluate((e) => getComputedStyle(e).color);
     await dialog().locator(".pv-theme-issue").scrollIntoViewIfNeeded();
     await shot("theme-editor");
-    await page.waitForTimeout(600);
+    await dialog().getByRole("button", { name: "Save", exact: true }).click();
     await page.keyboard.press("Escape");
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     const after = await look();
@@ -831,9 +831,6 @@ async function jiraSection() {
     await shot("jira-themed");
     // back to the default theme for the rest
     await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
-    // Settings opens on the theme still being edited: Done goes back to the tiles
-    const done = dialog().getByRole("button", { name: "Done", exact: true });
-    if (await done.isVisible().catch(() => false)) await done.click();
     await dialog().getByRole("radio", { name: "Graphite", exact: true }).click();
     await page.keyboard.press("Escape");
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});

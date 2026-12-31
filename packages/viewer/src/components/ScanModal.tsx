@@ -108,7 +108,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
       open={open}
       onOpenChange={onOpenChange}
       title="Open project"
-      size="lg"
+      size="lg" resizeId="scan"
       footer={
         <HStack w="full" gap="3">
           <Box flex="1" minW="0" fontSize="note" color="fg.muted">
@@ -236,7 +236,7 @@ export function ScanModal({ open, onOpenChange, onScanned }: ScanModalProps) {
               )}
             </Flex>
           )}
-          <Box maxH="300px" overflowY="auto" p="1">
+          <Box maxH="300px" overflowY="auto" data-dialog-list="" p="1">
             {browseError && (
               <Text px="3" py="2" fontSize="xs" color="red.fg">
                 {browseError}

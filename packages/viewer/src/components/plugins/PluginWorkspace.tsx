@@ -561,7 +561,7 @@ function MediaPreview({ item, list, media, onPick, onClose }: { item: DetailAtta
     <Modal
       open
       onOpenChange={(o) => !o && onClose()}
-      size="cover"
+      size="cover" resizeId="plugin-media"
       title={item.name}
       description={`${item.kind === "image" ? "Picture" : item.kind === "video" ? "Video" : "Recording"}${list.length > 1 ? ` · ${at + 1} of ${list.length}` : ""}`}
       flush

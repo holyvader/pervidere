@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, FormField, Input, Modal, SearchSelect, Select, Spinner, Text } from "@pervidere/design-system";
+import { Alert, Box, Button, Flex, FormField, Input, Modal, ModalActions, SearchSelect, Select, Spinner, Text } from "@pervidere/design-system";
 import type { Connector } from "@pervidere/schema";
 import { useEffect, useMemo, useState } from "react";
 import { endpointKey, endpointsOf } from "../../graph/backendMatch.ts";
@@ -82,7 +82,7 @@ function ConnectorDialog({ ask }: { ask: ConnectorAsk }) {
       onOpenChange={(o) => !o && closeConnector()}
       title={was ? "Change what this request is" : "Set what this request is"}
       description={`The code of ${sender.name} doesn't tell which request it sends`}
-      size="md"
+      size="md" resizeId="connector"
       onContextMenu={(e) => openMenu(e, connectorDialogEntries(`${method} ${path.trim()}`, endpoint), "Connector")}
     >
       <Flex
@@ -129,7 +129,7 @@ function ConnectorDialog({ ask }: { ask: ConnectorAsk }) {
           Shown in the Call tree and Endpoints as set by hand, wherever the way to {sender.name} goes through {hangs.name}. Kept with the project, in .pervidere/connectors.json
         </Text>
         {problem && <Alert status="error" title={problem} />}
-        <Flex gap="2">
+        <ModalActions>
           <Box flex="1" />
           <Button size="sm" variant="outline" onClick={closeConnector}>
             Cancel
@@ -137,7 +137,7 @@ function ConnectorDialog({ ask }: { ask: ConnectorAsk }) {
           <Button size="sm" colorPalette="accent" disabled={!ready || busy} onClick={() => void save()} data-connector-save="">
             {was ? "Save" : "Set"}
           </Button>
-        </Flex>
+        </ModalActions>
       </Flex>
     </Modal>
   );

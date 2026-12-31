@@ -50,3 +50,24 @@ export function shapeMenu(shape: ThemeShape, set: (shape: ThemeShape) => void): 
     [{ type: "item", value: "reset", label: "Reset Shape to the default", disabled: shape === DEFAULT_SHAPE, onSelect: () => set(DEFAULT_SHAPE) }],
   );
 }
+
+/** The right-click menu of the theme editor's bar of buttons: the same, in the menus' order. */
+export function themeEditorMenu(run: { save: () => void; cancel: () => void; duplicate: () => void; exportFile: () => void; copy: () => void; remove: () => void }): MenuEntry[] {
+  return menuGroups(
+    [
+      { type: "item", value: "save", label: "Save", onSelect: run.save },
+      { type: "item", value: "cancel", label: "Cancel", onSelect: run.cancel },
+      { type: "item", value: "duplicate", label: "Duplicate", onSelect: run.duplicate },
+      { type: "item", value: "export", label: "Export file", onSelect: run.exportFile },
+    ],
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={14} />, entries: [{ type: "item", value: "copy-json", label: "Theme as JSON", onSelect: run.copy }] }],
+    [{ type: "submenu", value: "delete", label: "Delete", entries: [{ type: "item", value: "delete-now", label: "Delete for good", onSelect: run.remove }] }],
+  );
+}
+
+/** The right-click menu of "Save changes to this theme?": its three answers. */
+export const leaveThemeMenu = (answer: (a: "stay" | "drop" | "save") => void): MenuEntry[] => [
+  { type: "item", value: "save", label: "Save", onSelect: () => answer("save") },
+  { type: "item", value: "stay", label: "Keep editing", onSelect: () => answer("stay") },
+  { type: "item", value: "drop", label: "Don’t save", onSelect: () => answer("drop") },
+];

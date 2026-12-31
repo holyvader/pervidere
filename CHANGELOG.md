@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.182
+- New: Dialogs can be made wider and taller (#304)
+  Drag a side, the bottom or a bottom corner. Each dialog keeps its size; a double-click on the edge resets it.
+- Better: A dialog's buttons are always in view at its bottom (#304)
+- Better: The theme editor has Save and Cancel (#304)
+  Colours still change in the whole app at once, but are kept only when you save.
+  Going to another setting or closing Settings with unsaved changes asks first.
+
 ## 0.8.180
 - Better: All changes and Compare show every changed file of the repository when you opened a folder inside it (#302)
   Comments on those files in a pull or merge request are shown too, and you can write them.

@@ -140,7 +140,7 @@ export function LoopEditorDialog() {
         if (useLoopEditor.getState().several.length) ed.pick([]);
         else ed.close();
       }}
-      size="cover"
+      size="cover" resizeId="flow-editor"
       flush
       height="calc(100dvh - 80px)"
       title={

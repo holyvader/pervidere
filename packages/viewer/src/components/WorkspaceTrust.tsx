@@ -106,7 +106,7 @@ export function TrustDialog() {
       onOpenChange={(o) => !o && closeTrust()}
       title={trusted ? `${name} is trusted` : `Do you trust ${name}?`}
       description={root}
-      size="lg"
+      size="lg" resizeId="trust"
       stays
       initialFocusEl={stay}
       onContextMenu={(e) => openMenu(e, () => trustEntries(root, review), "Project trust")}

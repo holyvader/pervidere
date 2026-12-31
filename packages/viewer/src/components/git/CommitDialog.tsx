@@ -105,7 +105,7 @@ function CommitWindow() {
     <Modal
       open
       onOpenChange={(o) => !o && closeCommitDialog()}
-      size="cover"
+      size="cover" resizeId="commit"
       height="min(820px, calc(100dvh - 80px))"
       flush
       title={

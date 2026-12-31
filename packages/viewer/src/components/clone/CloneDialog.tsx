@@ -131,7 +131,7 @@ function CloneDialogBody() {
       onOpenChange={(o) => !o && closeCloneDialog()}
       title="Clone repository"
       description={listing?.fake ? "Test data (fake gh / glab)" : "From your GitHub and GitLab sign-ins, or any address"}
-      size="lg"
+      size="lg" resizeId="clone"
       initialFocusEl={source === "url" ? urlRef : searchRef}
       onContextMenu={areaMenu}
       footer={

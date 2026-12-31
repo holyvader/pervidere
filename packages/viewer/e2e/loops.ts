@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` (or `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `main`, `several`, `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -132,7 +132,26 @@ async function newLoop(name: string) {
 }
 const closeDialog = async () => (await page.keyboard.press("Escape"), await dialog().waitFor({ state: "hidden" }));
 const saveDialog = async () => (await dialog().getByRole("button", { name: "Save", exact: true }).click(), await dialog().getByRole("status").filter({ hasText: "Saved" }).waitFor({ timeout: 5000 }));
-const selectStep = (id: string) => dialog().locator(`[role=listitem][data-step="${id}"]`).click();
+/** The panel shows the flow again: its settings and the list of steps. */
+const toFlow = async () => {
+  const back = dialog().getByRole("button", { name: "Back to the flow" });
+  if (await back.count()) await back.click();
+};
+const stepRow = async (id: string) => (await toFlow(), dialog().locator(`[role=listitem][data-step="${id}"]`));
+const selectStep = async (id: string) => (await stepRow(id)).click();
+/** An entry of one of the toolbar's menus. */
+const pickFrom = async (tool: string | RegExp, entry: string | RegExp) => {
+  await dialog().getByRole("button", { name: tool }).click();
+  await page.locator("[role=menu]").last().getByRole("menuitem", { name: entry }).click();
+  await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+  await page.waitForTimeout(250);
+};
+const START = "Add what starts the flow";
+/** A new connection of the selected step: its case, then where it leads. */
+const goTo = async (when: string, to: string) => {
+  await inspector().getByRole("group", { name: "Goes to" }).getByRole("button", { name: when, exact: true }).click();
+  await inspector().getByRole("combobox", { name: "Go to" }).selectOption({ label: to });
+};
 const inspector = () => dialog().getByRole("form", { name: /^(Step|Group) / });
 /** The dialog's status line once it matches (it is set after a request answers), or "". */
 const statusText = (re: RegExp) => dialog().getByRole("status").filter({ hasText: re }).innerText({ timeout: 5000 }).catch(() => "");
@@ -203,7 +222,7 @@ const announced = () => panel().getByRole("status").filter({ hasText: /\S/ }).fi
 async function eventsPart() {
   await openPanel();
   await newLoop("on-commit");
-  const when = dialog().getByRole("button", { name: "When…" });
+  const when = dialog().getByRole("button", { name: START });
   await when.click();
   const items = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
   check(JSON.stringify(items) === JSON.stringify(["When you start it", "On a schedule", "When a folder is added", "When a file is added", "When a file is changed", "When a file gets too big", "When a forbidden import appears", "When an import rule is loosened", "When imports go in a circle", "When a package is added", "When a public API changes", "When you commit", "When you push", "When it's merged to main", "When main gets new commits", "When a PR / MR is opened", "When CI fails on your PR / MR", "When someone answers on your PR / MR", "When your review is requested", "When passing tests start to fail", "When a contract line breaks", "When the running app reports an error", "When a ticket is assigned to you"]), `EV the events (${items.join(", ")})`);
@@ -223,10 +242,11 @@ async function eventsPart() {
     return l.join(", ");
   };
   for (const [where, at] of [["the card", dialog().locator('.pv-loop-step[data-kind="event"]')], ["its row", dialog().locator('[role=listitem][data-step^="on-commit"]')]] as const) {
+    if (where === "its row") await toFlow();
     const l = await right(at);
-    check(l === "Show, Set as start, Copy name, Remove step", `EV right-click on ${where} (${l})`);
+    check(/^Show, Set as start, Copy name, Ask Claude to change this…, .*Remove step$/.test(l), `EV right-click on ${where} (${l})`);
   }
-  await dialog().getByRole("button", { name: "Do…" }).click();
+  await dialog().getByRole("button", { name: /^Add what the app does/ }).click();
   const acts = await page.locator("[role=menu]").last().locator("[role=menuitem]").allInnerTexts();
   await page.getByRole("menuitem", { name: "Push branch" }).click();
   check(acts.join() === "Commit changes,Push branch,Open PR / MR" && (await inspector().locator('[data-loop-action="push"]').isVisible()), `DO the three actions (${acts.join(", ")})`);
@@ -351,6 +371,128 @@ async function eventsPart() {
   await page.waitForFunction(() => !(window as any).__pvLoops.loop.getState().running, null, { timeout: 30000 }).catch(() => {});
   const mainText = await L<string>(`L.agent.getState().items.slice(${mark2}).filter((i) => i.kind === "user").at(-1)?.text ?? ""`);
   check(mainText.includes("Theirs first") && mainText.includes("Merging it into feature would conflict in:\n- mine.txt") && git2("log", "-1", "--format=%s").trim() === "mine too", `EV main moved: told with the conflict, nothing pulled (${mainText.slice(mainText.indexOf("From the previous")).replace(/\n/g, " ⏎ ")})`);
+}
+
+/** Several steps at once, the connections, the toolbar in a narrow window: what the editor does with the mouse, the keys and the menus. */
+async function severalPart() {
+  await putLoop("many", [A("dev"), A("review", "", { readOnly: true }), A("security", "", { readOnly: true }), S("test", "pv-check"), H("ask", "Fine?"), E()], C([["dev", "review"], ["review", "security", "pass"], ["review", "dev", "fail", 3], ["security", "test"], ["test", "ask", "pass"], ["test", "dev", "fail"], ["ask", "end", "pass"], ["ask", "dev", "fail"]]));
+  await loopsTab();
+  await place.openFlow("many");
+  await dialog().waitFor();
+  await pickFrom("Arrange the steps", /^Arrange all steps/);
+  await page.waitForTimeout(500);
+  const card = (id: string) => dialog().locator(`.react-flow__node[data-id="${id}"]`);
+  const picked = () => dialog().locator(".react-flow__node.selected").evaluateAll((els) => els.map((e) => e.getAttribute("data-id")).join());
+  const menu = () => page.locator("[role=menu]").last();
+  const entries = async () => (await menu().waitFor(), (await menu().locator("[role=menuitem]").allInnerTexts()).map((x) => x.split("\n")[0]!));
+  const esc = async () => (await page.waitForFunction(() => !!document.activeElement?.closest("[role=menu]"), null, { timeout: 5000 }), await page.keyboard.press("Escape"), await page.waitForFunction(() => !document.querySelector("[role=menu]"), null, { timeout: 3000 }), await page.waitForTimeout(150));
+
+  // ── the connections: words only for a condition or a limit, no line behind a card ──
+  const chips = await dialog().locator(".pv-loop-chip").allInnerTexts();
+  check(chips.sort().join() === ["approves", "asks for changes · up to 3×", "on pass", "on fail", "you approve", "you ask for changes"].sort().join(), `LOOK-R39 words on the lines with a condition (${chips.join(", ")})`);
+  const over = await page.evaluate(() => {
+    const box = (e: Element) => e.getBoundingClientRect();
+    const cards = [...document.querySelectorAll(".pv-loop-step")].map(box);
+    return [...document.querySelectorAll(".pv-loop-chip")].filter((c) => cards.some((r) => box(c).left < r.right - 1 && r.left < box(c).right - 1 && box(c).top < r.bottom - 1 && r.top < box(c).bottom - 1)).map((c) => c.textContent);
+  });
+  check(!over.length, `LOOK-R39 none of them over a card (${over.join(", ")})`);
+  await shot("several-flow");
+
+  // ── ⇧ click, right-click on one of them, group, undo ──
+  await card("review").click();
+  await card("security").click({ modifiers: ["Shift"] });
+  check((await picked()) === "review,security" && (await dialog().getByRole("form", { name: "2 selected" }).count()) === 1, `IDE-202 ⇧ click selects one more, and the panel is about both (${await picked()})`);
+  check((await dialog().locator(".pv-loop-chip[data-dim]").allInnerTexts()).join() !== "" && (await dialog().locator('.pv-loop-chip:not([data-dim])').allInnerTexts()).includes("approves"), "LOOK-R39 the connections of other steps step back");
+  await shot("several-selected");
+  await card("security").click({ button: "right" });
+  const l = await entries();
+  check(["Group in parallel", "Line up in a row", "Line up in a column", "Copy names", "Remove 2 steps"].every((x) => l.includes(x)), `IDE-202 right-click on one of them is about both (${l.join(", ")})`);
+  await shot("several-menu");
+  await menu().getByRole("menuitem", { name: /^Group in parallel/ }).click();
+  await page.waitForTimeout(500);
+  let g = await graph();
+  check(g.nodes.filter((n: any) => n.group === "parallel-1").length === 2 && g.edges.length === 7, `IDE-203 they are a group now, without the connection between them (${g.edges.length} connections)`);
+  await shot("several-grouped");
+  await page.keyboard.press("ControlOrMeta+z");
+  await page.waitForTimeout(300);
+  g = await graph();
+  check(!g.nodes.some((n: any) => n.kind === "parallel") && g.edges.length === 8, "IDE-204 ⌘Z right after it takes it back");
+
+  // ── what can't be grouped says why ──
+  await card("dev").click();
+  await card("test").click({ modifiers: ["ControlOrMeta"] });
+  await card("test").click({ button: "right" });
+  await menu().waitFor();
+  const no = menu().getByRole("menuitem", { name: /^Group in parallel/ });
+  check((await no.getAttribute("aria-disabled")) === "true" && (await no.innerText()).includes('"test" is a check'), `IDE-203 a check can't be in a group, and the menu says so (${(await no.innerText()).replace(/\n/g, " · ")})`);
+  await esc();
+
+  // ── a box, moving together, Esc ──
+  const pane = (await dialog().locator(".react-flow__pane").boundingBox())!;
+  const to = (await card("security").boundingBox())!;
+  await page.keyboard.down("Shift");
+  await page.mouse.move(pane.x + 8, pane.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, pane.y + pane.height - 60, { steps: 8 });
+  await page.mouse.up();
+  await page.keyboard.up("Shift");
+  await page.waitForTimeout(150);
+  check((await picked()) === "dev,review,security", `IDE-202 ⇧ and a drag on the empty canvas selects what the box touches (${await picked()})`);
+  const at = async () => Object.fromEntries((await graph()).nodes.map((n: any) => [n.id, n.y]));
+  const was = await at();
+  const from = (await card("review").boundingBox())!;
+  await page.mouse.move(from.x + 60, from.y + 30);
+  await page.mouse.down();
+  await page.mouse.move(from.x + 60, from.y + 110, { steps: 8 });
+  await page.mouse.up();
+  await page.waitForTimeout(200);
+  const now = await at();
+  const by = ["dev", "review", "security"].map((id) => now[id] - was[id]);
+  check(by[0]! > 20 && new Set(by).size === 1 && now.test === was.test, `IDE-202 a drag of one moves all of them (${by.join(", ")})`);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(150);
+  check((await picked()) === "" && (await dialog().isVisible()), "IDE-202 Esc lets go of them, and the editor stays");
+
+  // ── a line's words open the connection, right-click has its menu ──
+  await dialog().locator(".pv-loop-chip", { hasText: "asks for changes · up to 3×" }).click();
+  const most = inspector().getByRole("spinbutton", { name: "At most" });
+  check((await most.getAttribute("aria-valuenow")) === "3" && (await inspector().getAttribute("aria-label")) === "Step review", "LOOK-R38 the words of a line open it in the panel, under the step it leaves");
+  await shot("several-connection");
+  await dialog().locator(".pv-loop-chip", { hasText: "asks for changes · up to 3×" }).click({ button: "right" });
+  const e = await entries();
+  check(e.join() === "Edit connection,Taken,Reverse,Remove connection", `LOOK-R39 right-click on them (${e.join(", ")})`);
+  await esc();
+  // the panel: a card of Goes to, a setting's empty room
+  await inspector().getByRole("button", { name: /^If it approves: security/ }).click({ button: "right" });
+  check((await entries())[0] === "Edit connection", "LOOK-R38 right-click on a connection in the panel");
+  await esc();
+
+  // ── all of them, removed, back ──
+  await toFlow();
+  const rounds = dialog().getByRole("spinbutton", { name: "Rounds per step" });
+  await dialog().getByRole("button", { name: "Fewer rounds" }).click();
+  check((await rounds.innerText()) === "4" && (await graph()).max === 4, "LOOK-R38 Rounds per step is changed with − and +");
+  await card("ask").click();
+  await page.keyboard.press("ControlOrMeta+a");
+  await page.keyboard.press("Delete");
+  await page.waitForTimeout(200);
+  check((await graph()).nodes.length === 0 && (await statusText(/^Removed/)) === "Removed 6 steps and 8 connections", `IDE-204 ⌘A and Delete, and it says what went (${await statusText(/^Removed/)})`);
+  await dialog().getByRole("button", { name: "Undo", exact: true }).click();
+  await page.waitForTimeout(300);
+  check((await graph()).nodes.length === 6 && (await graph()).edges.length === 8, "IDE-204 Undo beside it brings all of it back");
+
+  // ── the toolbar in a narrow window ──
+  const bar = dialog().getByRole("toolbar", { name: "Flow" });
+  const names = () => bar.locator(".pv-loop-bar__name:visible").count();
+  const wide = await names();
+  await page.setViewportSize({ width: 1000, height: 800 });
+  await page.waitForTimeout(300);
+  const run = (await dialog().getByRole("button", { name: "More ways to run" }).boundingBox())!;
+  const edge = (await dialog().boundingBox())!;
+  check(wide === 8 && (await names()) === 0 && run.x + run.width <= edge.x + edge.width && (await bar.evaluate((b) => b.scrollWidth <= b.clientWidth)), `LOOK-R40 one row: names with room for them (${wide}), icons without (${await names()})`);
+  await shot("several-narrow");
+  await page.setViewportSize({ width: 1600, height: 950 });
+  await page.evaluate(() => (window as any).__pvLoops.editor.getState().forget((window as any).__pv.getState().snapshot.rootDir, "many"));
 }
 
 /** The Flows view: a flow run with nothing typed, in its own copy; its question and its changes answered there; a schedule. */
@@ -592,7 +734,7 @@ async function flowsPart() {
   await openPanel();
   await newLoop("nightly");
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "On a schedule" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   const g = await graph();
@@ -683,8 +825,8 @@ async function filesPart() {
   await openPanel();
   await newLoop("too-big");
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  await inspector().getByRole("textbox", { name: "Instructions" }).fill("[[echo]] Split it.").catch(async () => void (await inspector().locator("textarea").first().fill("[[echo]] Split it.")));
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await inspector().getByRole("textbox", { name: "Instructions" }).fill("[[echo]] Split it.");
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "When a file gets too big" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   await inspector().getByLabel("Which files", { exact: true }).last().fill("src/big/*.ts");
@@ -773,7 +915,7 @@ async function architecturePart() {
   await openPanel();
   await newLoop("guard");
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "When a forbidden import appears" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   await inspector().getByText("No import rules yet").waitFor({ timeout: 10000 });
@@ -837,7 +979,7 @@ async function architecturePart() {
   await openPanel();
   await newLoop("tangle");
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "When imports go in a circle" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   const now = inspector().locator("[data-files-now]");
@@ -848,7 +990,7 @@ async function architecturePart() {
   await inspector().getByRole("combobox", { name: "Between" }).selectOption({ label: "Files" });
   await now.getByText(/circles? there/).waitFor({ timeout: 10000 });
   await shot("arch-cycle");
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "When a package is added" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   await now.getByText("package.json file").waitFor({ timeout: 10000 });
@@ -874,7 +1016,7 @@ async function architecturePart() {
   await openPanel();
   await newLoop("api");
   await dialog().getByRole("button", { name: "Add an agent step" }).click();
-  await dialog().getByRole("button", { name: "When…" }).click();
+  await dialog().getByRole("button", { name: START }).click();
   await page.getByRole("menuitem", { name: "When a public API changes" }).click();
   await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
   await now.getByText("src/api/index.ts: 1").waitFor({ timeout: 10000 });
@@ -903,6 +1045,7 @@ async function architecturePart() {
 try {
   await open();
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
+  if (process.env.ONLY === "several") throw await severalPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "draw") throw await drawPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "architecture") throw await architecturePart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "files") throw await filesPart().then(() => "done", (e: Error) => e);
@@ -938,12 +1081,10 @@ try {
     // spec-v2 (focus): after a step is removed, focus goes to the previous row of the step list, never to "Add an agent step"
     const focused = () => page.evaluate(() => (document.activeElement as HTMLElement | null)?.getAttribute("data-step") ?? document.activeElement?.getAttribute("aria-label") ?? document.activeElement?.tagName ?? "");
     const focusAfter: string[] = [];
-    await selectStep("b");
-    await dialog().locator('[data-step="b"]').focus();
+    await (await stepRow("b")).focus();
     await page.keyboard.press("Delete");
     focusAfter.push(await focused());
-    await selectStep("c");
-    await dialog().locator('[data-step="c"]').focus();
+    await (await stepRow("c")).focus();
     await page.keyboard.press("Backspace");
     focusAfter.push(await focused());
     await dialog().locator('.react-flow__node[data-id="d"]').click();
@@ -951,13 +1092,15 @@ try {
     focusAfter.push(await focused());
     check((await graph()).nodes.map((n: any) => n.id).join() === "a", `D6 Delete / Backspace on step rows and a card remove the loop's steps (${(await graph()).nodes.map((n: any) => n.id)})`);
     check(focusAfter.join() === "a,a,a", `focus after Remove step goes to the previous row (${focusAfter.join(" | ")})`);
-    // the diagram's other keys, with focus on a step row and on a card
+    // the diagram's other keys, with focus on a step row and on a card; an undo and a redo leave it as it was
     for (const target of ['[data-step="a"]', '.react-flow__node[data-id="a"]']) {
+      await toFlow();
       await dialog().locator(target).focus();
       for (const k of ["ControlOrMeta+a", "ControlOrMeta+z", "ControlOrMeta+Shift+z", " ", "ArrowRight"]) await page.keyboard.press(k);
     }
     // the row focused after a removal is selected: Delete removes it too; the last one leaves focus on the list
-    await dialog().locator('[data-step="a"]').focus();
+    check((await graph()).nodes.length === 1, "IDE-204 ⌘Z and ⇧⌘Z go one step back and forward");
+    await (await stepRow("a")).focus();
     await page.keyboard.press("Delete");
     await page.keyboard.press("Backspace");
     const lastFocus = await focused();
@@ -980,9 +1123,12 @@ try {
   check(await dialog().getByRole("textbox", { name: "What should this flow do?" }).isVisible(), "F3 an empty flow asks what it should do");
   await dialog().getByRole("button", { name: "Start with an empty flow" }).click();
   check((await dialog().getByText("No steps").count()) > 0, "F3 or shows the empty canvas");
-  for (const tip of ["Add an agent step", "Add an agent step", "Add a checkpoint: the flow waits for you", "Add an end step"]) await dialog().getByRole("button", { name: tip }).click();
+  for (const tip of ["Add an agent step", "Add an agent step"]) await dialog().getByRole("button", { name: tip }).click();
+  await pickFrom(/^Add a checkpoint/, /^Ask me/);
+  await dialog().getByRole("button", { name: "Add an end step" }).click();
   const cards = dialog().locator(".react-flow__node");
   await cards.nth(3).waitFor();
+  await toFlow();
   check((await cards.count()) === 4 && (await dialog().getByRole("list", { name: "Steps" }).getByRole("listitem").count()) === 4, "F3.2 four cards and four rows");
   check((await dialog().locator('.react-flow__node[data-id="step-1"] .pv-loop-step__chip').innerText()) === "Start", "F3.2 the first step has the Start badge");
   check((await dialog().locator('.react-flow__node[data-id="checkpoint-1"] .pv-loop-step__line').innerText()) === "Waits for you", "F3.2 the checkpoint's second line");
@@ -1017,25 +1163,27 @@ try {
     check((await graph()).edges.length === 1, "F3.9 a step can't connect to itself");
   }
   await selectStep("step-1");
-  await inspector().getByRole("button", { name: /^Reverse: step-2 → step-1/ }).click();
+  await inspector().getByRole("button", { name: "Then: step-2" }).click();
+  await inspector().getByRole("button", { name: "Reverse" }).click();
   g = await graph();
   check(g.edges[0].from === "step-2" && g.edges[0].to === "step-1", "F3.4 Reverse turns the connection around in the store");
   check((await dialog().locator(".react-flow__edge").first().getAttribute("aria-label")) === "step-2 to step-1, always", "F3.4 the edge's aria-label reads \"step-2 to step-1, always\"");
   await selectStep("step-2");
-  await inspector().getByRole("combobox", { name: "When to step-1" }).selectOption("fail");
+  await inspector().getByRole("button", { name: "Then: step-1" }).click();
+  await inspector().getByRole("combobox", { name: "When", exact: true }).selectOption("fail");
   check((await graph()).edges[0].when === "fail" && (await dialog().locator(".pv-loop-chip").first().innerText()) === "asks for changes", "F3.5 When → fail: the chip says \"asks for changes\"");
-  check(await inspector().getByRole("combobox", { name: "When", exact: true }).locator('option[value="fail"]').count().then((n) => n === 0), "F3.5 a second connection can't take fail");
-  await inspector().getByRole("combobox", { name: "Limit to step-1" }).selectOption("2");
-  check((await graph()).edges[0].max === 2 && (await dialog().locator(".pv-loop-chip").first().innerText()) === "asks for changes · max 2", "F4.7 Limit 2: the store and the chip \"… · max 2\"");
-  await inspector().getByRole("combobox", { name: "Limit to step-1" }).selectOption("");
+  check((await inspector().getByRole("button", { name: "If it asks for changes", exact: true }).count()) === 0, "F3.5 a second connection can't take fail");
+  for (let i = 0; i < 2; i++) await inspector().getByRole("button", { name: "More times" }).click();
+  check((await graph()).edges[0].max === 2 && (await dialog().locator(".pv-loop-chip").first().innerText()) === "asks for changes · up to 2×", "F4.7 Limit 2: the store and the chip \"… · up to 2×\"");
+  for (let i = 0; i < 2; i++) await inspector().getByRole("button", { name: "Fewer times" }).click();
   check(!("max" in (await graph()).edges[0]), "F4.7 No limit removes the field");
   // F3.6 layout
-  await dialog().getByRole("radio", { name: "Top to bottom" }).click();
+  await pickFrom("Arrange the steps", /^Top to bottom/);
   await page.waitForTimeout(300);
   g = await graph();
   const start = (gg: any) => gg.nodes.find((n: any) => n.id === gg.start);
   check(g.layout === "TB" && g.nodes.every((n: any) => n.y >= start(g).y) && (await dialog().locator('.react-flow__node[data-id="step-1"] .react-flow__handle.source').getAttribute("class"))!.includes("react-flow__handle-bottom"), "F3.6 Top to bottom: TB, the start on top, its handle at the bottom");
-  await dialog().getByRole("radio", { name: "Left to right" }).click();
+  await pickFrom("Arrange the steps", /^Left to right/);
   await page.waitForTimeout(300);
   g = await graph();
   check(g.layout === "LR" && g.nodes.every((n: any) => n.x >= start(g).x) && (await dialog().locator('.react-flow__node[data-id="step-1"] .react-flow__handle.source').getAttribute("class"))!.includes("react-flow__handle-right"), "F3.6 Left to right: the start leftmost, its handle on the right");
@@ -1043,16 +1191,15 @@ try {
   await selectStep("checkpoint-1");
   check((await dialog().locator(".react-flow__node.selected").count()) === 1, "F3.11 one .react-flow__node.selected after picking a row");
   // F3.7 delete
-  await dialog().locator('[data-step="checkpoint-1"]').focus();
+  await (await stepRow("checkpoint-1")).focus();
   await page.keyboard.press("Delete");
   check((await graph()).nodes.length === 3, "F3.7 Delete removes the selected step");
-  await selectStep("step-1");
-  await dialog().locator('[data-step="step-1"]').focus();
+  await (await stepRow("step-1")).focus();
   await page.keyboard.press("Delete");
   check((await graph()).nodes.length === 3 && /Pick another start first/.test(await dialog().getByRole("status").innerText()), "F3.7 Delete on the start shows the notice");
   // F4.4 instructions, then save
   await selectStep("step-1");
-  await inspector().getByRole("textbox", { name: "Extra instructions for this step" }).fill("[[write pv-fixed.txt turn=2]] [[say dev-out]]");
+  await inspector().getByRole("textbox", { name: "Instructions" }).fill("[[write pv-fixed.txt turn=2]] [[say dev-out]]");
   check((await graph()).nodes[0].instructions.startsWith("[[write") && (await dialog().getByText("· unsaved").count()) > 0, "F4.4 instructions go to the store and mark the loop unsaved");
   await saveDialog();
   check(existsSync(loopFile("dev-check")), "F2.8 Save writes .claude/loops/dev-check.json");
@@ -1063,20 +1210,16 @@ try {
   await dialog().waitFor();
   check((await graph()).nodes[0].label === "dev" && (await dialog().getByText("· unsaved").count()) > 0, "F2.9 Esc keeps the draft: reopened with the change and \"unsaved\"");
   // make it F6.1's loop: dev → check (pv-check); pass → end; fail → dev
-  await dialog().getByRole("button", { name: "Add a check (a package.json script)" }).click();
+  await pickFrom(/^Add a check: /, /^A script/);
   await inspector().getByRole("textbox", { name: "Name" }).fill("check");
   await inspector().getByRole("combobox", { name: "Script" }).selectOption("pv-check");
   await selectStep("step-2");
   await inspector().getByRole("button", { name: "Remove step" }).click();
   await selectStep("step-1");
-  await inspector().getByRole("combobox", { name: "To", exact: true }).selectOption({ label: "check" });
-  await inspector().getByRole("button", { name: "Add" }).click();
+  await goTo("Then", "check");
   await selectStep("check-1");
-  await inspector().getByRole("combobox", { name: "To", exact: true }).selectOption({ label: "end" });
-  await inspector().getByRole("combobox", { name: "When", exact: true }).selectOption("pass");
-  await inspector().getByRole("button", { name: "Add" }).click();
-  await inspector().getByRole("combobox", { name: "To", exact: true }).selectOption({ label: "dev" });
-  await inspector().getByRole("button", { name: "Add" }).click();
+  await goTo("If it passes", "end");
+  await goTo("If it fails", "dev");
   await shot("f3-editor-dark");
   await saveDialog();
   await closeDialog();
@@ -1154,7 +1297,7 @@ try {
   await saveAgent("helper", "helper prompt");
   await saveAgent("fast", "fast", "haiku");
   await saveAgent("deep", "deep", "fable");
-  await putLoop("roles", [A("work", "", { agent: "helper" }), A("other", "")], C([["work", "other"]]));
+  await putLoop("roles", [A("work", "", { agent: "helper" }), A("other", "")], C([["work", "other"], ["other", "work", "fail", 2]]));
   await loopsTab();
   await place.openFlow("roles");
   await dialog().waitFor();
@@ -1225,7 +1368,7 @@ try {
   await page.waitForTimeout(400);
   await selectStep("work");
   check((await inspector().getByRole("combobox", { name: "Role" }).locator("option:checked").innerText()) === "helper (missing)" && (await dialog().locator('.react-flow__node[data-id="work"] .pv-loop-step__problem').count()) === 1, "F4.6 a deleted role: \"missing\" in the select and a problem mark");
-  await dialog().getByRole("button", { name: "Run with a message" }).click();
+  await pickFrom("More ways to run", /^Run with a message/);
   await page.waitForTimeout(400);
   check(/Can't run: /.test(await statusText(/Can't run/)) && (await L<any[]>("L.agent.getState().items")).some((i) => i.kind === "note" && /step "work": Missing role "helper"/.test(i.text)), "F4.6 Run is refused with a note naming the step");
   // F4.5 Edit role disabled while a turn runs
@@ -1420,6 +1563,8 @@ try {
   check(r.dividers.filter((d) => d.startsWith("reviews · round")).length === 4 && laneOptions.length === 4 && laneOptions.every((o) => !o.resume), "F6.3 four reviews blocks; each fresh review has no resume");
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
+  if (process.env.ONLY === "main") throw "done";
+  await severalPart();
   await eventsPart();
   await filesPart();
   await architecturePart();

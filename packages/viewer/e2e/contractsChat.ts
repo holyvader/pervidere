@@ -286,18 +286,25 @@ try {
     await place.main.getByRole("button", { name: "Create" }).click();
     const dlg = page.getByRole("dialog", { name: /^Flow: / });
     check((await dlg.locator(".pv-loop-step").count()) === 0, "a new flow starts empty");
-    await dlg.getByRole("button", { name: "Add a contracts step: do the project's contracts still hold?" }).click();
+    const addContracts = async () => {
+      await dlg.getByRole("button", { name: /^Add a check: / }).click();
+      await page.getByRole("menuitem", { name: /^Contracts/ }).click();
+      await page.locator("[role=menu]").first().waitFor({ state: "hidden" });
+      await page.waitForTimeout(300);
+    };
+    await addContracts();
     const form = dlg.getByRole("form", { name: "Step Contracts" });
     check((await form.locator("[data-loop-contracts]").isVisible()) && (await form.locator("[data-loop-step-name], textarea").count()) === 0 && (await form.getByRole("button", { name: "Start here" }).count()) === 0, "the contracts step explains itself and has nothing to edit");
     await shot("11-flow");
     const inDialog = page.locator('[role="dialog"] [role="menu"]');
     for (const [where, at] of [["the step on the canvas", dlg.locator('.pv-loop-step[data-kind="contracts"]')], ["its row", dlg.locator('[role=listitem][data-step="contracts-1"]')]] as const) {
+      if (where === "its row") await dlg.getByRole("button", { name: "Back to the flow" }).click();
       await at.click({ button: "right" });
       await inDialog.waitFor();
       const l = await labels();
       check(has(l, "Show", "Copy name", "Remove step") && !has(l, "Edit") && !has(l, "Set as start"), `right-click on ${where} (${l.join(", ")})`);
     }
-    await dlg.getByRole("button", { name: "Add a contracts step: do the project's contracts still hold?" }).click();
+    await addContracts();
     check((await dlg.locator('.pv-loop-step[data-kind="contracts"]').count()) === 2, "and the toolbar adds one");
     await page.keyboard.press("Escape");
     await dlg.waitFor({ state: "hidden" });

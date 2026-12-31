@@ -1,4 +1,4 @@
-import { Box, Flex, FormField, Input, Select, SwitchField, Text, textPx } from "@pervidere/design-system";
+import { Box, Flex, FormField, Input, LineInput, Select, SettingLine, SwitchField, Text, textPx } from "@pervidere/design-system";
 import { type FlowFileEventKind, type FlowFiles, type FlowFilesPreview, type FlowMeasure, flowFilesProblem, type LoopNode } from "@pervidere/schema";
 import { useEffect, useState } from "react";
 import { EVENTS } from "../../lib/flowEvents.ts";
@@ -12,39 +12,35 @@ export function FilesStep({ id, on, files: f }: { id: string; on: FlowFileEventK
   const folder = on === "folderAdded";
   const [which, hint] = folder ? ["Which folders", HINT] : on === "importCycle" ? ["In which files", "Circles through these files or folders. ** is everywhere."] : on === "packageAdded" ? ["Which package.json", "Give the path of one, or ** for all of them."] : on === "apiChanged" ? ["Which files", "The files other code goes through, such as src/features/*/index.ts. What they re-export counts too."] : ["Which files", HINT];
   return (
-    <Flex direction="column" gap="2.5" data-loop-event={on}>
-      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
+    <Flex direction="column" gap="1.5" data-loop-event={on}>
+      <Text fontSize="body" color="fg.muted">
         {EVENTS[on].about}
       </Text>
       <FormField label={which} hint={hint}>
         <Input size="sm" fontFamily="mono" aria-label={which} value={f.where} maxLength={200} spellCheck={false} onChange={(e) => put({ where: e.target.value.trimStart() })} />
       </FormField>
       {on === "fileOver" && (
-        <Flex gap="2">
-          <Box flex="2">
-            <FormField label="Count">
-              <Select size="sm" label="Count" value={f.measure ?? "lines"} onValueChange={(v) => put({ measure: v as FlowMeasure, limit: MEASURES.find((m) => m.value === v)!.limit })} options={MEASURES.map(({ value, label }) => ({ value, label }))} />
-            </FormField>
-          </Box>
-          <Box flex="1">
-            <FormField label="At most">
-              <Input size="sm" type="number" min={1} max={100000} aria-label="At most" value={f.limit || ""} onChange={(e) => put({ limit: Math.trunc(Number(e.target.value)) || 0 })} />
-            </FormField>
-          </Box>
-        </Flex>
+        <>
+            <SettingLine label="Count">
+              <Select variant="plain" fit label="Count" value={f.measure ?? "lines"} onValueChange={(v) => put({ measure: v as FlowMeasure, limit: MEASURES.find((m) => m.value === v)!.limit })} options={MEASURES.map(({ value, label }) => ({ value, label }))} />
+            </SettingLine>
+            <SettingLine label="At most">
+              <LineInput type="number" textAlign="end" w={textPx(96)} min={1} max={100000} aria-label="At most" value={f.limit || ""} onChange={(e) => put({ limit: Math.trunc(Number(e.target.value)) || 0 })} />
+            </SettingLine>
+        </>
       )}
       {on === "importCycle" && (
-        <FormField label="Between">
-          <Select size="sm" label="Between" value={f.folders ? "folders" : "files"} onValueChange={(v) => put({ folders: v === "folders" || undefined })} options={[{ value: "files", label: "Files" }, { value: "folders", label: "Folders" }]} />
-        </FormField>
+        <SettingLine label="Between">
+          <Select variant="plain" fit label="Between" value={f.folders ? "folders" : "files"} onValueChange={(v) => put({ folders: v === "folders" || undefined })} options={[{ value: "files", label: "Files" }, { value: "folders", label: "Folders" }]} />
+        </SettingLine>
       )}
       <Preview on={on} files={f} />
-      <FormField label="Look when">
-        <Select size="sm" label="Look when" value={f.after} onValueChange={(v) => put({ after: v as FlowFiles["after"] })} options={AFTERS.map(({ value, label }) => ({ value, label }))} />
-      </FormField>
+      <SettingLine label="Look when">
+        <Select variant="plain" fit label="Look when" value={f.after} onValueChange={(v) => put({ after: v as FlowFiles["after"] })} options={AFTERS.map(({ value, label }) => ({ value, label }))} />
+      </SettingLine>
       {on === "packageAdded" && <SwitchField label="Count devDependencies too" checked={!!f.dev} onCheckedChange={(v) => put({ dev: v || undefined })} />}
       {folder && <SwitchField label="Only folders with no contract" checked={!!f.uncovered} onCheckedChange={(v) => put({ uncovered: v || undefined })} />}
-      <Text fontSize="body" lineHeight={textPx(19)} color="fg.muted">
+      <Text fontSize="body" color="fg.muted">
         {f.after === "turn" ? "All the files of that work start the flow once, and the next step gets their list. What you change by hand, and what a flow does, never starts it." : "The files that commit or push holds start the flow once, and the next step gets their list."}
       </Text>
     </Flex>

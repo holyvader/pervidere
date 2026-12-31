@@ -353,6 +353,23 @@ export function whenWords(kind: LoopNode["kind"] | undefined, when: LoopWhen): s
   return when === "pass" ? "approves" : "asks for changes";
 }
 
+/** A connection's condition as the editor's panel says it: a sentence's start. `alone`: it is the only way out. */
+export function caseWords(kind: LoopNode["kind"] | undefined, when: LoopWhen, alone = false): string {
+  if (when === "always") return alone ? "Then" : "In any other case";
+  const pass = when === "pass";
+  if (kind === "script") return pass ? "If it passes" : "If it fails";
+  if (kind === "contracts") return pass ? "If they hold" : "If one is broken";
+  if (kind === "action") return pass ? "If it is done" : "If it is not done";
+  if (kind === "human") return pass ? "If you approve" : "If you ask for changes";
+  if (kind === "parallel") return pass ? "If they approve" : "If they ask for changes";
+  return pass ? "If it approves" : "If it asks for changes";
+}
+/** The words on a connection's line: only what a condition or a limit says, nothing on a plain one. */
+export function lineWords(kind: LoopNode["kind"] | undefined, e: Pick<LoopEdge, "when" | "max">): string {
+  const when = e.when === "always" ? "" : kind === "human" && e.when === "pass" ? "you approve" : kind === "human" ? "you ask for changes" : whenWords(kind, e.when);
+  return [when, e.max ? `up to ${e.max}×` : ""].filter(Boolean).join(" · ");
+}
+
 /** The handoff folder's own rule (A32, also the server's). */
 export function handoffProblem(h: string): string | undefined {
   const segs = h.split("/");
@@ -466,7 +483,7 @@ export function validateLoop(g: LoopGraph, ctx: LoopContext = {}): LoopProblem[]
 
 // ── Layout and words ─────────────────────────────────────────────────────────────────────────────
 
-export const CELL = { w: 220, h: 96 };
+export const CELL = { w: 244, h: 96 };
 /** A step card, and a parallel group's frame: padding, header, gap between its cards (design D3). */
 export const CARD = { w: 156, h: 72 };
 export const FRAME = { pad: 12, head: 44, gap: 12 };

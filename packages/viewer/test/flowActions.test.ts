@@ -25,7 +25,7 @@ test("in the editor: fixed, may be the start, its words and version", () => {
   ed().openLoop("/p", newLoop("actions-editor"));
   const id = ed().addStep("do:commit")!;
   expect(currentGraph(ed())).toMatchObject({ start: id, nodes: [{ kind: "action", do: "commit", label: "Commit changes" }] });
-  expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Remove step"]);
+  expect(labels(stepEntries(id))).toEqual(["Show", "Set as start", "|", "Copy name", "|", "Ask Claude to change this…", "|", "Remove step"]);
   expect(labels(actionEntries())).toEqual(ACTION_KINDS.map((k) => ACTIONS[k].label));
   ed().close();
   const g = flow([act("commit"), act("push")]);

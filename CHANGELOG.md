@@ -11,6 +11,17 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.168
+- New: Select several steps in the flow editor, and move, line up, group or remove them together (#293)
+  ⇧ or ⌘ and a click, or ⇧ and a drag for a box; right-click one of them for the menu, which says why when they can't run in parallel.
+  A group can be taken apart again with Ungroup.
+- New: Undo and redo in the flow editor, with ⌘Z and ⇧⌘Z (#293)
+  Removing a group no longer asks first: it says what went, with Undo beside it.
+- Better: The flow editor's panel, connections and toolbar are calmer (#293)
+  The panel shows the flow or the selected step, one setting on a line, and under Goes to what happens in each case.
+  Connections go round the steps at right angles, with words only for a condition or a limit; click one to edit it.
+  The toolbar has the kinds of steps by name, what starts a flow is under Start, and Arrange and Run now have menus.
+
 ## 0.8.166
 - Fixed: A flow no longer ends when you ask for changes at a question that only has an Approve connection (#291)
   What you write goes to the step that can make the changes, and the question names that step before you answer.

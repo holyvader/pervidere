@@ -121,6 +121,8 @@ export {
   Info as IconDetails,
   Rows3 as IconInline,
   Rows3 as IconParallel,
+  AlignVerticalJustifyCenter as IconLineUpColumn, // steps one under another
+  AlignHorizontalJustifyCenter as IconLineUpRow, // steps side by side
   GitBranch as IconBranch,
   GitFork as IconWorktree,
   Folders as IconProjects,

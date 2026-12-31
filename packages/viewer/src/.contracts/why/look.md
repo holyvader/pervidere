@@ -118,4 +118,4 @@ tickets: #294
 
 ## LOOK-R41 a right-click menu opens over everything on screen, also over the card or tooltip it was asked for in; a link in a Projects card has its own menu, the rest of the card has its row's
 Bart (2026-12-31): a right-click on the merge request in a worktree's card "ends with context menu displaying under popup". The library puts its menus under its tooltips, and a card with links is a tooltip
-tickets: #295
+tickets: #296

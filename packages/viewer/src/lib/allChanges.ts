@@ -1,6 +1,6 @@
 import type { GitStatusFile, GraphNode, Snapshot } from "@pervidere/schema";
 import type { StackNode } from "../graph/renderStack.ts";
-import type { ChangedElement, RemovedDeclaration } from "./changedElements.ts";
+import type { ChangedElement, ChangedLines, RemovedDeclaration } from "./changedElements.ts";
 
 /*
  * Show all changes (components/git/ChangesModal.tsx): what the window is looking at, its own Back /
@@ -258,4 +258,19 @@ export function hangGone(n: StackNode, ghost: StackNode, spot: OldSpot, nameOf: 
     const name = nameOf(x);
     return name ? spot.tags.get(name) : undefined;
   }) };
+}
+
+/**
+ * The files listed with "Hide whitespace changes" on (IDE-202): without those where only whitespace
+ * changed, the others counted without it. One in `keep` (it has comments), a renamed one and one that
+ * couldn't be read stay.
+ */
+export function withoutWhitespace(files: GitStatusFile[], lines: ReadonlyMap<string, ChangedLines>, keep: ReadonlySet<string> = new Set()): GitStatusFile[] {
+  return files.flatMap((f) => {
+    const l = lines.get(f.path);
+    if (!l?.counts) return [f];
+    const { additions, deletions } = l.counts;
+    if (!additions && !deletions && f.status === "modified" && l.before !== l.after && !keep.has(f.path)) return [];
+    return additions === f.additions && deletions === f.deletions ? [f] : [{ ...f, additions, deletions }];
+  });
 }

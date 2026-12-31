@@ -16,6 +16,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.
   Branches, Changes against the base branch and the Git log count from the same point.
   Files where only whitespace changed are listed too, as GitLab lists them.
+- New: Hide whitespace changes, a switch in All changes, leaves out files and lines where only whitespace changed (#293)
 - Better: All changes lists only what changed; Add files on its diagram draws files that didn't (#293)
 - New: In Code in All changes, a long file starts with its first 300 lines and a Show all (#293)
 - New: Collapse and open each file in Code in All changes; lock files start collapsed (#293)

@@ -1,7 +1,7 @@
 /**
  * The All changes window: only the changed files are listed (no All files), Add files draws one the
  * change didn't touch on the diagram and takes it off again (IDE-172); Code starts a long file with
- * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174). Right-clicks
+ * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174); Hide whitespace changes (IDE-202). Right-clicks
  * the new places (CLAUDE.md). Fails on any console error. KEEP=1 leaves the server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/allChanges.ts [outDir]
  */
@@ -28,6 +28,7 @@ put("tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx", modul
 put("src/main.tsx", `import { createRoot } from "react-dom/client";\nimport { App } from "./App";\n\ncreateRoot(document.getElementById("root")!).render(<App />);\n`);
 put("src/Header.tsx", `export function Header() {\n  return <h1>Shop</h1>;\n}\n`);
 put("src/App.tsx", `import { Header } from "./Header";\n\nexport function App() {\n  return <Header />;\n}\n`);
+put("src/spaces.ts", `export function spaces() {\nreturn 1;\n}\n`);
 put("src/untouched.ts", `export function untouched() {\n  return 1;\n}\n`);
 const lock = (n: number) => JSON.stringify({ name: "allch-e2e", packages: Object.fromEntries(Array.from({ length: n }, (_, i) => [`node_modules/p${i}`, { version: "1.0.0" }])) }, null, 2);
 put("package-lock.json", lock(20));
@@ -38,6 +39,7 @@ git("commit", "-q", "-m", "init");
 put("src/Header.tsx", `export function Header() {\n  return <h1>Shop!</h1>;\n}\n`);
 put("src/data.ts", `${Array.from({ length: 700 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`);
 put("package-lock.json", lock(200));
+put("src/spaces.ts", `export function spaces() {\n  return 1;\n}\n`);
 const snapshots = join(tmp, "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), root, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
 
@@ -88,7 +90,7 @@ await win.locator('[data-m-file="src/data.ts"]').first().waitFor({ timeout: 60_0
 
 // ── Only the changes ─────────────────────────────────────────────────────────────────────────────
 check((await win.getByText("All files", { exact: true }).count()) === 0, "no All files switch");
-check((await win.locator(".pv-allch__tree").innerText()).includes("3 files"), "3 files listed");
+check((await win.locator(".pv-allch__tree").innerText()).includes("4 files"), "4 files listed");
 
 // ── Code ─────────────────────────────────────────────────────────────────────────────────────────
 await win.getByText("Code", { exact: true }).click();
@@ -126,6 +128,21 @@ await win.getByText("Diagram", { exact: true }).click();
 await win.getByText("Code", { exact: true }).click();
 check((await arrow("src/data.ts").getAttribute("aria-expanded")) === "false", "kept while another view was shown");
 
+// ── Hide whitespace changes (IDE-202) ────────────────────────────────────────────────────────────
+const treeText = () => win.locator(".pv-allch__tree").innerText();
+await win.locator('.pv-allch__tree [data-m-file="src/spaces.ts"]').click();
+await file("src/spaces.ts").locator("tr[data-type=add]").first().waitFor();
+check((await file("src/spaces.ts").locator("tr[data-type=add], tr[data-type=del]").count()) === 2, "a re-indented line is drawn as a change");
+await shot("whitespace-shown");
+await win.getByText("Hide whitespace changes", { exact: true }).click();
+await win.getByText("1 file hidden").waitFor();
+check((await treeText()).includes("3 files") && !(await treeText()).includes("spaces.ts") && (await file("src/spaces.ts").count()) === 0, "hidden: its file leaves the list and Code");
+await shot("whitespace-hidden");
+await win.locator(".pv-allch__bar").click({ button: "right", position: { x: 4, y: 4 } });
+await page.getByRole("menuitem", { name: /Hide whitespace changes/ }).click();
+await win.locator('.pv-allch__tree [data-m-file="src/spaces.ts"]').waitFor();
+ok("the window's menu flips it back");
+
 // ── The diagram's Add files ──────────────────────────────────────────────────────────────────────
 await win.locator("[data-m-all]").first().click();
 await win.getByText("Diagram", { exact: true }).click();
@@ -142,7 +159,7 @@ check((await menuItems()).items.some((t) => /to the diagram/.test(t)), "Add file
 await page.getByRole("button", { name: /^Add \d+ to the diagram$/ }).click();
 await card("untouched").first().waitFor({ timeout: 20_000 });
 ok("an unmodified file is drawn once added");
-check((await win.locator(".pv-allch__tree").innerText()).includes("3 files"), "and isn't counted as changed");
+check((await win.locator(".pv-allch__tree").innerText()).includes("4 files"), "and isn't counted as changed");
 await page.waitForTimeout(600);
 await shot("added");
 await card("untouched").last().click({ button: "right" });

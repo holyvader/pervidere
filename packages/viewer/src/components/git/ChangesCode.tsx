@@ -53,7 +53,7 @@ const split = (t: string) => {
 };
 
 /** A file's diff, then (HEAD or the merge-base) against now. */
-async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile, head: string): Promise<NodeDiff> {
+async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile, head: string, whitespace: boolean): Promise<NodeDiff> {
   const isNew = f.status === "added" || f.status === "untracked";
   // a binary side (an image, a font) has no lines to compare: say so (the file list still lists it)
   const text = (r: { text: string; missing?: boolean; binary?: boolean }) => {
@@ -64,7 +64,7 @@ async function loadFileDiff(rootDir: string, sha: string, f: GitStatusFile, head
     isNew ? Promise.resolve(undefined) : fetchSource(rootDir, sha, f.from ?? f.path).then(text),
     f.status === "deleted" ? Promise.resolve(undefined) : fetchSource(rootDir, head, f.path).then(text),
   ]);
-  const lines = diffLines(before === undefined ? [] : split(before), after === undefined ? [] : split(after));
+  const lines = diffLines(before === undefined ? [] : split(before), after === undefined ? [] : split(after), 1, 1, whitespace);
   return { lines, before, after, added: lines.filter((l) => l.type === "add").length, removed: lines.filter((l) => l.type === "del").length };
 }
 
@@ -94,6 +94,7 @@ export function ChangesCode({
   onPickFile,
   onVisible,
   folds: keptFolds,
+  whitespace = false,
 }: {
   rootDir: string;
   sha: string;
@@ -108,6 +109,8 @@ export function ChangesCode({
   onVisible?: (path: string | undefined) => void;
   /** What's collapsed, kept by the window while another of its views is shown. */
   folds?: [FileFolds, (next: FileFolds) => void];
+  /** Lines where only whitespace changed are changes too. */
+  whitespace?: boolean;
 }) {
   const ownFolds = useState<FileFolds>(NO_FOLDS);
   const [folds, setFolds] = keptFolds ?? ownFolds;
@@ -172,6 +175,7 @@ export function ChangesCode({
           sha={sha}
           head={head}
           file={f}
+          whitespace={whitespace}
           focused={focusPath === f.path}
           element={element?.filePath === f.path ? element : undefined}
           goneLine={focus.kind === "gone" && focus.path === f.path ? focus.line : undefined}
@@ -287,7 +291,7 @@ function keepInPlace(target: Element, block: "start" | "center"): () => void {
   return stop;
 }
 
-function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, collapsed, onCollapse, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; focused: boolean; element?: GraphNode; goneLine?: number; collapsed: boolean; onCollapse: (collapsed: boolean) => void; onPick: () => void }) {
+function FileDiff({ rootDir, sha, head, file: f, whitespace, focused, element, goneLine, collapsed, onCollapse, onPick }: { rootDir: string; sha: string; head: string; file: GitStatusFile; whitespace: boolean; focused: boolean; element?: GraphNode; goneLine?: number; collapsed: boolean; onCollapse: (collapsed: boolean) => void; onPick: () => void }) {
   const [state, setState] = useState<{ diff?: NodeDiff; error?: string }>();
   // every line of the file, or every changed one with its context past the first 300
   const [showAll, setShowAll] = useState(false);
@@ -299,13 +303,13 @@ function FileDiff({ rootDir, sha, head, file: f, focused, element, goneLine, col
   useEffect(() => {
     if (!seen) return;
     let live = true;
-    loadFileDiff(rootDir, sha, f, head)
+    loadFileDiff(rootDir, sha, f, head, whitespace)
       .then((diff) => live && setState({ diff }))
       .catch((e: Error) => live && setState({ error: e.message }));
     return () => {
       live = false;
     };
-  }, [rootDir, sha, head, f, disk, seen]);
+  }, [rootDir, sha, head, f, disk, seen, whitespace]);
   const coloured = useColoured(state?.diff);
   const lines = useMemo(() => state?.diff?.lines ?? [], [state]);
   const marked = useMemo(() => markedRows(lines, element, goneLine), [lines, element, goneLine]);

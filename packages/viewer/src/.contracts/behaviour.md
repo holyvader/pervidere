@@ -272,3 +272,5 @@ IDE-200 every icon on the left and right rails can be moved to the top or the bo
   tags: panels
 IDE-201 an icon can be put anywhere among the others by dragging it along a rail or from its menu, and the order is kept: an icon that isn't there now keeps its spot, and a new one follows its usual neighbour
   tags: panels
+IDE-202 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
+  tags: git

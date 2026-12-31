@@ -329,3 +329,7 @@ tickets: #292
 ## IDE-201 an icon can be put anywhere among the others by dragging it along a rail or from its menu, and the order is kept: an icon that isn't there now keeps its spot, and a new one follows its usual neighbour
 The same message: "change their positions". Tests, plugins and custom panels come and go with the project, so the order holds names, not the icons on screen: another project must not forget where an icon was put.
 tickets: #292
+
+## IDE-202 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
+Bart (2026-12-31): "I would like to skip whitespace changes in Changes dialog (only from the UI) if the switch is on like gitlab does". Git is read the same either way, only the window leaves them out. Off at first, so the counts are those of GitLab, which also starts by showing them. A hidden file's comments would have no place to be read, so it stays
+tickets: #293

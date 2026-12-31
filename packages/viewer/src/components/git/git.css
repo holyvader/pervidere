@@ -316,7 +316,8 @@ button.pv-allch__title-n:focus-visible { outline: 1.5px solid var(--chakra-color
 .pv-cpreview .pv-preview__branch { display: inline-block; line-height: 22px; }
 
 /* the Coverage switch (F17): its patch figure, its run buttons, ⚠ per file and the trees' patch marks */
-.pv-allch__cov { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--pv-text-note); }
+.pv-allch__ws { margin-left: auto; display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--pv-text-note); }
+.pv-allch__cov { display: inline-flex; align-items: center; gap: 8px; flex-shrink: 0; font-size: var(--pv-text-note); }
 .pv-allch__covrun { flex-shrink: 0; display: inline-flex; align-items: center; gap: 5px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; padding: 2px 8px; background: transparent; color: var(--chakra-colors-fg); font-size: var(--pv-text-note); cursor: pointer; white-space: nowrap; }
 .pv-allch__covrun:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .pv-allch__covrun:disabled { opacity: 0.55; cursor: default; }

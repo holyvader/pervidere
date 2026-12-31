@@ -29,7 +29,7 @@ import { compareElementMenu, type CompareFilter, type CompareMenuContext, compar
 import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
 import { CoverageCompare } from "./CoverageCompare.tsx";
 import type { CoverageSummary } from "@pervidere/schema/coverage";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, takeOff, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, takeOff, withoutWhitespace, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
 import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -106,6 +106,7 @@ const CHANGE_VIEWS: [ViewKind, ViewMode][] = [["diagram", "diagram"], ["render",
 const LETTER: Record<GitStatusFile["status"], string> = { modified: "M", added: "A", untracked: "A", deleted: "D", renamed: "R" };
 const STATUS_WORD: Record<GitStatusFile["status"], string> = { modified: "modified", added: "added", untracked: "added (untracked)", deleted: "deleted", renamed: "renamed" };
 const MARK: Record<ElementChange, string> = { added: "A", changed: "M" };
+const ALL_SCOPE: Scope = { kind: "all" };
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 const dirName = (p: string) => (p.includes("/") ? p.slice(0, p.lastIndexOf("/")) : "");
 /** Most changed declarations drawn at once (the rest: "Only this" on a file). */
@@ -164,15 +165,15 @@ function comparisonSource(snapshot: Snapshot, index: GraphIndex): ChangesSource 
 }
 
 /** What every changed file's changes touch, read once the window opens (and again when the list changes). */
-function useAllChanges(src: ChangesSource) {
+function useAllChanges(src: ChangesSource, hideWhitespace: boolean, keep: ReadonlySet<string>) {
   const { snapshot, base: sha, head, key } = src;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names what's read
-  const files = useMemo(() => src.files, [key]);
+  const every = useMemo(() => src.files, [key]);
   const [loaded, setLoaded] = useState<{ key: string; lines: Map<string, ChangedLines> }>();
   useEffect(() => {
     let live = true;
     void Promise.all(
-      files.map(async (f) => {
+      every.map(async (f) => {
         try {
           return [f.path, await loadFileLines(snapshot.rootDir, sha, f, head)] as const;
         } catch {
@@ -186,6 +187,12 @@ function useAllChanges(src: ChangesSource) {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` names everything read
   }, [key]);
   const lines = loaded?.key === key ? loaded.lines : undefined;
+  const files = useMemo(() => (hideWhitespace && lines ? withoutWhitespace(every, lines, keep) : every), [every, hideWhitespace, lines, keep]);
+  /** Left out by "Hide whitespace changes". */
+  const hidden = useMemo(() => {
+    const shown = new Set(files.map((f) => f.path));
+    return new Set(every.flatMap((f) => (shown.has(f.path) ? [] : [f.path])));
+  }, [every, files]);
   const byFile = useMemo(() => (lines ? new Map(files.map((f) => [f.path, changedDeclarations(snapshot, f.path, lines.get(f.path)!)])) : undefined), [lines, files, snapshot]);
   /** What each file's change removed, and the changed files that used it. */
   const removed = useMemo(() => {
@@ -229,7 +236,7 @@ function useAllChanges(src: ChangesSource) {
     }
     return m;
   }, [byFile, files, snapshot]);
-  return { files, byFile, removed, changes, lines };
+  return { files, hidden, byFile, removed, changes, lines };
 }
 
 /**
@@ -424,15 +431,6 @@ function useOwnHistoryKeys(back: () => void, forward: () => void) {
 
 function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comparison }) {
   const { snapshot, index } = src;
-  const { files, byFile, removed, changes, lines } = useAllChanges(src);
-  // Coverage (F17, A41): the window's own switch, on at first when the app's lens is; it never touches the lens
-  const [covWanted, setCovWanted] = useState(() => useCoverage.getState().mode !== "off");
-  const summaries = useCoverage((s) => s.summaries);
-  const covReason = useMemo(() => coverageUnavailable(src.head, files.map((f) => f.path), (f) => !!rowFor(f, { summaries })), [src.head, files, summaries]);
-  const covOn = covWanted && !covReason;
-  const cov = useChangesCoverage(snapshot, lines, covOn);
-  const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
-  const runChangedNow = () => void runChangedFiles(files.filter((f) => f.status !== "deleted").map((f) => f.path));
   // a pull / merge request compared: its review threads and the drafts kept for it
   const rkey = src.diff ? reviewKey(snapshot) : undefined;
   useEffect(() => {
@@ -447,6 +445,18 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const reviewError = useReview((s) => s.error);
   const drafts = useDrafts((s) => (s.key === rkey ? s.drafts : NO_DRAFTS));
   const threads = rkey && reviewFor === rkey ? reviewThreads : NO_THREADS;
+  // as GitLab's switch: off at first, kept for next time; files with comments stay (contract IDE-202)
+  const [hideWs, setHideWs] = usePersistentState("pervidere.allChangesHideWhitespace", false);
+  const commented = useMemo(() => new Set([...threads.map((t) => t.path), ...drafts.map((d) => d.file)]), [threads, drafts]);
+  const { files, hidden, byFile, removed, changes, lines } = useAllChanges(src, hideWs, commented);
+  // Coverage (F17, A41): the window's own switch, on at first when the app's lens is; it never touches the lens
+  const [covWanted, setCovWanted] = useState(() => useCoverage.getState().mode !== "off");
+  const summaries = useCoverage((s) => s.summaries);
+  const covReason = useMemo(() => coverageUnavailable(src.head, files.map((f) => f.path), (f) => !!rowFor(f, { summaries })), [src.head, files, summaries]);
+  const covOn = covWanted && !covReason;
+  const cov = useChangesCoverage(snapshot, lines, covOn);
+  const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
+  const runChangedNow = () => void runChangedFiles(files.filter((f) => f.status !== "deleted").map((f) => f.path));
   const [flash, setFlash] = useState<string>();
   const review = useMemo<CodeReview | undefined>(
     () =>
@@ -474,7 +484,9 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     const file = source === "worktree" ? startAt : undefined;
     return { stack: [file ? { scope: { kind: "file", path: file }, view: "code" } : { scope: comparison?.scope ?? { kind: "all" }, view: lastView }], i: 0 };
   });
-  const { scope, view } = history.stack[history.i]!;
+  const { scope: picked, view } = history.stack[history.i]!;
+  // a pick the whitespace switch hides: all changes, until it's shown again
+  const scope = picked.kind !== "all" && hidden.has(picked.path) ? ALL_SCOPE : picked;
   useEffect(() => setLastView(view), [view, setLastView]);
   const go = useCallback((p: Partial<ChangesPlace>) => setHistory((h) => pushPlace(h, { ...h.stack[h.i]!, ...p })), []);
   const setScope = useCallback((s: Scope) => go({ scope: s }), [go]);
@@ -605,6 +617,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
       files={only ?? files}
       unchanged={only ? undefined : unchangedShown}
       folds={only ? undefined : folds}
+      whitespace={!hideWs}
       focus={scope}
       element={element}
       onPickFile={(path) => setScope({ kind: "file", path })}
@@ -634,6 +647,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
     },
     worktree: !comparison,
     changed: changedPaths,
+    whitespace: { hidden: hideWs, toggle: () => setHideWs(!hideWs) },
     coverage: { on: covOn, reason: covReason, toggle: () => setCovWanted(!covOn) },
     runChanged: comparison ? undefined : runChangedNow,
   };
@@ -692,6 +706,13 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
             })}
           />
           {scope.kind === "all" ? <span className="pv-allch__n">{changedCount === 0 ? "no element changed" : changedCount === 1 ? "1 element changed" : `${changedCount} elements changed`}</span> : <Crumbs snapshot={snapshot} scope={scope} element={element} onScope={setScope} />}
+          <span className="pv-allch__ws" title="Leaves out files and lines where only spaces, tabs or indentation changed, in this window only. Files with comments stay.">
+            {/* a plain switch, as Coverage */}
+            <Switch checked={hideWs} onCheckedChange={setHideWs} label="Hide whitespace changes">
+              Hide whitespace changes
+            </Switch>
+            {hidden.size > 0 && <span className="pv-allch__patch">{hidden.size} {hidden.size === 1 ? "file" : "files"} hidden</span>}
+          </span>
           <span className="pv-allch__cov" title={covReason ?? "Coverage of the changed lines: the lens's marks in this window (the app's lens is not changed)"}>
             {/* a plain switch (exempt from the menu rule: the window's menu covers it), said in the PR */}
             <Switch checked={covOn} disabled={!!covReason} onCheckedChange={setCovWanted} label="Coverage">
@@ -716,7 +737,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
               <Spinner size="sm" /> Reading the changes…
             </div>
           ) : !files.length ? (
-            <div className="pv-allch__note">No changes.</div>
+            <div className="pv-allch__note">{hidden.size ? "Only whitespace changed: turn off Hide whitespace changes to see it." : "No changes."}</div>
           ) : view === "code" ? (
             code()
           ) : notDrawn && pickedFile ? (

@@ -51,6 +51,8 @@ export interface ChangesMenuContext {
   worktree: boolean;
   /** Paths of the changed files (a file not in it is unchanged). */
   changed: ReadonlySet<string>;
+  /** The window's "Hide whitespace changes" switch (IDE-202). */
+  whitespace?: { hidden: boolean; toggle: () => void };
   /** The window's Coverage switch (F17): on, why it can't be, flip it. */
   coverage?: { on: boolean; reason?: string; toggle: () => void };
   /** Run tests for my changes (the working tree only). */
@@ -174,6 +176,7 @@ export function windowEntries(ctx: ChangesMenuContext): MenuEntry[] {
     [
       { type: "submenu", value: "view", label: "View", icon: <IconViewOptions size={I} />, entries: ctx.views.map((v) => ({ type: "item" as const, value: `view:${v.value}`, label: v.label, icon: v.icon, hint: v.value === ctx.view ? "✓" : undefined, onSelect: () => ctx.go({ view: v.value }) })) },
       ...(ctx.addFiles ? [{ type: "item" as const, value: "add-files", label: "Add files to the diagram…", onSelect: ctx.addFiles }] : []),
+      ...(ctx.whitespace ? [{ type: "item" as const, value: "whitespace", label: "Hide whitespace changes", hint: ctx.whitespace.hidden ? "✓" : undefined, onSelect: ctx.whitespace.toggle }] : []),
       ...(ctx.coverage ? [{ type: "item" as const, value: "coverage", label: "Coverage", icon: <IconCoverage size={I} />, hint: ctx.coverage.on ? "✓" : undefined, disabled: !!ctx.coverage.reason, onSelect: ctx.coverage.toggle }] : []),
       ...(ctx.runChanged ? [{ type: "item" as const, value: "run-changed", label: "Run tests for my changes", icon: <IconPlay size={I} />, onSelect: ctx.runChanged }] : []),
     ],

@@ -173,6 +173,8 @@ describe("All changes window", () => {
     expect(labels(goneEntries(ctx(), g))).toEqual(["Show its diff", "|", "Copy"]);
   });
   test("empty space: all changes, back / forward, views, files listed", () => {
+    const ws = (hidden: boolean) => windowEntries(ctx({ whitespace: { hidden, toggle: () => {} } })).find((e) => e.type === "item" && e.value === "whitespace");
+    expect([ws(true), ws(false)]).toMatchObject([{ label: "Hide whitespace changes", hint: "✓" }, { hint: undefined }]);
     const es = windowEntries(ctx());
     expect(labels(es)).toEqual(["Show all changes", "Back", "Forward", "|", "View", "Add files to the diagram…"]);
     expect(item(es, "back")!.disabled).toBe(true);

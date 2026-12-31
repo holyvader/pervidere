@@ -365,8 +365,8 @@ tickets: #304
 
 ## IDE-209 a theme can be asked of any assistant that is on, in words: it shows in the theme editor and is stored only by Save; another ask changes only what it is about, one Undo takes that back, and colours picked by hand stay
 Bart (2026-12-31): "if AI is enabled I would like to have an option to create a custom theme with AI". He picked step 1 of the plan (words first; pictures and light and dark pairs later): https://claude.ai/artifact/RP3p2wropc14bbunHzFNSa
-tickets: #PRNUM
+tickets: #306
 
 ## IDE-210 of an assistant's answer only a name, a shape and plain colours are used: what can't be read or told apart goes back to it once, then the app moves what still can't be read and says which; it is sent the wish and the theme, nothing of a project, and needs none
 The same shape as custom panels: the assistant writes data and the app decides what is used. The checks run in the window, since the colours' rules are the design system's, which neither the server nor the schema may import. A theme is of no project, so it is asked in an empty folder and works in Restricted mode
-tickets: #PRNUM
+tickets: #306

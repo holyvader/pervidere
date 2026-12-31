@@ -118,3 +118,4 @@ tickets: #294
 
 ## LOOK-R41 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
 Bart (2026-12-31): the selected tab's cut edge stayed "darker blue" in his own theme. The diagram colours set the selection's blue on the whole page after the theme does, with a rule as specific as the theme's in dark, so theirs won outside the diagram too.
+tickets: #297

@@ -68,6 +68,7 @@ import { openViewKeys, useViewKeys } from "./statusItems.ts";
 import { askTrust } from "./workspaceTrust.ts";
 import { askRunName } from "./runName.ts";
 import { debugCommands } from "./liveProps.ts";
+import { showOverview } from "./overviewSpace.ts";
 import { blameApplies, blameOn, toggleBlame } from "./blame.ts";
 
 /**
@@ -352,6 +353,7 @@ export function listCommands(): Command[] {
     { id: "view.appRoot", label: "View: Open App Root in the Render Tree", run: openAppRoot },
     { id: "side.explorer", label: "View: Explorer", keys: `${SHIFT_MOD}E`, run: focusExplorer },
     { id: "side.search", label: "Search: Find in Files", keys: `${SHIFT_MOD}F`, run: () => showSideView("search") },
+    { id: "overview.show", label: "Overview: Show", run: showOverview },
     ...testsCommands(),
     ...contractsCommands(),
     ...flowsCommands(),

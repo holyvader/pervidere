@@ -23,11 +23,13 @@ const webLink = (t: EventTarget | null): string | undefined => {
   return href && /^https?:\/\//.test(href) ? href : undefined;
 };
 
+/** Text as a quote, with room to write under it. */
+export const quoted = (text: string) => `${text.split("\n").map((l) => `> ${l}`).join("\n")}\n\n`;
 /** Quotes text into the message box. */
 export function askClaudeAbout(text: string) {
   const st = useAgent.getState();
   if (!st.open) st.setOpen(true);
-  st.insertText(`${text.split("\n").map((l) => `> ${l}`).join("\n")}\n\n`);
+  st.insertText(quoted(text));
 }
 
 /** Selected-text items: Copy · Ask Claude about selection. */

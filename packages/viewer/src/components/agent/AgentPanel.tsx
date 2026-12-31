@@ -6,7 +6,7 @@ import type { AgentMode } from "@pervidere/schema";
 import { type ReactNode, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type AgentRef, elementForPath, withRefs } from "../../lib/agentRefs.ts";
 import { usePointed } from "../../lib/pointed.ts";
-import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, aiName, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
+import { type AgentItem, fromRecord, type Lane, MODE_LABEL, MODE_PLACEHOLDER, modeFor, modeHint, modesOffered, agentHooks, onlyBackground, type QueuedMessage, useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { nameOf, sayAs, TOOL_NAME, toolStatus, useAssistants } from "../../lib/assistants.ts";
 import { answerCheckpoint, runGraph, stopLoop, useLoop, useLoopHere } from "../../lib/agentLoop.ts";
 import { armedChip } from "../../lib/loopGraph.ts";
@@ -39,6 +39,7 @@ import { SaidText } from "./DesignLink.tsx";
 import { Mention } from "./Mention.tsx";
 import { ParallelBlock } from "./ParallelBlock.tsx";
 import { BOX_BUTTON } from "./boxButton.ts";
+import { useChatAt, useChatName } from "./chatAt.ts";
 import { AnsweredCard, AnswerInput, QuestionCard } from "./QuestionCard.tsx";
 import { PlanCard } from "./PlanCard.tsx";
 import { TasksStrip } from "./TasksStrip.tsx";
@@ -48,6 +49,7 @@ import { McpAsk } from "../mcp/McpAsk.tsx";
 import { openMenu } from "../../lib/menuHost.ts";
 import { isEditable } from "../menus/textMenu.tsx";
 import { conversationMenu, conversationText } from "./conversationMenu.tsx";
+import { checkTitle } from "../../lib/contractsTurn.ts";
 import { copyText } from "../menus/menuParts.ts";
 import { conversationEntries, type ConversationEntry, entrySide, requestCards, stepText, TOOL_WORDS } from "../../lib/conversationGroups.ts";
 import { UsageButton } from "./UsageButton.tsx";
@@ -314,23 +316,28 @@ const when = (iso: string) => {
  * A conversation's entries, following its end unless scrolled up: your messages on the right, Claude's
  * on the left in groups with one avatar. `readOnly`: from the History (no links, nothing to answer).
  */
-function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, checking, answered, background, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; checking?: string; answered?: boolean; background?: string[]; startedAt?: string }) {
-  const project = useExplorer((s) => s.snapshot?.rootDir.split(/[\\/]/).filter(Boolean).at(-1));
-  const ai = useAiName();
+export function ConversationView({ items, draft = "", running = false, readOnly = false, lanes, queue, checking, answered, background, startedAt }: { items: AgentItem[]; draft?: string; running?: boolean; readOnly?: boolean; lanes?: Record<string, Lane>; queue?: QueuedMessage[]; checking?: string; answered?: boolean; background?: string[]; startedAt?: string }) {
+  const at = useChatAt();
+  const onScreen = useExplorer((s) => s.snapshot?.rootDir);
+  const project = (at?.root ?? onScreen)?.split(/[\\/]/).filter(Boolean).at(-1);
+  const ai = useChatName();
   const box = useRef<HTMLDivElement>(null);
   const list = useRef<HTMLDivElement>(null);
   const atEnd = useRef(true);
   const lastTop = useRef(0);
   const shownItems = useRef(items);
   const live = useLinkOf();
-  const linkOf = readOnly ? undefined : live;
+  // (another place's chat may be of another project: its paths aren't this diagram's)
+  const linkOf = readOnly || at ? undefined : live;
   // the running step's divider is the live marker (D15): the newest step divider while a loop runs
-  const looping = useLoopHere();
+  const loopOn = useLoopHere();
+  const looping = loopOn && !at;
   const lastLoop = items.findLastIndex((it) => it.kind === "loop");
   const liveLoop = !readOnly && looping && lastLoop >= 0 && items[lastLoop]?.kind === "loop" && !!(items[lastLoop] as { step?: string }).step ? lastLoop : -1;
   const waiting = items.some((it) => it.kind === "permission" && it.state === "waiting");
   const remote = useProjectRemote();
-  const cards = useMemo(() => requestCards(items, remote), [items, remote]);
+  const away = !!at;
+  const cards = useMemo(() => (away ? new Map<never, never>() as ReturnType<typeof requestCards> : requestCards(items, remote)), [away, items, remote]);
   useLayoutEffect(() => {
     const el = box.current;
     if (!el) return;
@@ -381,7 +388,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       data-ai-log=""
       onContextMenu={(e) => {
         if (isEditable(e.target)) return;
-        openMenu(e, () => conversationMenu(e.target, items, readOnly));
+        openMenu(e, () => conversationMenu(e.target, items, readOnly, at));
       }}
       onScroll={(e) => {
         const el = e.currentTarget;
@@ -398,7 +405,7 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             <Text color="fg" fontWeight="medium">
               Ask {ai} to change {project ?? "this project"}.
             </Text>
-            <Text>It edits the files in the project folder, and the diagram follows each edit as it lands. Anything else, like running a command, asks you first.</Text>
+            <Text>It edits the files in the project folder{at ? "" : ", and the diagram follows each edit as it lands"}. Anything else, like running a command, asks you first.</Text>
           </Flex>
         )}
         {items.length > 0 && startedAt && (
@@ -406,9 +413,9 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             {when(startedAt)}
           </Text>
         )}
-        {drawn.map((en, at) => {
+        {drawn.map((en, nth) => {
           const side = entrySide(en);
-          const before = drawn[at - 1];
+          const before = drawn[nth - 1];
           const first = !before || entrySide(before) !== side;
           if (en.type === "activity")
             return (
@@ -431,9 +438,9 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
             );
           if (side === "you")
             return (
-              <Flex key={i} data-item={i} direction="column" align="flex-end" mt={at ? "6" : undefined}>
+              <Flex key={i} data-item={i} direction="column" align="flex-end" mt={nth ? "6" : undefined}>
                 <Item item={it} linkOf={linkOf} readOnly={readOnly} />
-                {it.kind === "user" && it.contracts && <SentContractsLine sent={it.contracts} />}
+                {it.kind === "user" && it.contracts && !at && <SentContractsLine sent={it.contracts} />}
               </Flex>
             );
           return (
@@ -502,6 +509,7 @@ const TOOL_ICONS: Record<string, ReactNode> = {
 };
 
 function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer?: "waiting" | "allowed" | "denied"; linkOf?: LinkOf; readOnly?: boolean; /** A parallel step's label: its questions name it (D11). */ who?: string }) {
+  const away = !!useChatAt();
   switch (item.kind) {
     case "user":
       return (
@@ -516,7 +524,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
           {item.refs && (
             <Flex gap="1" wrap="wrap" mt="1.5">
               {item.refs.map((r) => (
-                <RefChip key={r.id} r={r} linkable={!readOnly} />
+                <RefChip key={r.id} r={r} linkable={!readOnly && !away} />
               ))}
             </Flex>
           )}
@@ -585,7 +593,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
         </Flex>
       );
     case "contracts":
-      return <ContractsCard item={item} readOnly={readOnly} />;
+      return <ChecksOf item={item} readOnly={readOnly} />;
     case "permission":
       return <PermissionCard item={item} readOnly={readOnly} who={who} />;
     case "end":
@@ -623,13 +631,24 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
   }
 }
 
+/** A turn's contract check; in another place's chat only its line, as the files and tests it opens are the open project's. */
+function ChecksOf({ item, readOnly }: { item: Extract<AgentItem, { kind: "contracts" }>; readOnly?: boolean }) {
+  if (!useChatAt()) return <ContractsCard item={item} readOnly={readOnly} />;
+  return (
+    <Text fontSize="note" color={item.broken.length ? "contract.broken.fg" : "fg.subtle"}>
+      Contract check: {checkTitle(item)}
+    </Text>
+  );
+}
+
 const formatMs = (ms: number) => (ms < 60_000 ? `${Math.max(1, Math.round(ms / 1000))}s` : `${Math.floor(ms / 60_000)}m ${Math.round((ms % 60_000) / 1000)}s`);
 
 /** A question Claude asks before running a tool: Allow / Deny while it waits, then what was answered. */
 export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentItem, { kind: "permission" }>; readOnly?: boolean; who?: string }) {
   const { answer } = useAgent.getState();
+  const ai = useChatName();
   const waiting = item.state === "waiting" && !readOnly;
-  if (item.questions) return waiting ? <QuestionCard key={item.id} item={item} who={who ?? aiName()} /> : <AnsweredCard item={item} />;
+  if (item.questions) return waiting ? <QuestionCard key={item.id} item={item} who={who ?? ai} /> : <AnsweredCard item={item} />;
   // as it will run: invisible and reordering characters shown as markers
   const shown = reveal(item.input);
   return (
@@ -638,12 +657,12 @@ export function PermissionCard({ item, readOnly, who }: { item: Extract<AgentIte
         <Box display="inline-flex" flexShrink={0} color={waiting ? "diff.changed.fg" : undefined}>
           <IconPermission size={waiting ? 18 : 14} />
         </Box>
-        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{item.local ? (waiting ? `${item.summary}?` : `${item.summary}: ${item.state === "allowed" ? "allowed" : "skipped"}`) : waiting ? `${who ?? aiName()} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
+        <Text fontWeight={waiting ? "semibold" : "medium"} minW="0">{item.local ? (waiting ? `${item.summary}?` : `${item.summary}: ${item.state === "allowed" ? "allowed" : "skipped"}`) : waiting ? `${who ?? ai} wants to use ${item.tool}` : `${who ? `${who} · ` : ""}${item.tool}: ${item.state === "allowed" ? "allowed" : "denied"}`}</Text>
       </Flex>
       {/* everything that would run, never clipped: scrolls when long */}
       {waiting && item.summary !== item.input && (
         <Text color="fg.muted" mb="1.5" css={{ overflowWrap: "anywhere" }}>
-          {item.local ? `Tests are code, and ${aiName()} may just have changed them. Running these files:` : item.summary}
+          {item.local ? `Tests are code, and ${ai} may just have changed them. Running these files:` : item.summary}
         </Text>
       )}
       <Box
@@ -771,7 +790,9 @@ function RefChip({ r, onRemove, linkable }: { r: AgentRef; onRemove?: () => void
 /** A checkpoint in the conversation: while it waits it is asked over the message box, unless it was put aside. */
 function ChatCheckpoint({ item, readOnly }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean }) {
   const aside = useAskLater((s) => s.id === item.id);
-  return <CheckpointCard item={item} readOnly={readOnly} below={!aside} />;
+  // (elsewhere than the panel there is no box that asks it)
+  const away = !!useChatAt();
+  return <CheckpointCard item={item} readOnly={readOnly} below={!aside && !away} />;
 }
 
 /** What's written and not sent, while the box moves between the panel and dock mode. */

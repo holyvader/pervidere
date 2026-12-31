@@ -316,7 +316,7 @@ describe("any icon on any rail, in any order", () => {
   const ex = () => useExplorer.getState();
 
   test("IDE-200 the usual rails: every icon is there, Scripts and Settings at the foot", () => {
-    expect(ids("left")).toBe("projects project search diff git tests contracts flows |  | scripts settings");
+    expect(ids("left")).toBe("projects project search diff overview git tests contracts flows |  | scripts settings");
     expect(ids("right")).toBe("details claude |  | ");
   });
   test("IDE-200 every icon can live in each side panel place; only a view of the side panels goes to the bottom panel too", () => {
@@ -332,7 +332,7 @@ describe("any icon on any rail, in any order", () => {
   });
   test("IDE-200 moving a full view's icon opens nothing; its list opens in the icon's place, and the full view is still full", () => {
     moveViewTo("tests", "left-low");
-    expect([ex().pluginSpace, isSplit("left"), ids("left")]).toEqual([null, false, "projects project search diff git contracts flows | tests | scripts settings"]);
+    expect([ex().pluginSpace, isSplit("left"), ids("left")]).toEqual([null, false, "projects project search diff overview git contracts flows | tests | scripts settings"]);
     ex().enterPluginSpace("tests");
     expect([ex().pluginSpace?.view, leftTop(), lowShownOf("left")]).toEqual(["tests", "project", "tests"]);
     ex().leavePluginSpace();
@@ -382,19 +382,19 @@ describe("any icon on any rail, in any order", () => {
   });
   test("IDE-201 an icon dropped beside another goes there and into its place; the order is kept, and reset with the places", () => {
     dropOnRail("git", "left", { low: false, beside: "projects", after: true, y: 0 });
-    expect(ids("left")).toBe("projects git project search diff tests contracts flows |  | scripts settings");
+    expect(ids("left")).toBe("projects git project search diff overview tests contracts flows |  | scripts settings");
     dropOnRail("settings", "left", { low: false, beside: "projects", after: false, y: 0 });
-    expect(ids("left")).toBe("settings projects git project search diff tests contracts flows |  | scripts");
+    expect(ids("left")).toBe("settings projects git project search diff overview tests contracts flows |  | scripts");
     dropOnRail("tests", "right", { low: false, beside: "details", after: false, y: 0 });
     expect(ids("right")).toBe("tests details claude |  | ");
     dropOnRail("settings", "left", { low: false, foot: true, beside: "scripts", after: false, y: 0 });
-    expect(ids("left")).toBe("projects git project search diff contracts flows |  | settings scripts");
+    expect(ids("left")).toBe("projects git project search diff overview contracts flows |  | settings scripts");
     // a view is never put at the foot
     dropOnRail("search", "left", { low: false, foot: true, beside: "scripts", after: false, y: 0 });
     expect(ids("left")).toContain("project search diff");
     resetViewLocation("scripts");
     resetAllLocations();
-    expect(ids("left")).toBe("projects project search diff git tests contracts flows |  | scripts settings");
+    expect(ids("left")).toBe("projects project search diff overview git tests contracts flows |  | scripts settings");
   });
   test("IDE-201 an order doesn't lose an icon that isn't there now, and a new one follows its usual neighbour", () => {
     expect(arrange(["a", "b", "c"], undefined)).toEqual(["a", "b", "c"]);

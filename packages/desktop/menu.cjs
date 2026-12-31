@@ -16,7 +16,7 @@ const MAX_STATE = 64 * 1024;
 const LABEL_MAX = 80;
 const ID_MAX = 1024;
 /** The lists the menu shows, and how many entries each keeps. */
-const LISTS = { recent: 10, projects: 12, scripts: 30, running: 30 };
+const LISTS = { recent: 10, projects: 12, scripts: 30, running: 30, views: 40, spaces: 20 };
 /** The one page-independent address: the repository's issues (Help → Report an Issue…). */
 const ISSUES_URL = "https://github.com/holyvader/pervidere/issues";
 
@@ -104,21 +104,6 @@ const SKELETON = [
       c("preview.window", "Live Preview in Its Own Window", "checkbox"),
       c("view.appRoot", "Open App Root in the Render Tree"),
       SEP,
-      c("side.explorer", "Explorer"),
-      c("side.changes", "Changes"),
-      c("tests.show", "Tests"),
-      SEP,
-      c("side.toggle", "Side Panel", "checkbox"),
-      c("details.toggle", "Right Sidebar (Details · Claude)", "checkbox"),
-      c("panel.toggle", "Panel", "checkbox"),
-      SEP,
-      c("panel.problems", "Problems"),
-      c("panel.usages", "Usages"),
-      c("panel.scripts", "Scripts"),
-      c("panel.terminal", "Terminal"),
-      c("terminal.new", "New Terminal"),
-      SEP,
-      c("claude", "Claude", "checkbox"),
       c("claude.follow", "Follow Claude Edits", "checkbox"),
       c("coverage.toggle", "Coverage Lens", "checkbox"),
       SEP,
@@ -130,6 +115,27 @@ const SKELETON = [
       c("view.fit", "Fit Everything"),
       SEP,
       r("togglefullscreen"),
+    ],
+  },
+  {
+    // every panel, checked while it is on screen: a click shows it where it lives, or hides it
+    key: "panels",
+    label: "Panels",
+    items: [
+      c("side.toggle", "Side Panel", "checkbox"),
+      c("details.toggle", "Right Sidebar (Details · Claude)", "checkbox"),
+      c("panel.toggle", "Bottom Panel", "checkbox"),
+      SEP,
+      list("views", "checkbox"),
+      SEP,
+      list("spaces", "checkbox"),
+      SEP,
+      c("panel.problems", "Problems", "checkbox"),
+      c("panel.usages", "Usages", "checkbox"),
+      c("panel.scripts", "Scripts", "checkbox"),
+      c("panel.terminal", "Terminal", "checkbox"),
+      SEP,
+      c("terminal.new", "New Terminal"),
     ],
   },
   {
@@ -399,7 +405,8 @@ function sanitizeState(raw) {
       const label = cut(e.label, LABEL_MAX);
       if (!label || !label.trim()) continue;
       seen.add(e.id);
-      items.push({ id: e.id, label, ...(typeof e.checked === "boolean" ? { checked: e.checked } : {}) });
+      const accelerator = acceleratorOf(e.keys);
+      items.push({ id: e.id, label, ...(typeof e.checked === "boolean" ? { checked: e.checked } : {}), ...(accelerator ? { accelerator } : {}) });
     }
     out.lists[name] = items;
   }
@@ -448,8 +455,13 @@ function buildTemplate(state, env = {}) {
     }
     return null;
   };
+  // (off the Mac a single & marks the letter after it)
   const listItems = (name, type) =>
-    (lists[name] ?? []).map((e) => ({ id: `${name}:${e.id}`, command: `${name}:${e.id}`, label: e.label, enabled: true, ...(type ? { type, checked: !!e.checked } : {}) }));
+    (lists[name] ?? []).map((e) => {
+      const out = { id: `${name}:${e.id}`, command: `${name}:${e.id}`, label: darwin ? e.label : e.label.replaceAll("&", "&&"), enabled: true, ...(type ? { type, checked: !!e.checked } : {}) };
+      if (e.accelerator) appItems.push({ out, accelerator: e.accelerator, enabled: true, order: appItems.length });
+      return out;
+    });
 
   const menus = [];
   for (const m of SKELETON) {

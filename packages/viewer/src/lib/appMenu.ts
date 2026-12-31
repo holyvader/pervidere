@@ -2,7 +2,7 @@ import { session } from "./editorSession.ts";
 import { usePluginUi } from "./pluginUi.ts";
 import { anyRunning, useThreads } from "./threads.ts";
 import type { SnapshotList } from "./api.ts";
-import { currentEngine, toggleClaude, useAgent } from "./agent.ts";
+import { currentEngine, useAgent } from "./agent.ts";
 import { nameOf, sayAs, useAssistants } from "./assistants.ts";
 import { type Command, listCommands, projectRepo } from "./commands.ts";
 import { canCodeBack, canCodeForward, closeAllTabs, closeOtherTabs, closeTab, openPalette, useCodeEditor } from "./codeEditor.ts";
@@ -20,7 +20,12 @@ import { keyHint, keymapWatchers } from "./keymap.ts";
 import { menuHooks } from "./menuHooks.ts";
 import { openFolderDialog } from "./openFolder.ts";
 import { hasUnsavedDocuments, nextProject, switchTo, useOpenProjects } from "./openProjects.ts";
-import { usePanel } from "./panel.ts";
+import { hidePanel, type PanelTab, showPanel, usePanel } from "./panel.ts";
+import { usePanels } from "./panels.ts";
+import { panelShown, panelViews, togglePanelView } from "./panelToggles.ts";
+import { usePlugins } from "./pluginsStore.ts";
+import { useViewLayout } from "./viewContainers.ts";
+import type { ViewInfo } from "./viewLayout.ts";
 import { labelOf } from "./projectLabels.ts";
 import { openServerLog } from "./revealFile.ts";
 import { scriptLabel, useScripts } from "./scripts.ts";
@@ -57,6 +62,8 @@ export interface MenuListEntry {
   id: string;
   label: string;
   checked?: boolean;
+  /** Its key, as a command's. */
+  keys?: string;
 }
 export interface MenuState {
   v: 1;
@@ -70,7 +77,7 @@ export interface MenuState {
   background: BackgroundState;
   version: number;
   commands: Record<string, MenuCommandState>;
-  lists: { recent: MenuListEntry[]; projects: MenuListEntry[]; scripts: MenuListEntry[]; running: MenuListEntry[] };
+  lists: { recent: MenuListEntry[]; projects: MenuListEntry[]; scripts: MenuListEntry[]; running: MenuListEntry[]; views: MenuListEntry[]; spaces: MenuListEntry[] };
 }
 
 /** What a command's rules look at, computed once per state. */
@@ -112,6 +119,16 @@ const picker = (which: "files" | "symbols" | "project" | "line", keys: string): 
   enabled: (c) => c.project && !st().codeView && !st().settingsOpen,
   keys: () => keys,
 });
+/** The bottom panel is on screen (a full view covers it), with `tab` in front. */
+const bottomShown = (tab?: PanelTab) => {
+  const p = usePanel.getState();
+  return p.open && !st().pluginSpace && (!tab || p.tab === tab);
+};
+/** One of the bottom panel's own tabs in the Panels menu: shows it, or hides the panel when it is in front. */
+const bottomTab = (tab: "problems" | "usages" | "scripts" | "terminal"): MenuAction => {
+  const show = palette(`panel.${tab}`);
+  return { ...show, run: () => (bottomShown(tab) ? hidePanel() : tab === "scripts" ? showPanel("scripts") : show.run()), checked: () => bottomShown(tab) };
+};
 const activeTab = () => useCodeEditor.getState().active;
 
 /** The menu's commands (their ids are menu.cjs's COMMAND_IDS: a test checks both lists). */
@@ -151,20 +168,17 @@ export const MENU_ACTIONS: Record<string, MenuAction> = {
   "view.preview": palette("view.preview", { checked: () => previewShown(st()) }),
   "preview.window": palette("preview.window", { checked: () => st().previewOut }),
   "view.appRoot": palette("view.appRoot"),
-  "side.explorer": palette("side.explorer"),
-  "side.changes": palette("side.changes"),
-  "tests.show": palette("tests.show"),
-  "side.toggle": palette("side.toggle", { checked: () => st().treeOpen }),
-  "details.toggle": palette("details.toggle", { checked: () => detailsShown(st()), label: () => (currentEngine() ? `Right Sidebar (Details · ${nameOf(currentEngine())})` : "Right Sidebar (Details)") }),
-  "panel.toggle": palette("panel.toggle", { checked: () => usePanel.getState().open }),
-  "panel.problems": palette("panel.problems"),
-  "panel.usages": palette("panel.usages"),
-  "panel.scripts": palette("panel.scripts"),
-  "panel.terminal": palette("panel.terminal"),
-  "terminal.new": palette("terminal.new"),
-  claude: { run: toggleClaude, enabled: () => useAssistants.getState().on.length > 0, checked: () => useAgent.getState().open, keys: () => keyHint("claude"), label: () => sayAs("Claude", currentEngine()) },
   "claude.follow": palette("claude.follow", { checked: () => useAgent.getState().follow, label: () => sayAs("Follow Claude Edits", currentEngine()) }),
   "coverage.toggle": palette("coverage.toggle", { checked: () => useCoverage.getState().mode !== "off" }),
+  // Panels: the three containers, then the lists `views` and `spaces` (menuLists), then the bottom panel's own tabs
+  "side.toggle": palette("side.toggle", { checked: () => st().treeOpen }),
+  "details.toggle": palette("details.toggle", { checked: () => detailsShown(st()), label: () => (currentEngine() ? `Right Sidebar (Details · ${nameOf(currentEngine())})` : "Right Sidebar (Details)") }),
+  "panel.toggle": palette("panel.toggle", { checked: () => bottomShown() }),
+  "panel.problems": bottomTab("problems"),
+  "panel.usages": bottomTab("usages"),
+  "panel.scripts": bottomTab("scripts"),
+  "panel.terminal": bottomTab("terminal"),
+  "terminal.new": palette("terminal.new"),
   "code.split": palette("code.split"),
   "beside.code": palette("beside.code"),
   "view.zoomIn": { run: () => menuHooks.zoom?.zoomIn(), enabled: () => !!st().panels.diagram && !!menuHooks.zoom },
@@ -251,7 +265,7 @@ export function setMenuSnapshotList(list: SnapshotList | undefined) {
   scheduleMenuUpdate();
 }
 
-const LIST_CAPS = { recent: 10, projects: 12, scripts: 30, running: 30 };
+const LIST_CAPS = { recent: 10, projects: 12, scripts: 30, running: 30, views: 40, spaces: 20 };
 
 function menuLists(): MenuState["lists"] {
   const current = st().snapshot?.rootDir;
@@ -266,8 +280,17 @@ function menuLists(): MenuState["lists"] {
   const names = Object.keys(s.info?.scripts ?? {});
   const scripts = names.slice(0, LIST_CAPS.scripts).map((n) => ({ id: n, label: scriptLabel(n), checked: isRunning(n) }));
   const running = names.filter(isRunning).slice(0, LIST_CAPS.running).map((n) => ({ id: n, label: scriptLabel(n) }));
-  return { recent, projects, scripts, running };
+  const { views, spaces } = panelViews();
+  const keys = panelKeys();
+  const entry = (v: ViewInfo): MenuListEntry => ({ id: v.id, label: v.title, checked: panelShown(v), ...(keys[v.id] ? { keys: keys[v.id] } : {}) });
+  return { recent, projects, scripts, running, views: views.slice(0, LIST_CAPS.views).map(entry), spaces: spaces.slice(0, LIST_CAPS.spaces).map(entry) };
 }
+
+/** The keys that show a panel (Search's and Git's are beside Find in Files and Show Git Log). */
+const panelKeys = (): Record<string, string | undefined> => {
+  const c = new Map(listCommands().map((x) => [x.id, x.keys]));
+  return { project: c.get("side.explorer"), diff: c.get("side.changes"), claude: keyHint("claude") };
+};
 
 /** A list entry's click ("projects:<root>"): only what the list shows now. */
 function runListEntry(id: string): boolean {
@@ -280,6 +303,7 @@ function runListEntry(id: string): boolean {
   if (list === "recent" || list === "projects") void switchTo(key);
   else if (list === "scripts") void useScripts.getState().run(key);
   else if (list === "running") void useScripts.getState().stop(key);
+  else togglePanelView(key);
   return true;
 }
 
@@ -317,7 +341,10 @@ export function menuState(): Omit<MenuState, "version"> {
     const caretKeys = new Set(["go.declaration", "go.typeDefinition", "go.implementation", "go.usages", "go.callHierarchy", "edit.rename", "edit.format"].map((id) => commands[id]?.keys).filter(Boolean));
     for (const [id, s] of Object.entries(commands)) if (s.keys && caretKeys.has(s.keys) && !(id.startsWith("go.") || id.startsWith("edit."))) delete s.keys;
   }
-  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), calls: useAttention.getState().calls, previewRaise: st().previewRaise, background: backgroundState(), commands, lists: menuLists() };
+  const lists = menuLists();
+  // where the caret's commands have a key, a panel doesn't show it too
+  if (c.caret) for (const e of [...lists.views, ...lists.spaces]) if (e.keys && Object.entries(commands).some(([id, s]) => s.keys === e.keys && (id.startsWith("go.") || id.startsWith("edit.")))) delete e.keys;
+  return { v: 1, unsaved: hasUnsavedDocuments(), assistantRunning: anyRunning(), calls: useAttention.getState().calls, previewRaise: st().previewRaise, background: backgroundState(), commands, lists };
 }
 
 /** Runs a menu command or list entry; anything else does nothing (and never throws). */
@@ -403,7 +430,7 @@ export function startAppMenu() {
   started = true;
   const bump = () => scheduleMenuUpdate();
   menuHooks.changed = bump;
-  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate, useAttention, useWelcome, useBackground, useFlowRuns, useFlowTriggers, useLoopFiles] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
+  for (const store of [useExplorer, useCodeEditor, usePanel, useAgent, useThreads, useAssistants, useCoverage, useTests, useScripts, useOpenProjects, useGitStatus, usePluginUi, useGitLog, useGitInit, useBlame, useAppUpdate, useAttention, useWelcome, useBackground, useFlowRuns, useFlowTriggers, useLoopFiles, useViewLayout, usePanels, usePlugins] as { subscribe: (l: () => void) => unknown }[]) store.subscribe(bump);
   editorWatchers.add(bump);
   keymapWatchers.add(bump);
   if (typeof window !== "undefined") (window as unknown as { __pvMenu?: unknown }).__pvMenu = Object.freeze({ next: nextMenuState, run: runMenuCommand, calls: () => menuCalls.n });

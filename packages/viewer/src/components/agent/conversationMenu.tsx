@@ -18,7 +18,8 @@ import { showEntry } from "../../lib/libraryPlace.ts";
 import { useExplorer, showCode } from "../../store.ts";
 import { showInSubmenu } from "../menus/elementMenu.tsx";
 import { copyText, groups, I, later } from "../menus/menuParts.ts";
-import { askClaudeAbout, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
+import { askClaudeAbout, quoted, selectedTextAt, selectionGroup } from "../menus/textMenu.tsx";
+import type { ChatPlace } from "./chatAt.ts";
 
 /*
  * The Claude panel's right-click menu for an entry of the conversation (CLAUDE.md: every surface
@@ -65,7 +66,7 @@ const openFile = (path: string) => {
 };
 
 /** The entry's own items. */
-export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
+export function itemEntries(it: AgentItem, readOnly: boolean, at?: ChatPlace): MenuEntry[] {
   const text = itemText(it);
   const out: MenuEntry[] = [];
   const quote = !readOnly && text && (it.kind === "user" || it.kind === "text" || it.kind === "plan" || it.kind === "error");
@@ -98,23 +99,24 @@ export function itemEntries(it: AgentItem, readOnly: boolean): MenuEntry[] {
     );
   }
   const path = it.kind === "file" ? it.path : it.kind === "tool" && it.name !== "Bash" && /\.[a-z0-9]+$/i.test(it.summary) && !/\s/.test(it.summary) ? it.summary : undefined;
-  if (path) out.push({ type: "item", value: "open-file", label: "Open file", icon: <IconCode size={I} />, onSelect: () => openFile(path) });
+  if (path && at) out.push({ type: "item", value: "show-file", label: "Show the change", icon: <IconCodeDiff size={I} />, onSelect: () => at.showFile(path) });
+  else if (path) out.push({ type: "item", value: "open-file", label: "Open file", icon: <IconCode size={I} />, onSelect: () => openFile(path) });
   if (text) {
     const label = it.kind === "user" || it.kind === "text" ? "Copy message" : it.kind === "tool" && it.name === "Bash" ? "Copy command" : it.kind === "permission" ? "Copy what it runs" : path ? "Copy path" : it.kind === "plan" ? "Copy plan" : "Copy";
     out.push({ type: "item", value: "copy-item", label, icon: <IconCopy size={I} />, onSelect: () => copyText(text, label.replace(/^Copy /, "the ").replace(/^Copy$/, "the text")) });
   }
-  if (quote) out.push({ type: "item", value: "quote", label: "Quote in reply", icon: <IconQuote size={I} />, onSelect: () => askClaudeAbout(text) });
-  if (it.kind === "user" && !readOnly) out.push({ type: "item", value: "again", label: "Edit as a new message", onSelect: () => (useAgent.getState().setOpen(true), useAgent.getState().insertText(it.text)) });
+  if (quote) out.push({ type: "item", value: "quote", label: "Quote in reply", icon: <IconQuote size={I} />, onSelect: () => (at ? at.compose(quoted(text)) : askClaudeAbout(text)) });
+  if (it.kind === "user" && !readOnly) out.push({ type: "item", value: "again", label: "Edit as a new message", onSelect: () => (at ? at.compose(it.text) : (useAgent.getState().setOpen(true), useAgent.getState().insertText(it.text))) });
   return out;
 }
 
 /** The menu for a right-click at `target` in a conversation of `items`. */
-export function conversationMenu(target: EventTarget | null, items: AgentItem[], readOnly: boolean): MenuEntry[] {
+export function conversationMenu(target: EventTarget | null, items: AgentItem[], readOnly: boolean, at?: ChatPlace): MenuEntry[] {
   const el = (target as HTMLElement | null)?.closest?.<HTMLElement>("[data-item]");
   const it = el ? items[Number(el.dataset.item)] : undefined;
   return groups(
     selectionGroup(selectedTextAt(target)),
-    it ? itemEntries(it, readOnly) : [],
+    it ? itemEntries(it, readOnly, at) : [],
     items.length ? [{ type: "item", value: "copy-all", label: "Copy conversation", onSelect: () => copyText(conversationText(items), "the conversation") }] : [],
   );
 }
@@ -185,7 +187,7 @@ export function backgroundMenu(tasks: readonly string[], stop: () => void): Menu
 }
 
 /** A message waiting in the queue: Send now · In a new worktree · Edit · Copy · Remove. */
-export function queuedMenu(q: QueuedMessage): MenuEntry[] {
+export function queuedMenu(q: QueuedMessage, at?: ChatPlace): MenuEntry[] {
   const a = useAgent.getState();
   const untrusted = Object.values(useTrustWaits.getState()).some((w) => w?.id === q.id);
   return groups(
@@ -193,8 +195,9 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
       ...(untrusted
         ? [{ type: "item" as const, value: "trust", label: "Review trust", icon: <IconArrowUp size={I} />, onSelect: later(reviewTrust) }]
         : [
-      { type: "item", value: "send-now", label: "Send now", icon: <IconArrowUp size={I} />, onSelect: () => void a.sendQueuedNow(q.id) },
-      { type: "item", value: "worktree", label: "Do it in a new worktree", icon: <IconWorktree size={I} />, onSelect: () => void queuedToWorktree(q.id) },
+      { type: "item", value: "send-now", label: "Send now", icon: <IconArrowUp size={I} />, onSelect: () => void a.sendQueuedNow(q.id, at) },
+      // (it is made from the project on screen)
+      ...(at ? [] : [{ type: "item", value: "worktree", label: "Do it in a new worktree", icon: <IconWorktree size={I} />, onSelect: () => void queuedToWorktree(q.id) }]),
           ] as MenuEntry[]),
       {
         type: "item",
@@ -202,13 +205,13 @@ export function queuedMenu(q: QueuedMessage): MenuEntry[] {
         label: "Edit (back to the message box)",
         icon: <IconEdit size={I} />,
         onSelect: () => {
-          const text = a.unqueue(q.id, true);
-          if (text) a.insertText(text);
+          const text = a.unqueue(q.id, !at, at);
+          if (text) (at?.compose ?? a.insertText)(text);
         },
       },
     ],
     [{ type: "item", value: "copy", label: "Copy message", icon: <IconCopy size={I} />, onSelect: () => copyText(q.text, "the message") }],
-    [{ type: "item", value: "remove", label: "Remove from the queue", icon: <IconClose size={I} />, onSelect: () => void a.unqueue(q.id) }],
+    [{ type: "item", value: "remove", label: "Remove from the queue", icon: <IconClose size={I} />, onSelect: () => void a.unqueue(q.id, false, at) }],
   );
 }
 

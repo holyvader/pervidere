@@ -2,6 +2,7 @@ import { Box, Button, chakra, Flex, Text } from "@pervidere/design-system";
 import { IconPlan } from "@pervidere/design-system/icons";
 import { useState } from "react";
 import { type AgentItem, implementPlan, useAgent } from "../../lib/agent.ts";
+import { useChatAt } from "./chatAt.ts";
 import { type LinkOf, Markdown } from "./Markdown.tsx";
 
 
@@ -11,7 +12,10 @@ import { type LinkOf, Markdown } from "./Markdown.tsx";
  * fold to three lines with "Show plan". ⌘Enter on the focused card implements it.
  */
 export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { kind: "plan" }>; active: boolean; linkOf?: LinkOf }) {
-  const running = useAgent((s) => s.running);
+  // the latest plan has its buttons only once its turn ended; the panel's box may still be starting another
+  const at = useChatAt();
+  const running = useAgent((s) => s.running) && !at;
+  const implement = (mode?: "default") => implementPlan(mode, at);
   const [open, setOpen] = useState(false);
   const folded = !active && !open;
   return (
@@ -28,7 +32,7 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
       onKeyDown={(e) => {
         if (active && (e.metaKey || e.ctrlKey) && e.key === "Enter") {
           e.preventDefault();
-          implementPlan();
+          implement();
         }
       }}
     >
@@ -53,13 +57,15 @@ export function PlanCard({ item, active, linkOf }: { item: Extract<AgentItem, { 
       )}
       {active && (
         <Flex gap="2" mt="2.5" justify="flex-end">
-          <Button size="xs" variant="outline" disabled={running} onClick={() => useAgent.getState().revise()}>
-            Revise
-          </Button>
-          <Button size="xs" variant="outline" disabled={running} title="Implement in Ask before edits: you approve each edit and command" onClick={() => implementPlan("default")}>
+          {!at && (
+            <Button size="xs" variant="outline" disabled={running} onClick={() => useAgent.getState().revise()}>
+              Revise
+            </Button>
+          )}
+          <Button size="xs" variant="outline" disabled={running} title="Implement in Ask before edits: you approve each edit and command" onClick={() => implement("default")}>
             Implement with approvals
           </Button>
-          <Button size="xs" colorPalette="accent" disabled={running} title="Implement in Accept edits: project edits go ahead" onClick={() => implementPlan()}>
+          <Button size="xs" colorPalette="accent" disabled={running} title="Implement in Accept edits: project edits go ahead" onClick={() => implement()}>
             Implement
           </Button>
         </Flex>

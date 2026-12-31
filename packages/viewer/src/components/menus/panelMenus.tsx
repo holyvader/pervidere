@@ -20,13 +20,12 @@ export const revertWords = (ticked: number, all: number) =>
     : { some: false, label: "Revert all", title: "Put every listed file back as committed (new ones deleted; one backup commit is kept)" };
 
 /** What the zoom box's right-click has: its buttons, with their words. */
-export const zoomMenu = (o: { zoom: (by: 1 | -1) => void; reset: () => void; fit: () => void; minimap: boolean; setMinimap: (on: boolean) => void }): MenuEntry[] => [
+export const zoomMenu = (o: { zoom: (by: 1 | -1) => void; reset: () => void; fit: () => void; minimap?: boolean; /** Where there is one. */ setMinimap?: (on: boolean) => void }): MenuEntry[] => [
   { type: "item", value: "zoom-in", label: "Zoom in", icon: <IconPlus size={14} />, onSelect: () => o.zoom(1) },
   { type: "item", value: "zoom-out", label: "Zoom out", icon: <IconMinus size={14} />, onSelect: () => o.zoom(-1) },
   { type: "item", value: "zoom-100", label: "Zoom to 100%", onSelect: o.reset },
   { type: "item", value: "fit", label: "Fit everything", icon: <IconFit size={14} />, onSelect: o.fit },
-  { type: "separator" },
-  { type: "item", value: "minimap", label: o.minimap ? "Hide the minimap" : "Show the minimap", icon: <IconMinimap size={14} />, onSelect: () => o.setMinimap(!o.minimap) },
+  ...(o.setMinimap ? [{ type: "separator" as const }, { type: "item" as const, value: "minimap", label: o.minimap ? "Hide the minimap" : "Show the minimap", icon: <IconMinimap size={14} />, onSelect: () => o.setMinimap!(!o.minimap) }] : []),
 ];
 
 export type Outline = "changed" | "all" | "none";

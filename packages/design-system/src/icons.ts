@@ -68,6 +68,7 @@ export {
   Trash2 as IconTrash,
   Upload as IconUpload,
   LayoutGrid as IconLayout,
+  LayoutDashboard as IconOverview,
   History as IconHistory,
   Crosshair as IconFocus,
   LocateFixed as IconLocate,

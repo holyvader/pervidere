@@ -100,7 +100,7 @@ test("LOOK-R41 a right-click menu and its submenus are over tooltips, and a card
 
 test("LOOK-R27 every tree and list of changed files gives the name its change's colour", () => {
   expect(FILE_TONE).toEqual({ modified: "changed", added: "added", untracked: "added", deleted: "removed", renamed: "changed" });
-  for (const file of ["picker/ElementTree.tsx", "git/ChangesView.tsx", "git/ChangesModal.tsx", "git/CommitDialog.tsx", "git/ChangesCode.tsx"])
+  for (const file of ["picker/ElementTree.tsx", "git/ChangesView.tsx", "git/ChangesModal.tsx", "git/CommitDialog.tsx", "git/ChangesCode.tsx", "overview/OverviewChanges.tsx"])
     expect(sources.find((s) => s.file.endsWith(`components/${file}`))!.text, file).toMatch(/pv-(?:tree__name|allch__file-name)" data-change=\{/);
   const css = sources.find((s) => s.file.endsWith("picker/picker.css"))!.text;
   for (const c of ["added", "changed", "removed"]) expect(css).toContain(`.pv-tree__name[data-change="${c}"] { color: var(--chakra-colors-diff-${c}-fg);`);

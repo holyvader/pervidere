@@ -13,7 +13,7 @@ const byId = (t: TemplateItem[], id: string) => [...walk(t)].find((i) => i.id ==
 const labels = (items: TemplateItem[]) => items.map((i) => (i.type === "separator" ? "|" : (i.label ?? i.role)));
 
 /** A page state (as lib/appMenu.ts sends it), sanitised as main does. */
-function state(commands: Record<string, { enabled?: boolean; checked?: boolean; keys?: string; label?: string }>, lists: Record<string, { id: string; label: string; checked?: boolean }[]> = {}, version = 1): SanitizedMenuState {
+function state(commands: Record<string, { enabled?: boolean; checked?: boolean; keys?: string; label?: string }>, lists: Record<string, { id: string; label: string; checked?: boolean; keys?: string }[]> = {}, version = 1): SanitizedMenuState {
   const all = Object.fromEntries(COMMAND_IDS.map((id) => [id, { enabled: false }]));
   const s = sanitizeState(JSON.stringify({ v: 1, version, commands: { ...all, ...commands }, lists }));
   if (!s) throw new Error("state refused");
@@ -30,7 +30,7 @@ function moments(keymap: "vscode" | "jetbrains") {
   const k = (vscode: string, jetbrains: string) => (keymap === "vscode" ? vscode : jetbrains);
   const keys: Record<string, string> = {
     "app.settings": "⌘,", palette: "⇧⌘P", "view.code": "⌘1", "view.tree": "⌘2", "view.calls": "⌘3", "view.diagram": "⌘4", "view.preview": "⌘5",
-    "side.explorer": "⇧⌘E", "side.changes": "⌃⇧G", "side.toggle": "⌘B", "details.toggle": "⌥⌘B", "panel.toggle": "⌘J", "git.log": "⌘9", claude: "⌃⌘I",
+    "side.toggle": "⌘B", "details.toggle": "⌥⌘B", "panel.toggle": "⌘J", "git.log": "⌘9",
     "coverage.toggle": "⌃⇧L", "code.split": "⌘\\", "file.switchProject": "⌘O", "file.save": "⌘S", "code.reopen": "⇧⌘T", "edit.find": "⌘F", "side.search": "⇧⌘F",
     "edit.format": k("⌥⇧F", "⌥⌘L"), "edit.rename": k("F2", "⇧F6"), "go.back": "⌘[", "go.forward": "⌘]", "go.file": "⌘P", "go.symbolInFile": "⇧⌘O", "go.symbol": "⌘T", "go.line": "⌃G",
     "go.declaration": k("F12", "⌘B"), "go.typeDefinition": "⇧⌘B", "go.implementation": k("⌘F12", "⌥⌘B"), "go.usages": k("⇧F12", "⌥F7"), "go.callHierarchy": k("⌥⇧H", "⌃⌥H"),
@@ -39,7 +39,7 @@ function moments(keymap: "vscode" | "jetbrains") {
   const withKeys = (enabled: (id: string) => boolean) => Object.fromEntries(Object.keys(keys).map((id) => [id, { enabled: enabled(id), keys: keys[id] }]));
   const codeIds = new Set(["file.save", "edit.format", "edit.rename", "go.declaration", "go.typeDefinition", "go.implementation", "go.usages", "go.callHierarchy", "code.split", "code.reopen", "file.closeTab"]);
   return {
-    none: state(withKeys((id) => ["app.settings", "claude", "file.switchProject"].includes(id))),
+    none: state(withKeys((id) => ["app.settings", "file.switchProject"].includes(id))),
     code: state({ ...withKeys(() => true), "file.closeTab": { enabled: true } }),
     diagram: state(withKeys((id) => !codeIds.has(id))),
   };
@@ -47,10 +47,10 @@ function moments(keymap: "vscode" | "jetbrains") {
 
 describe("F0 the skeleton", () => {
   test("F0.2 menus in order: darwin, from source, other platforms", () => {
-    expect(tops(buildTemplate(null, DARWIN))).toEqual(["Pervidere", "File", "Edit", "View", "Go", "Run", "Git", "Window", "Help"]);
-    expect(tops(buildTemplate(null, { ...DARWIN, isPackaged: false }))).toEqual(["Pervidere", "File", "Edit", "View", "Go", "Run", "Git", "Develop", "Window", "Help"]);
+    expect(tops(buildTemplate(null, DARWIN))).toEqual(["Pervidere", "File", "Edit", "View", "Panels", "Go", "Run", "Git", "Window", "Help"]);
+    expect(tops(buildTemplate(null, { ...DARWIN, isPackaged: false }))).toEqual(["Pervidere", "File", "Edit", "View", "Panels", "Go", "Run", "Git", "Develop", "Window", "Help"]);
     const linux = buildTemplate(null, LINUX);
-    expect(tops(linux)).toEqual(["File", "Edit", "View", "Go", "Run", "Git", "Window", "Help"]);
+    expect(tops(linux)).toEqual(["File", "Edit", "View", "Panels", "Go", "Run", "Git", "Window", "Help"]);
     expect(labels(sub(linux, "File"))).toContain("Settings…");
     expect(labels(sub(linux, "File"))).toContain("Manage Plugins…");
     expect(sub(linux, "Help").some((i) => i.role === "about")).toBe(true);
@@ -277,6 +277,26 @@ describe("F4 lists", () => {
     expect(byId(full, "sub:scripts")!.submenu!.map((i) => [i.id, i.type, i.checked])).toEqual([["scripts:dev", "checkbox", true]]);
     expect(byId(full, "sub:running")!.submenu!.map((i) => i.command)).toEqual(["running:dev"]);
     expect(byId(full, "sub:recent")!.submenu!.map((i) => i.command)).toEqual(["recent:/x"]);
+  });
+});
+
+describe("the Panels menu", () => {
+  const PANELS = { views: [{ id: "project", label: "Explorer", checked: true, keys: "⇧⌘E" }, { id: "details", label: "Details", checked: false }], spaces: [{ id: "overview", label: "Overview", checked: false }] };
+  test("IDE-221 the containers, the panels and full views the page lists, the bottom tabs, each with its mark", () => {
+    const t = buildTemplate(state({ "side.toggle": { enabled: true, checked: true } }, PANELS), DARWIN);
+    expect(labels(sub(t, "Panels"))).toEqual(["Side Panel", "Right Sidebar (Details · Claude)", "Bottom Panel", "|", "Explorer", "Details", "|", "Overview", "|", "Problems", "Usages", "Scripts", "Terminal", "|", "New Terminal"]);
+    expect(byId(t, "views:project")).toMatchObject({ type: "checkbox", checked: true, command: "views:project", accelerator: "Command+Shift+E" });
+    expect(byId(t, "spaces:overview")).toMatchObject({ type: "checkbox", checked: false, enabled: true });
+    // its key stays the page's own
+    expect(isAppKey({ type: "keyDown", code: "KeyE", key: "e", meta: true, control: false, alt: false, shift: true }, t)).toBe(true);
+    const flows = { spaces: [{ id: "flows", label: "Agents & flows" }] };
+    expect([DARWIN, LINUX].map((p) => byId(buildTemplate(state({}, flows), p), "spaces:flows")!.label)).toEqual(["Agents & flows", "Agents && flows"]);
+    // before the page said what there is: no empty groups
+    expect(labels(sub(buildTemplate(null, DARWIN), "Panels")).filter((x, i, a) => x === "|" && a[i + 1] === "|")).toEqual([]);
+  });
+  test("IDE-221 showing a panel is a new mark on the live menu, not a new menu", () => {
+    const shown = { ...PANELS, views: [{ ...PANELS.views[0]!, checked: false }, { ...PANELS.views[1]!, checked: true }] };
+    expect(diffTemplates(buildTemplate(state({}, PANELS), DARWIN), buildTemplate(state({}, shown), DARWIN))).toEqual({ rebuild: false, patches: [{ id: "views:project", checked: false }, { id: "views:details", checked: true }] });
   });
 });
 

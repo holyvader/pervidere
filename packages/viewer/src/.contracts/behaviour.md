@@ -300,3 +300,17 @@ IDE-214 what flows told you is kept behind the bell in the status bar, newest fi
   tags: flows
 IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
   tags: panels, menus
+IDE-215 Overview, a full view, is a map of every checkout the Projects list knows: a ticket is a frame round the projects it is checked out in, one without a ticket is a card of its own in no group, and a card says its branch, what changed, its request, what runs there and what its assistant does
+  tags: projects
+IDE-216 a click on a card of the Overview shows what changed there beside the map, and on a ticket what changed in each of its projects, without opening any: a worktree's since its branch started, commits included, a main checkout's since its last commit, and it says which
+  tags: projects, git
+IDE-217 the Chat beside the Overview's map is the project's own chat, whichever project is open: a message sent there runs in that project with its own mode, assistant and queue, and the open project's chat stays as it was
+  tags: projects, assistants
+IDE-218 a ticket's Chat in the Overview lists its projects' chats, and one message goes to each project picked under To, as a message of its own in each
+  tags: projects, assistants
+IDE-219 the Overview's right-click menus are about what was clicked, a card, a ticket, the map, a file or a chat; what a ticket's menu does to several projects at once and can't be taken back, Commit and Remove worktrees, asks first with the projects to pick from, and a worktree with changes that aren't committed is kept until it is ticked again
+  tags: projects, menus, git
+IDE-220 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
+  tags: projects
+IDE-221 the desktop app's menu bar has a Panels menu: the side, right and bottom panels, every view and full view that has an icon, a plugin's and your own included, and the bottom panel's Problems, Usages, Scripts and Terminal, each checked while it is on screen; a click shows it where it lives, or hides it as its icon does
+  tags: panels, menus

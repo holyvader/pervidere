@@ -177,7 +177,8 @@ function setActive(root: string, thread: string) {
   syncShown();
 }
 
-function markSeen(root: string, thread: string) {
+/** A finished chat was looked at. */
+export function markSeen(root: string, thread: string) {
   if (useThreads.getState().byProject[root]?.unseen[thread]) patchProject(root, (p) => ({ unseen: { ...p.unseen, [thread]: false } }));
 }
 /** A turn ended: "done, not seen yet" unless its conversation is on screen in the open panel. */
@@ -230,15 +231,16 @@ export async function loadThreads(dir: string): Promise<void> {
   }
 }
 
-/** Creates a thread (POST /api/threads), another chat in the project's own folder, and shows it. */
-export async function createThread(title: string): Promise<ThreadRecord> {
-  const key = screenKey();
+/** Creates a thread (POST /api/threads), another chat in the project's own folder, and shows it. `root`: in that project, whatever is on screen. */
+export async function createThread(title: string, root?: string): Promise<ThreadRecord> {
+  const key = root ? { root } : screenKey();
   if (!key) throw new Error("Open a project first");
   const res = await fetch("/api/threads", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ path: key.root, title, isolated: false }) });
   const data = (await res.json()) as ThreadRecord & { error?: string };
   if (!res.ok || data.error) throw new Error(data.error ?? `Couldn't create the thread (${res.status})`);
   patchProject(key.root, (p) => ({ list: [...p.list, data] }));
-  selectThread(data.id);
+  if (!root || screenKey()?.root === root) selectThread(data.id);
+  else setActive(root, data.id);
   return data;
 }
 

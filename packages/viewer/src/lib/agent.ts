@@ -95,6 +95,8 @@ export const threadHooks = {
   cwdOf: (root: string, _thread: string): string => root,
   /** AI settings for a turn (lib/aiSettings.ts). */
   settings: (_root: string): { model?: string; effort?: string; instructions?: string } => ({}),
+  /** The mode a project's messages start in, by its AI settings. */
+  mode: (_root: string): AgentMode | undefined => undefined,
 };
 /** A chat in its assistant's own program (lib/chatTerminal.ts fills these in): the app sends nothing into its conversation then. */
 export const chatTerminalHooks = {
@@ -446,6 +448,8 @@ export interface QueuedMessage {
   files?: AgentFile[];
   /** What was attached or pointed at when it was written (not when it's sent). */
   refs?: AgentRef[];
+  /** The mode it was written with, outside the panel (`sendTo`); else the composer's when it's sent. */
+  mode?: AgentMode;
 }
 
 /** A conversation with nothing in it. Every field is listed (undefined too): zustand merges a `set`, so a field left out would keep the last conversation's value. */
@@ -635,7 +639,24 @@ export function drainQueue(key: { root: string; thread: string }, stopped = fals
   threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, next.id) }));
   const shown = threadHooks.key();
   const onScreen = shown?.root === key.root && shown.thread === key.thread;
-  void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), files: next.files ?? [], refs: next.refs ?? [] });
+  void useAgent.getState().send(next.text, { ...(onScreen ? {} : { target: key }), files: next.files ?? [], refs: next.refs ?? [], ...(next.mode ? { mode: next.mode } : {}) });
+}
+
+/**
+ * A message to a chat that may not be the one on screen, nor of its project (the Overview): sent, or put in
+ * that chat's queue while it works or another chat works in its folder.
+ */
+export async function sendTo(key: { root: string; thread: string }, text: string, o: { mode?: AgentMode; engine?: AgentEngine } = {}): Promise<void> {
+  await ensureHistory(key.root, key.thread);
+  const { engine, mode } = o;
+  if (engine) threadHooks.update(key.root, key.thread, () => ({ pick: engine }));
+  const looping = loopHere(useAgent.getState(), key);
+  if (looping || turnRunning(key.root, key.thread) || folderHolder(key)) {
+    useAgent.getState().enqueue(text, undefined, undefined, key, mode);
+    if (!looping) drainQueue(key);
+    return;
+  }
+  await useAgent.getState().send(text, { target: key, files: [], refs: [], ...(mode ? { mode } : {}) });
 }
 
 /**
@@ -730,7 +751,8 @@ export function modeMismatch(asked: AgentMode, reported: string | undefined): st
 export const IMPLEMENT_PROMPT = "Implement the approved plan.";
 
 /** Implement: Mode becomes Accept edits (or Ask before edits), and the plan's session is asked to carry it out. */
-export function implementPlan(mode: AgentMode = "edit") {
+export function implementPlan(mode: AgentMode = "edit", at?: { root: string; thread: string }) {
+  if (at) return void sendTo(at, IMPLEMENT_PROMPT, { mode });
   const a = useAgent.getState();
   if (a.running) return;
   a.setMode(mode);
@@ -841,13 +863,13 @@ export interface AgentState extends Conversation {
   /** `always`: don't ask again (where the question offers it); `message`: the answers, or what to do instead. */
   answer: (id: string, allow: boolean, always?: boolean, message?: string) => Promise<void>;
   /** Puts a message in the thread's queue (Claude is working): it's sent when the turn ends. */
-  enqueue: (text: string, files?: AgentFile[], refs?: AgentRef[]) => void;
+  enqueue: (text: string, files?: AgentFile[], refs?: AgentRef[], at?: { root: string; thread: string }, mode?: AgentMode) => void;
   /** What goes with the message being sent, as the box shows it: what's attached (then no more), and what's pointed at when that is included (lib/pointed.ts). */
   takeRefs: () => AgentRef[];
   /** Takes a message out of the queue (and returns its text; with `restoreFiles` its files and elements go back to the composer: Edit). */
-  unqueue: (id: string, restoreFiles?: boolean) => string | undefined;
+  unqueue: (id: string, restoreFiles?: boolean, at?: { root: string; thread: string }) => string | undefined;
   /** Sends a queued message now: the turn going on stops, and this one goes first. */
-  sendQueuedNow: (id: string) => Promise<void>;
+  sendQueuedNow: (id: string, at?: { root: string; thread: string }) => Promise<void>;
   /** A new conversation (not while a turn runs). */
   reset: () => void;
   /** Diagram elements attached to the next message ("Ask Claude about this"). */
@@ -1111,7 +1133,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (turnRunning(key.root, key.thread)) return stopped;
     // another chat works in this folder: the message waits for it (what a review or a flow sends says it's busy instead)
     if (Object.keys(over).every((k) => k === "refs" || k === "files") && !loopHere(get(), key) && folderHolder(key)) {
-      get().enqueue(text, over.files ?? get().files, over.refs ?? get().refs);
+      get().enqueue(text, over.files ?? get().files, over.refs ?? get().refs, key);
       set({ ...(over.refs ? {} : { refs: [] }), ...(over.files ? {} : { files: [] }) });
       held.add(tk);
       return stopped;
@@ -1139,17 +1161,19 @@ export const useAgent = create<AgentState>((set, get) => ({
     // (a flow's steps leave what's attached meanwhile for the next message)
     const refs = alone ? [] : (over.refs ?? (over.target ? [] : get().refs));
     const files = over.files ?? (onScreen && !alone ? get().files : []);
-    const mode = modeFor(over.mode ?? get().mode, engine);
+    // another project's chat: the message box on screen says nothing about it, its own settings do
+    const elsewhere = !!shownFirst && shownFirst.root !== key.root;
+    const mode = modeFor(over.mode ?? (elsewhere ? threadHooks.mode(key.root) : undefined) ?? get().mode, engine);
     const isClaude = engine === "claude";
-    const agent = sendableAgent(over.agent ?? (get().agentName || undefined));
+    const agent = sendableAgent(over.agent ?? ((!elsewhere && get().agentName) || undefined));
     // another assistant can't go on in this one's session: it starts its own
     const before = cur();
     const switched = !!before.sessionId && (before.engine ?? "claude") !== engine;
     const resume = over.resume === null ? undefined : (over.resume ?? (switched ? undefined : before.sessionId));
     // AI settings (user < project < the thread's composer: lib/aiSettings.ts)
     const ai = threadHooks.settings(key.root);
-    const model = over.model ?? (isClaude ? get().modelChoice || ai.model || undefined : ownModel(engine));
-    const skillsOff = sendableSkillsOff(get().skillsOff).filter((n) => n !== over.skill);
+    const model = over.model ?? (isClaude ? (!elsewhere && get().modelChoice) || ai.model || undefined : ownModel(engine));
+    const skillsOff = sendableSkillsOff(elsewhere ? skillsOffFor(key.root) : get().skillsOff).filter((n) => n !== over.skill);
     if (onScreen && !alone) set({ ...(over.refs || over.target ? {} : { refs: [] }), revising: false, ...(over.files ? {} : { files: [] }) });
     apply((s) => ({ running: true, answered: undefined, background: undefined, suggestion: undefined, activeFile: undefined, engine, pick: undefined, ...(switched ? { sessionId: undefined } : {}), items: [...s.items, ...(switched ? [{ kind: "note" as const, text: `${nameOf(engine)} goes on from here. It hasn't seen the messages above.` }] : []), { kind: "user", text, at: Date.now(), ...(refs.length ? { refs } : {}), ...(agent ? { agent } : {}), ...(files.length ? { files: files.map(keptFile) } : {}) }] }));
     let outcome: TurnOutcome = { ok: false, stopped: false };
@@ -1244,14 +1268,12 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (refs.length) set({ refs: [] });
     return [...refs, ...pointed];
   },
-  enqueue: (text, files, refs) => {
+  enqueue: (text, files, refs, key = threadHooks.key(), mode) => {
     const t = text.trim();
-    const key = threadHooks.key();
     if ((!t && !files?.length) || !key) return;
-    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t, ...(files?.length ? { files } : {}), ...(refs?.length ? { refs } : {}) }] }));
+    threadHooks.update(key.root, key.thread, (s) => ({ queue: [...(s.queue ?? []), { id: newId(), text: t, ...(files?.length ? { files } : {}), ...(refs?.length ? { refs } : {}), ...(mode ? { mode } : {}) }] }));
   },
-  unqueue: (id, restoreFiles) => {
-    const key = threadHooks.key();
+  unqueue: (id, restoreFiles, key = threadHooks.key()) => {
     if (!key) return undefined;
     const found = threadHooks.get(key.root, key.thread).queue?.find((q) => q.id === id);
     threadHooks.update(key.root, key.thread, (s) => ({ queue: dropQueued(s.queue, id) }));
@@ -1260,8 +1282,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (restoreFiles && found?.refs) set((s) => ({ refs: [...s.refs, ...found.refs!.filter((r) => !r.open && !s.refs.some((x) => x.id === r.id))] }));
     return found?.text;
   },
-  sendQueuedNow: async (id) => {
-    const key = threadHooks.key();
+  sendQueuedNow: async (id, key = threadHooks.key()) => {
     if (!key) return;
     const c = threadHooks.get(key.root, key.thread);
     const q = c.queue?.find((m) => m.id === id);

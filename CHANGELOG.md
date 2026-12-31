@@ -11,6 +11,15 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.187
+- New: Overview, a map of all your projects by ticket (#308)
+  A ticket is a frame round its projects, with what runs, who works and what waits for you on each card. A project without a ticket is a card of its own.
+  Click a card for its changes and its chat, a ticket for those of all its projects, without leaving the project you have open.
+  Right-click a card, a ticket or the map for the rest, such as one commit message for every project of a ticket.
+- New: A Panels menu in the Mac's menu bar shows and hides every panel (#308)
+  Side, right and bottom panels, each view and full view, panels from plugins and your own; what is on screen has a check mark.
+  Explorer, Changes, Claude, Scripts, Terminal and the like moved there from View.
+
 ## 0.8.186
 - New: Flows can send you a notification (#307)
   In a flow: Do › Send notification, with your message and its kind. It shows in every view, opens the run, and never holds the flow up.

@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { detailsShown, spaceHooks, type SpaceView, useExplorer, type TreeView } from "../store.ts";
+import { detailsShown, isWideSpace, spaceHooks, type SpaceView, useExplorer, type TreeView } from "../store.ts";
 import { agentHooks, aiName, useAgent } from "./agent.ts";
 import { useAssistants } from "./assistants.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
@@ -99,7 +99,7 @@ export function leftTop(): ViewId | undefined {
   const space = spaceList();
   if (space?.place === "left") return space.id;
   const here = topViewsOf("left");
-  // (the Git workspace takes the panel's room: the view it came from stays mounted, folded)
+  // (a view with no list, Overview or Git, takes the panel's room: the view it came from stays mounted, folded)
   const view = pluginSpace && treeView === pluginSpace.view ? pluginSpace.back.treeView : treeView;
   return here.some((v) => v.id === view) ? view : here[0]?.id;
 }
@@ -127,8 +127,8 @@ export function rightContent(): { split: [ViewId, ViewId] } | { view: ViewId } |
   return view ? { view } : undefined;
 }
 
-/** The left sidebar's side view on screen (the Git workspace keeps the one it came from, folded). */
-export const leftOpen = (ex = useExplorer.getState()) => ex.treeOpen && ex.treeView !== "git";
+/** The left sidebar's side view on screen (Overview and the Git workspace keep the one it came from, folded). */
+export const leftOpen = (ex = useExplorer.getState()) => ex.treeOpen && !isWideSpace(ex.treeView);
 
 /** Whether `id` is on screen now (its container unfolded and showing it). */
 export function isViewShown(id: ViewId): boolean {

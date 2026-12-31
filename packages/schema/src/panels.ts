@@ -300,6 +300,7 @@ export const PANEL_COMMANDS: readonly PanelCommand[] = [
   look("side.explorer", "View: Explorer"),
   look("side.search", "Search: Find in Files"),
   look("side.changes", "View: Changes"),
+  look("overview.show", "Overview: Show"),
   look("side.toggle", "View: Toggle Side Panel"),
   look("details.toggle", "View: Toggle the Right Sidebar"),
   look("panel.toggle", "View: Toggle Panel"),

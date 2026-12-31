@@ -1,7 +1,7 @@
 import { ActionIconButton, Box, Button, chakra, dur, Flex, Spinner, Text, textPx } from "@pervidere/design-system";
 import { IconAgent, IconAttachment, IconCheck, IconChevronRight, IconClose, IconPullRequest, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
-import { aiName, type AgentItem, folderHolder, type QueuedMessage, threadHooks, useAgent } from "../../lib/agent.ts";
+import { type AgentItem, folderHolder, type QueuedMessage, threadHooks, turnRunning, useAgent } from "../../lib/agent.ts";
 import { queuedToWorktree, useTrustWaits } from "../../lib/chatWorktree.ts";
 import { reviewTrust } from "../../lib/workspaceTrust.ts";
 import { useThreads } from "../../lib/threads.ts";
@@ -15,7 +15,9 @@ import { useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { chatLinkMenu } from "./chatLinkMenu.tsx";
 import { FileIcon } from "../views/HitCode.tsx";
+import { useChatAt, useChatName } from "./chatAt.ts";
 import { FitPath } from "./FitPath.tsx";
+import { copyText } from "../menus/menuParts.ts";
 import { activityMenu, fileBadgeMenu, filesCardMenu, folderMenu, openTurnFile, queuedMenu, backgroundMenu } from "./conversationMenu.tsx";
 
 /*
@@ -28,11 +30,12 @@ const FOCUS = { outline: "1.5px solid var(--chakra-colors-selection-solid)", out
 
 /** One of the assistant's entries: plain on the panel, as wide as it (LOOK-R35: only what you write is in a bubble). */
 export function ClaudeRow({ first, index, children }: { first: boolean; index?: number; children: ReactNode }) {
+  const ai = useChatName();
   return (
     <Flex align="flex-start" mt={first ? "5" : "2.5"} _first={{ mt: 0 }} data-item={index} minW="0">
       {first && (
         <chakra.span srOnly>
-          {aiName()}
+          {ai}
         </chakra.span>
       )}
       <Flex direction="column" align="flex-start" gap="2.5" flex="1" minW="0">
@@ -121,8 +124,9 @@ const LETTER_WORD = { A: "Added", M: "Modified", D: "Deleted", R: "Renamed" } as
 
 /** A changed file of its turn, a line: icon, name in its change's colour (`dir`: and its folder), lines added and removed; a click opens it. */
 function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
+  const at = useChatAt();
   // what git counts now: nothing once it is committed
-  const lines = useGitStatus((s) => s.status?.files.find((g) => g.path === f.path));
+  const lines = useGitStatus((s) => (at ? undefined : s.status?.files.find((g) => g.path === f.path)));
   const name = f.path.split("/").pop() ?? f.path;
   const folder = f.path.slice(0, -name.length - 1);
   const gone = f.status === "D";
@@ -146,8 +150,21 @@ function FileRow({ f, dir }: { f: TurnFile; dir?: boolean }) {
       aria-label={`${LETTER_WORD[f.status]} ${f.path}`}
       _hover={gone ? undefined : { bg: "bg.muted" }}
       _focusVisible={{ ...FOCUS, outlineOffset: "-1.5px" }}
-      onClick={() => openTurnFile(f)}
-      onContextMenu={(e) => openMenu(e, () => fileBadgeMenu(f), name)}
+      onClick={() => (at ? at.showFile(f.path) : openTurnFile(f))}
+      onContextMenu={(e) =>
+        openMenu(
+          e,
+          () =>
+            at
+              ? [
+                  { type: "item", value: "show", label: "Show the change", onSelect: () => at.showFile(f.path) },
+                  { type: "separator" },
+                  { type: "item", value: "copy-path", label: "Copy path", onSelect: () => copyText(f.path, "the path") },
+                ]
+              : fileBadgeMenu(f),
+          name,
+        )
+      }
     >
       <FileIcon file={f.path} />
       <Text as="span" truncate minW="0" flexShrink={dir ? 0 : 1} maxW="full" color={`diff.${KIND[f.status]}.fg`} textDecoration={gone ? "line-through" : undefined}>
@@ -181,10 +198,11 @@ function FilesCard({ files, readOnly }: { files: TurnFile[]; readOnly?: boolean 
   const [folds, setFolds] = useState<Record<string, boolean>>({});
   const folders = useMemo(() => (files.length > LISTED ? filesByFolder(files) : undefined), [files]);
   // Review shows the working tree's changes: only while one of these files is still among them (not once committed)
+  const at = useChatAt();
   const pending = useGitStatus((s) => !!s.status?.files.some((g) => files.some((f) => f.path === g.path)));
   const title = `${files.length} ${files.length === 1 ? "file" : "files"} changed`;
   const toggle = () => setOpen((o) => !o);
-  const review = pending && !readOnly ? openAllChanges : undefined;
+  const review = pending && !readOnly && !at ? openAllChanges : undefined;
   return (
     <Box w="full" role="group" aria-label={title} data-fades-in="">
       <Flex align="center" gap="2" onContextMenu={(e) => openMenu(e, () => filesCardMenu(files, open, toggle, review), title)}>
@@ -277,7 +295,8 @@ const clock = (at: number) => new Date(at).toLocaleTimeString([], { hour: "2-dig
 
 /** A turn's end: the files it changed as a card, then how it ended, as a quiet line. */
 export function TurnEnd({ entry, readOnly }: { entry: Extract<ConversationEntry, { type: "files" }>; readOnly?: boolean }) {
-  const diff = useExplorer((s) => s.snapshot?.diff);
+  const away = !!useChatAt();
+  const diff = useExplorer((s) => (away ? undefined : s.snapshot?.diff));
   const files = useMemo(() => turnFiles(entry.paths, diff), [entry.paths, diff]);
   const end = entry.end?.item;
   const failed = end && !end.ok && !end.stopped;
@@ -311,15 +330,17 @@ export function TurnEnd({ entry, readOnly }: { entry: Extract<ConversationEntry,
 
 /** Claude has answered, and something it started still runs: what, and a way to stop it. Not a spinner: Claude isn't working. */
 export function BackgroundLine({ tasks }: { tasks: readonly string[] }) {
-  const stop = () => void useAgent.getState().stop();
+  const at = useChatAt();
+  const ai = useChatName();
+  const stop = () => void useAgent.getState().stop(at);
   const what = tasks.length > 1 ? `${tasks[0]} and ${tasks.length - 1} more` : tasks[0];
   return (
-    <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize="body" role="status" tabIndex={0} data-menu="" data-background="" _focusVisible={FOCUS} title={`${tasks.join("\n")}\n\n${aiName()} goes on by itself when this ends. Your next message stops it.`} onContextMenu={(e) => openMenu(e, () => backgroundMenu(tasks, stop), "In the background")}>
+    <Flex align="center" gap="2" minH="30px" px="1" maxW="full" color="fg.subtle" fontSize="body" role="status" tabIndex={0} data-menu="" data-background="" _focusVisible={FOCUS} title={`${tasks.join("\n")}\n\n${ai} goes on by itself when this ends. Your next message stops it.`} onContextMenu={(e) => openMenu(e, () => backgroundMenu(tasks, stop), "In the background")}>
       <Box as="span" flexShrink={0} display="inline-flex">
         <IconScripts size={14} />
       </Box>
       <Text as="span" minW="0" lineClamp={3}>
-        {aiName()} has answered. Still running in the background: {what}
+        {ai} has answered. Still running in the background: {what}
       </Text>
       <Button size="xs" variant="ghost" h="26px" px="2" flexShrink={0} color="accent.fg" fontSize="body" onClick={stop}>
         Stop it
@@ -333,8 +354,11 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
   const { sendQueuedNow, unqueue } = useAgent.getState();
   // another chat of the folder works: this one's turn comes after it
   useThreads((s) => s.byProject);
-  const running = useAgent((s) => s.running);
-  const key = threadHooks.key();
+  const at = useChatAt();
+  const ai = useChatName();
+  const here = useAgent((s) => s.running);
+  const key = at ?? threadHooks.key();
+  const running = at ? turnRunning(at.root, at.thread) : here;
   const other = !running && key ? folderHolder(key) : undefined;
   const untrusted = useTrustWaits((s) => (key?.thread === "main" ? s[key.root]?.id : undefined));
   const byWhom = other && (useThreads.getState().byProject[other.root]?.list.find((t) => t.id === other.thread)?.title ?? "Main");
@@ -354,7 +378,7 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
           maxW="86%"
           rounded="l3"
           _focusVisible={FOCUS}
-          onContextMenu={(e) => openMenu(e, () => queuedMenu(q), "Queued message")}
+          onContextMenu={(e) => openMenu(e, () => queuedMenu(q, at), "Queued message")}
         >
           <Box className="pv-cut pv-cut--lg pv-cut--mirror" px="4" py="2.5" borderWidth="1.5px" borderStyle="dashed" borderColor="accent.solid" whiteSpace="pre-wrap" maxH="200px" overflowY="auto" css={{ overflowWrap: "anywhere" }}>
             {q.text}
@@ -371,11 +395,14 @@ export function QueueList({ queue }: { queue: QueuedMessage[] }) {
             )}
           </Box>
           <Flex align="center" gap="0.5" color="fg.subtle" fontSize="body">
-            {untrusted ? "Waits until you trust this worktree" : other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${aiName()} finishes`}
-            <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize="body" onClick={() => void (untrusted ? reviewTrust() : other ? queuedToWorktree(q.id) : sendQueuedNow(q.id))}>
-              {untrusted ? "Review trust" : other ? "Do it in a new worktree" : "Send now"}
-            </Button>
-            <ActionIconButton label="Remove from the queue" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => void unqueue(q.id)} />
+            {untrusted ? "Waits until you trust this worktree" : other ? <Text truncate minW="0" title={`“${byWhom}” is working in this folder`}>Waits for “{byWhom}”</Text> : `Sends when ${ai} finishes`}
+            {/* (a new worktree is made from the project on screen) */}
+            {!(at && other) && (
+              <Button size="xs" variant="ghost" h="28px" px="2" flexShrink={0} color="accent.fg" fontSize="body" onClick={() => void (untrusted ? reviewTrust() : other ? queuedToWorktree(q.id) : sendQueuedNow(q.id, at))}>
+                {untrusted ? "Review trust" : other ? "Do it in a new worktree" : "Send now"}
+              </Button>
+            )}
+            <ActionIconButton label="Remove from the queue" icon={<IconClose />} size="2xs" color="fg.subtle" onClick={() => void unqueue(q.id, false, at)} />
           </Flex>
         </Flex>
       ))}

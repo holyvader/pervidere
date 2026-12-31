@@ -1,0 +1,93 @@
+/*
+ * The Overview (OverviewWorkspace.tsx): a map of cards, and the side panel about the one picked. Plain
+ * HTML on the design-system token variables; the cards are as wide as lib/overview.ts lays them out.
+ */
+.pv-ov { flex: 1; min-height: 0; min-width: 0; display: flex; flex-direction: column; }
+.pv-ov__body { flex: 1; min-height: 0; display: flex; }
+.pv-ov__map { position: relative; flex: 1; min-width: 0; }
+.pv-ov__state { position: absolute; inset: 0; z-index: 1; display: grid; place-items: center; }
+.pv-ov .pv-filterfield { max-width: 420px; }
+.pv-ov__totals { display: flex; gap: 14px; margin-left: auto; white-space: nowrap; }
+.pv-ov__total { all: unset; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; border-radius: var(--chakra-radii-l1); }
+.pv-ov__total:hover, .pv-ov__total[aria-pressed="true"] { color: var(--chakra-colors-fg); text-decoration: underline; }
+.pv-ov__total:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
+
+/* one project: what it is, its branch and changes, then a line for each thing that goes on */
+.pv-ov__card { box-sizing: border-box; width: 100%; padding: 8px 12px 9px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 8px; background: var(--chakra-colors-bg-panel); color: var(--chakra-colors-fg); font-size: var(--pv-text-note); cursor: pointer; outline: none; }
+.react-flow__node-unit { width: 430px; }
+.pv-ov__card:hover { border-color: var(--chakra-colors-fg-subtle); }
+.pv-ov__card[data-picked], .pv-ov__ticket[data-picked] { border-color: var(--chakra-colors-selection-solid); box-shadow: 0 0 0 1px var(--chakra-colors-selection-solid); }
+.pv-ov__card:focus-visible { box-shadow: 0 0 0 2px var(--chakra-colors-selection-solid); }
+.pv-ov__card[data-busy] { opacity: 0.5; }
+.pv-ov__l1, .pv-ov__l2, .pv-ov__line { display: flex; align-items: center; gap: 7px; min-width: 0; white-space: nowrap; }
+.pv-ov__l1 { min-height: 20px; font-size: var(--pv-text-body); line-height: 20px; }
+.pv-ov__l2 { min-height: 18px; margin-top: 2px; line-height: 18px; color: var(--chakra-colors-fg-muted); }
+.pv-ov__kind { display: inline-flex; flex: none; color: var(--chakra-colors-fg-muted); }
+.pv-ov__name, .pv-ov__title { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 650; }
+.pv-ov__name { flex: 0 1 auto; }
+.pv-ov__hint { flex: 0 100 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.pv-ov__dim { color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); }
+.pv-ov__end { margin-left: auto; flex: none; display: inline-flex; }
+.pv-ov__branch { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-family: var(--chakra-fonts-mono); }
+.pv-ov__counts { flex: none; display: inline-flex; gap: 6px; font-variant-numeric: tabular-nums; }
+.pv-ov__add { color: var(--chakra-colors-diff-added-fg); }
+.pv-ov__del { color: var(--chakra-colors-diff-removed-fg); }
+.pv-ov__line { min-height: 24px; margin-top: 4px; line-height: 18px; }
+.pv-ov__line > :first-child { flex: none; }
+.pv-ov__what { flex: none; font-weight: 600; }
+.pv-ov__said { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--chakra-colors-fg-muted); }
+.pv-ov__line[data-tone="asks"] .pv-ov__what, .pv-ov__asks { color: var(--chakra-colors-diff-changed-fg); }
+.pv-ov__line[data-tone="runs"] :is(.pv-ov__what, .pv-link), .pv-ov__runs { color: var(--chakra-colors-project-running-fg); }
+
+/* a ticket: a frame round its projects */
+.pv-ov__ticket { box-sizing: border-box; width: 100%; display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--chakra-colors-border-emphasized); border-radius: 12px; background: var(--chakra-colors-bg-subtle); color: var(--chakra-colors-fg); font-size: var(--pv-text-note); }
+.pv-ov__thead { padding: 0 4px; border-radius: 6px; cursor: pointer; outline: none; }
+.pv-ov__thead:focus-visible { box-shadow: 0 0 0 2px var(--chakra-colors-selection-solid); }
+.pv-ov__fold { all: unset; flex: none; display: grid; place-items: center; width: 16px; height: 18px; margin-left: -3px; border-radius: 4px; color: var(--chakra-colors-fg-subtle); cursor: pointer; }
+.pv-ov__fold:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-ov__fold:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+
+/* the side panel */
+.pv-ov__side { height: 100%; min-height: 0; display: flex; flex-direction: column; font-size: var(--pv-text-body); }
+.pv-ov__side-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.pv-ov__facts { flex: none; padding: 8px 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-note); }
+.pv-ov__facts > .pv-ov__l2:first-child { margin-top: 0; }
+.pv-ov__pane { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.pv-ov__list { flex: 0 1 auto; max-height: 45%; min-height: 60px; overflow-y: auto; padding: 4px 6px 8px; }
+.pv-ov__list[data-alone] { flex: 1; max-height: none; }
+.pv-ov__folder { display: flex; align-items: center; gap: 8px; min-height: var(--pv-row-h); padding: 0 6px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+.pv-ov__folder-name { all: unset; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; color: var(--chakra-colors-fg); cursor: pointer; }
+.pv-ov__folder-name:hover { text-decoration: underline; }
+.pv-ov__folder-name:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
+.pv-ov__folder > :last-child:not(:first-child) { margin-left: auto; }
+.pv-ov__file { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 7px; width: 100%; min-height: var(--pv-row-h); padding: 0 6px; border-radius: 5px; white-space: nowrap; cursor: pointer; }
+.pv-ov__file:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-ov__file[aria-current="true"] { background: var(--chakra-colors-selection-row-bg); }
+.pv-ov__file:focus-visible { box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
+.pv-ov__file > .pv-tree__name { flex: 0 1 auto; min-width: 60px; overflow: hidden; text-overflow: ellipsis; }
+.pv-ov__dir { flex: 1 100 0; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); }
+.pv-ov__file .pv-ov__counts { font-size: var(--pv-text-note); }
+.pv-ov__letter { flex: none; width: 12px; text-align: center; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
+.pv-ov__note { padding: 10px 12px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.pv-ov__diff { flex: 1 1 55%; min-height: 0; display: flex; flex-direction: column; border-top: 1px solid var(--chakra-colors-border-muted); }
+.pv-ov__diff-head { flex: none; display: flex; align-items: center; gap: 8px; min-height: var(--pv-row-h); padding: 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); white-space: nowrap; }
+.pv-ov__diff > .pv-cdiff { flex: 1; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+
+/* its chats */
+.pv-ov__chatbar { flex: none; box-sizing: border-box; display: flex; align-items: stretch; height: var(--pv-bar-h); border-bottom: 1px solid var(--chakra-colors-border-muted); }
+.pv-ov__chatbar > .pv-tabstrip { flex: 1; min-width: 0; }
+.pv-ov__chatbar > :last-child:not(.pv-tabstrip) { align-self: center; margin: 0 6px; }
+.pv-ov__box { flex: none; padding: 8px 12px 12px; }
+.pv-ov__chats { flex: 1; min-height: 0; overflow-y: auto; padding: 6px; }
+.pv-ov__chatrow { all: unset; box-sizing: border-box; display: block; width: 100%; padding: 7px 8px; border-radius: 6px; cursor: pointer; }
+.pv-ov__chatrow:hover { background: var(--chakra-colors-bg-subtle); }
+.pv-ov__chatrow:focus-visible { box-shadow: inset 0 0 0 2px var(--chakra-colors-selection-solid); }
+.pv-ov__to { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 8px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+
+/* the dialogs about several projects at once */
+.pv-ov__rows { display: flex; flex-direction: column; gap: 6px; }
+.pv-ov__pickrow { display: flex; align-items: center; gap: 8px; min-height: var(--pv-row-h); }
+.pv-ov__pickrow > :last-child:not(:first-child) { margin-left: auto; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); text-align: right; }
+.pv-ov__pickrow [data-tone="failed"] { color: var(--chakra-colors-diff-removed-fg); }
+/* (a message's row makes its cut buttons square: this one says how many it goes to) */
+.pv-ov__box .pv-mrow > button.pv-cut[data-send-many] { width: auto; padding-inline: 10px; }

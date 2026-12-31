@@ -11,7 +11,7 @@ import { copyText } from "../menus/menuParts.ts";
 import { changeThemeMenu } from "./themeMenus.tsx";
 
 /*
- * Asking an assistant for a theme (IDE-209): the New theme dialog over Settings, and the box in the theme editor
+ * Asking an assistant for a theme (IDE-210): the New theme dialog over Settings, and the box in the theme editor
  * that changes the theme on screen. Neither shows while every assistant is off.
  */
 

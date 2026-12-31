@@ -7,7 +7,7 @@ import type { Answer } from "./answer.ts";
 import { MODEL_NAME } from "./askOnce.ts";
 
 /*
- * POST /api/themes/draft: an assistant's colours for a theme described in words (IDE-209, IDE-210). It is a
+ * POST /api/themes/draft: an assistant's colours for a theme described in words (IDE-210, IDE-211). It is a
  * question of no project: asked in an empty folder made for it, with nothing of what is open, so it
  * works in Restricted mode and with no project at all. The answer goes back as text; the window reads and
  * checks it (design-system themeAnswer.ts), where the colours' rules are.

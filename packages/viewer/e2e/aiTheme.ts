@@ -1,5 +1,5 @@
 /**
- * A theme asked of an assistant, in the browser (IDE-209, IDE-210), with the fake one: the tile, its menu and the
+ * A theme asked of an assistant, in the browser (IDE-210, IDE-211), with the fake one: the tile, its menu and the
  * command; a good answer, an unusable one, Stop; the theme on screen but not stored, changed, undone, dropped, saved.
  * Own dev server on PORT (default 5667), no project trusted. Run: bun packages/viewer/e2e/aiTheme.ts [outDir]
  */
@@ -71,7 +71,7 @@ try {
   await settings.getByRole("radio", { name: /^Cocoa/ }).click({ button: "right" });
   await page.getByRole("menuitem", { name: "New theme from this with Claude" }).click();
   await ask.waitFor();
-  check(await ask.getByText("What you don't mention stays as in Cocoa.").isVisible(), "IDE-209 a theme's own menu starts from that theme");
+  check(await ask.getByText("What you don't mention stays as in Cocoa.").isVisible(), "IDE-210 a theme's own menu starts from that theme");
   await ask.getByRole("button", { name: "Cancel" }).click();
   await ask.waitFor({ state: "hidden" });
   await settings.getByRole("radio", { name: /^Cocoa/ }).click({ button: "right" });
@@ -88,11 +88,11 @@ try {
   await ask.getByRole("button", { name: "Make theme" }).click();
   await ask.getByRole("button", { name: "Stop" }).click();
   await ask.getByRole("button", { name: "Make theme" }).waitFor();
-  check((await words.inputValue()) === "[[slow]] Library" && (await bg()) === was, "IDE-209 Stop leaves the words and the theme as they were");
+  check((await words.inputValue()) === "[[slow]] Library" && (await bg()) === was, "IDE-210 Stop leaves the words and the theme as they were");
   await words.fill("[[never]] Library");
   await ask.getByRole("button", { name: "Make theme" }).click();
   await ask.getByRole("alert").waitFor();
-  check((await ask.getByRole("alert").innerText()).includes("can't be used as a theme"), "IDE-210 an answer that isn't a theme is said, nothing else happens");
+  check((await ask.getByRole("alert").innerText()).includes("can't be used as a theme"), "IDE-211 an answer that isn't a theme is said, nothing else happens");
   await words.fill("[[bad]] [[grey]] Library");
   await shot("2-dialog");
   await ask.getByRole("button", { name: "Make theme" }).click();
@@ -100,8 +100,8 @@ try {
   const box = settings.locator("[data-ai-theme]");
   await box.waitFor();
   await settle();
-  check((await bg()) === "#241c17" && !(await stored()).length && (await settings.getByText("Not saved").isVisible()), "IDE-209 the new theme shows in the whole app, in Restricted mode, and isn't stored");
-  check((await box.innerText()).includes("Made easier to read by the app: Strings"), "IDE-210 what the app had to move is said");
+  check((await bg()) === "#241c17" && !(await stored()).length && (await settings.getByText("Not saved").isVisible()), "IDE-210 the new theme shows in the whole app, in Restricted mode, and isn't stored");
+  check((await box.innerText()).includes("Made easier to read by the app: Strings"), "IDE-211 what the app had to move is said");
   check(!(await settings.getByRole("button", { name: "Delete", exact: true }).isVisible()), "a theme that isn't saved has nothing to delete");
   await shot("3-editor");
 
@@ -110,11 +110,11 @@ try {
   await box.getByRole("button", { name: "Change with Claude" }).click();
   await box.getByRole("button", { name: "Undo" }).waitFor();
   await settle();
-  check((await bg()) === "#1b2420" && (await wish.inputValue()) === "" && (await box.innerText()).includes("Claude changed 2 colours"), "IDE-209 another ask changes the theme and says what it did");
+  check((await bg()) === "#1b2420" && (await wish.inputValue()) === "" && (await box.innerText()).includes("Claude changed 2 colours"), "IDE-210 another ask changes the theme and says what it did");
   await shot("4-changed");
   await box.getByRole("button", { name: "Undo" }).click();
   await settle();
-  check((await bg()) === "#241c17", "IDE-209 Undo takes it back");
+  check((await bg()) === "#241c17", "IDE-210 Undo takes it back");
   await box.click({ button: "right", position: { x: 4, y: 4 } });
   const items = await page.getByRole("menuitem").allInnerTexts();
   check(["Undo the last change", "Change with Claude", "Ask another assistant"].every((x) => items.some((i) => i.includes(x))), `the box has a right-click menu (${items.join(", ")})`);
@@ -125,7 +125,7 @@ try {
   await leave.waitFor();
   await leave.getByRole("button", { name: "Don’t save" }).click();
   await settle();
-  check((await bg()) === was && !(await stored()).length, "IDE-209 leaving asks; Don't save leaves nothing behind");
+  check((await bg()) === was && !(await stored()).length, "IDE-210 leaving asks; Don't save leaves nothing behind");
   await page.keyboard.press("Escape");
   await settings.waitFor({ state: "hidden" });
 
@@ -138,11 +138,11 @@ try {
   await box.waitFor();
   await settings.getByRole("button", { name: "Save", exact: true }).click();
   await settings.getByText("Saved “Library” and switched to it.").waitFor();
-  check((await stored()).map((t) => t.label).join() === "Library", "IDE-209 the command opens the same dialog, and Save keeps the theme");
+  check((await stored()).map((t) => t.label).join() === "Library", "IDE-210 the command opens the same dialog, and Save keeps the theme");
   await page.reload();
   await settle();
   await page.waitForFunction(() => getComputedStyle(document.documentElement).getPropertyValue("--chakra-colors-bg").trim() === "#241c17");
-  check(true, "IDE-209 and it is in use after a reload");
+  check(true, "IDE-210 and it is in use after a reload");
 
   await page.evaluate(() => localStorage.setItem("pervidere.plugins", JSON.stringify({ claude: { on: false }, codex: { on: false }, gemini: { on: false } })));
   await page.reload();

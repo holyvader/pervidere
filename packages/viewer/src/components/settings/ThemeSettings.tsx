@@ -564,7 +564,7 @@ export function ThemeImportForm({ onAdded, onClose }: { onAdded: (message: strin
 export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (message?: string) => void; onEdit?: (id: string) => void }) {
   const { custom } = useAppThemes();
   const draft = useThemeDraft((s) => (s.draft?.id === id ? s.draft : undefined));
-  // a new theme an assistant made: nothing is stored yet (IDE-209)
+  // a new theme an assistant made: nothing is stored yet (IDE-210)
   const fresh = useThemeDraft((s) => !!s.fresh && s.draft?.id === id);
   const saved = custom.find((t) => t.id === id) ?? (fresh ? draft : undefined);
   const asking = useThemeDraft((s) => !!s.leaving);

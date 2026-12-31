@@ -1,6 +1,6 @@
 import type { MenuEntry } from "@pervidere/design-system";
 import { IconBot, IconContracts, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSettings, IconTests } from "@pervidere/design-system/icons";
-import type { ReactNode } from "react";
+import type { MouseEvent, ReactNode } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
 import { useAssistants } from "../../lib/assistants.ts";
 import { useContractViews } from "../../lib/contracts.ts";
@@ -10,6 +10,7 @@ import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { showPlace } from "../../lib/libraryPlace.ts";
 import { useClaudeTabStates } from "../../lib/openProjects.ts";
+import { openMenu } from "../../lib/menuHost.ts";
 import { hidePanel, showPanel, usePanel } from "../../lib/panel.ts";
 import { usePanels } from "../../lib/panels.ts";
 import { sideViewItem } from "../../lib/pluginBridge.ts";
@@ -19,11 +20,13 @@ import { useScripts } from "../../lib/scripts.ts";
 import { pickSideView } from "../../lib/sideViews.ts";
 import { useTests } from "../../lib/tests.ts";
 import { foldContainer, leftOpen, leftTop, lowShownOf, placeOfView, railGroupsOf, railIcons, railOf, revealView, rightContent, useViewLayout } from "../../lib/viewContainers.ts";
-import { atFoot, markOf, type RailMark, type Side, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
+import { atFoot, markOf, placeAt, type RailMark, type Side, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
 import { detailsShown, type TreeView, useExplorer } from "../../store.ts";
 import { useRuns } from "../flows/useFlows.ts";
+import { groups } from "../menus/menuParts.ts";
+import { newPanelMenu, withNewPanel } from "../panels/panelMenus.tsx";
 import { ViewIcon } from "./viewIcon.tsx";
-import { iconMenu, type IconSpot, isMoved, railMenu, tabMenuState, viewTabMenu } from "./viewMenus.tsx";
+import { FOLD_HINT, foldEntry, hideRailEntry, iconMenu, type IconSpot, isMoved, railMenu, tabMenuState, VIEW_ACTIONS, type ViewMenuActions, viewTabMenu } from "./viewMenus.tsx";
 
 /*
  * What each icon says, shows and does, the same on both rails (contract IDE-200): any icon can live on either,
@@ -153,22 +156,49 @@ export function useRailIcons(side: Side): { icons: Map<ViewId, RailIcon>; shown:
       const { id } = view;
       const spot: IconSpot = { side, low: group === "low", foot: group === "foot", before: g[group][i - 1]?.id, after: g[group][i + 1]?.id };
       const s = says(view);
+      // a panel made from an icon's menu opens in that icon's place (contract IDE-209)
+      const more = (entries: MenuEntry[]) => withNewPanel(entries, placeAt(side, group === "low"));
       const place = atFoot(layout, view) ? "foot" : (placeOfView(id) ?? side);
       if (view.kind) {
         const on = view.kind === "space" ? space === id : id === "scripts" ? scriptsShown : settingsOpen;
         const run = () => (view.kind === "space" ? toggleSpace(id, on) : id === "scripts" ? (on ? hidePanel() : showPanel("scripts")) : useExplorer.getState().setSettingsOpen(!on));
-        icons.set(id, { view, group, ...s, active: on, mark: on ? ((open && markOf(id, top, low)) || "full") : undefined, run, menu: () => iconMenu({ view, label: view.title, on, run, place, spot, moved: isMoved(layout) }) });
+        icons.set(id, { view, group, ...s, active: on, mark: on ? ((open && markOf(id, top, low)) || "full") : undefined, run, menu: () => more(iconMenu({ view, label: view.title, on, run, place, spot, moved: isMoved(layout) })) });
         return;
       }
       // with no project open the Projects list is the window's side bar, never folded
       const mark = !project && id === "projects" ? "full" : markOf(id, top, low);
       const folded = project && !open;
       const menu = () => {
-        if (side === "right") return railMenu(view, shown.filter((v) => !v.kind), undefined, spot, shown.some((v) => v.kind));
+        if (side === "right") return more(railMenu(view, shown.filter((v) => !v.kind), undefined, spot, shown.some((v) => v.kind)));
         const st = tabMenuState("left", id, open ? [top, low].filter((x): x is ViewId => !!x) : []);
-        return st ? viewTabMenu({ ...st, spot }) : [];
+        return more(st ? viewTabMenu({ ...st, spot }) : []);
       };
       icons.set(id, { view, group, ...s, active: !!mark && !folded, mark, folded: !!mark && folded, run: () => (project || side === "right" ? pickView(id, side, !!mark && !folded) : undefined), menu });
     });
   return { icons, shown };
+}
+
+/**
+ * A right-click on a rail beside its icons: New panel…, Paste panel (contract IDE-209) │ every view back, hide
+ * the right rail │ the side panel folded or out again. Under the line of the bottom place, a new panel goes there.
+ */
+export function openRailMenu(e: MouseEvent<HTMLElement>, side: Side) {
+  const line = e.currentTarget.querySelector("[data-rail-divider]");
+  const low = !!line && e.clientY > line.getBoundingClientRect().top;
+  const ex = useExplorer.getState();
+  openMenu(
+    e,
+    () => railSpaceMenu({ side, low, project: !!ex.snapshot, open: side === "left" ? leftOpen(ex) : detailsShown(ex), moved: isMoved(useViewLayout.getState().layout), held: railOf(side).some((v) => v.kind) }),
+    side === "left" ? "Left side bar" : "Right side bar",
+  );
+}
+export function railSpaceMenu(o: { side: Side; low: boolean; project: boolean; open: boolean; moved: boolean; held: boolean }, a: ViewMenuActions = VIEW_ACTIONS): MenuEntry[] {
+  const { side } = o;
+  const unfold = () => (side === "left" ? useExplorer.getState().setTreeOpen(true) : useExplorer.getState().setDetailsOpen(true));
+  return groups(
+    newPanelMenu(placeAt(side, o.low)),
+    [{ type: "item", value: "reset-all", label: "Reset all view locations", disabled: !o.moved, onSelect: a.resetAll }, ...(side === "right" ? [hideRailEntry(o.held, a)] : [])],
+    // with no project open the Projects list is the window's side bar, never folded
+    !o.project ? [] : [o.open ? foldEntry(side, a.fold) : { type: "item", value: "unfold", label: side === "left" ? "Show the side panel" : "Show the sidebar", hint: FOLD_HINT[side](), onSelect: unfold }],
+  );
 }

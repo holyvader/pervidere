@@ -11,7 +11,7 @@ describe("asking for a theme", () => {
   beforeAll(() => void (process.env.PERVIDERE_FAKE_AGENT = "1"));
   afterAll(() => void (was === undefined ? delete process.env.PERVIDERE_FAKE_AGENT : (process.env.PERVIDERE_FAKE_AGENT = was)));
 
-  test("IDE-209 each assistant is asked the same way, with no project named", async () => {
+  test("IDE-210 each assistant is asked the same way, with no project named", async () => {
     for (const engine of ["claude", "codex", "gemini"]) {
       const r = await ask({ ask: "Library", engine, colours });
       expect(r.status).toBe(200);
@@ -32,7 +32,7 @@ test("the words sent hold the colours, the theme to change and what was wrong", 
   for (const s of [colours[0]!, '"Mine"', "less yellow", "it is prose"]) expect(p).toContain(s);
 });
 
-test("IDE-210 it is asked in an empty folder of its own, never in the project", () => {
+test("IDE-211 it is asked in an empty folder of its own, never in the project", () => {
   const src = readFileSync(join(import.meta.dir, "../src/themeDraft.ts"), "utf8");
   expect(src).toContain('mkdtempSync(join(tmpdir(), "pv-theme-"))');
   expect(src).not.toMatch(/reads:|body\.(path|root)/);

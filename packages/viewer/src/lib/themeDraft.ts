@@ -4,7 +4,7 @@ import { setSettingsGuard } from "./leaveSettings.ts";
 
 /*
  * The custom theme being edited: the whole app shows it at once, but it's stored only by Save.
- * A new one an assistant made (`startTheme`, IDE-209) isn't stored anywhere until then: not saved, it's gone.
+ * A new one an assistant made (`startTheme`, IDE-210) isn't stored anywhere until then: not saved, it's gone.
  * Whatever leaves the editor goes through `leaveTheme`, which asks while there are changes (IDE-208).
  */
 interface ThemeDraft {

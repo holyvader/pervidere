@@ -363,10 +363,14 @@ tickets: #302
 Bart (2026-12-31): "Changing a setting on the left should ask me if I want to leave the current view without saving". The editor used to store every pick by itself, so there was no way back and nothing to ask about: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
 tickets: #304
 
-## IDE-209 a theme can be asked of any assistant that is on, in words: it shows in the theme editor and is stored only by Save; another ask changes only what it is about, one Undo takes that back, and colours picked by hand stay
+## IDE-210 a theme can be asked of any assistant that is on, in words: it shows in the theme editor and is stored only by Save; another ask changes only what it is about, one Undo takes that back, and colours picked by hand stay
 Bart (2026-12-31): "if AI is enabled I would like to have an option to create a custom theme with AI". He picked step 1 of the plan (words first; pictures and light and dark pairs later): https://claude.ai/artifact/RP3p2wropc14bbunHzFNSa
 tickets: #306
 
-## IDE-210 of an assistant's answer only a name, a shape and plain colours are used: what can't be read or told apart goes back to it once, then the app moves what still can't be read and says which; it is sent the wish and the theme, nothing of a project, and needs none
+## IDE-211 of an assistant's answer only a name, a shape and plain colours are used: what can't be read or told apart goes back to it once, then the app moves what still can't be read and says which; it is sent the wish and the theme, nothing of a project, and needs none
 The same shape as custom panels: the assistant writes data and the app decides what is used. The checks run in the window, since the colours' rules are the design system's, which neither the server nor the schema may import. A theme is of no project, so it is asked in an empty folder and works in Restricted mode
 tickets: #306
+
+## IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
+Bart (2026-12-31): "how to add AI generated panel? I would like to do it by also clicking on the rails and see context menu with such option". New panel… was only in Agents & flows and in a panel's own menu. It opens where the click was, because the rail is where an icon's place is seen (IDE-114).
+tickets: #305

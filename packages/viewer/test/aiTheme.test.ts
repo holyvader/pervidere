@@ -9,7 +9,7 @@ const midnight = BUILT_IN_THEMES.find((t) => t.id === "midnight")! as AppTheme;
 const good = fakeTheme("Library", false) as { label: string; colors: Record<string, string> };
 
 describe("an assistant's answer", () => {
-  test("IDE-210 only a name, a shape and the theme's own colours are read from it", () => {
+  test("IDE-211 only a name, a shape and the theme's own colours are read from it", () => {
     const { theme, problems } = readThemeAnswer({ ...good, label: "Old\n  library", shape: "round", id: "midnight", builtIn: true, script: "x()", colors: { ...good.colors, evil: "#ffffff", testFailed: "#f0f" } });
     expect(problems).toEqual([]);
     expect(Object.keys(theme!).sort()).toEqual(["colors", "id", "label", "mode", "shape"]);
@@ -19,7 +19,7 @@ describe("an assistant's answer", () => {
     for (const [k, v] of Object.entries(theme!.colors)) expect([keys.includes(k), isHex(v!)]).toEqual([true, true]);
   });
 
-  test("IDE-210 what isn't a theme is told, and never one", () => {
+  test("IDE-211 what isn't a theme is told, and never one", () => {
     for (const v of [undefined, null, "x", [], {}, { colors: [] }, { label: "A" }]) expect(readThemeAnswer(v).theme).toBeUndefined();
     const { text: _t, ...less } = good.colors;
     expect(readThemeAnswer({ colors: less }).problems.join()).toContain("missing: text");
@@ -28,7 +28,7 @@ describe("an assistant's answer", () => {
     expect(bad.theme!.colors.accent).toBeUndefined();
   });
 
-  test("IDE-210 what can't be read is told and moved until it can, and only that", () => {
+  test("IDE-211 what can't be read is told and moved until it can, and only that", () => {
     const { theme, problems, moved } = readThemeAnswer({ colors: { ...good.colors, text: "#3a322c", string: "#2c241e", comment: "#241c17" } });
     expect(problems.length).toBeGreaterThanOrEqual(3);
     expect(moved.sort()).toEqual(["Comments", "Strings", "Text"]);
@@ -41,14 +41,14 @@ describe("an assistant's answer", () => {
     }
   });
 
-  test("IDE-210 code colours that look the same are told, and listed in the editor", () => {
+  test("IDE-211 code colours that look the same are told, and listed in the editor", () => {
     const { theme, problems } = readThemeAnswer({ colors: { ...good.colors, type: good.colors.keyword! } });
     expect(problems.join()).toContain('"keyword" and "type"');
     expect(themeWarnings(theme!.colors).join()).toContain("look the same in code");
     for (const t of BUILT_IN_THEMES) expect([t.id, alikeCodeColors(t.colors)]).toEqual([t.id, []]);
   });
 
-  test("IDE-209 a change touches only what it names, however the rest reads", () => {
+  test("IDE-210 a change touches only what it names, however the rest reads", () => {
     const from: AppTheme = { ...midnight, id: "custom-a", colors: { ...midnight.colors, comment: midnight.colors.code, testFailed: "#ff0000" } };
     const { theme, problems, moved } = readThemeAnswer({ colors: { accent: "#7fb069", testFailed: null, background: null } }, from);
     expect(moved).toEqual([]);
@@ -57,7 +57,7 @@ describe("an assistant's answer", () => {
     expect(theme!.label).toBe(from.label);
   });
 
-  test("IDE-209 undo takes the change back and leaves what was picked since", () => {
+  test("IDE-210 undo takes the change back and leaves what was picked since", () => {
     const after = changeTheme(midnight, { colors: { accent: "#7fb069", background: "#1b2420" }, shape: "round" });
     const now = changeTheme(after, { colors: { background: "#000000" } });
     const back = changeTheme(now, undoPatch(now, midnight, after));
@@ -99,7 +99,7 @@ describe("asking for one", () => {
     Object.assign(g, saved);
   });
 
-  test("IDE-209 a new theme is shown and not stored; Don't save leaves nothing, Save keeps it and uses it", async () => {
+  test("IDE-210 a new theme is shown and not stored; Don't save leaves nothing, Save keeps it and uses it", async () => {
     const before = getThemeState().custom.length;
     answers(JSON.stringify(good));
     const id = (await makeTheme("Library", "codex"))!;
@@ -114,7 +114,7 @@ describe("asking for one", () => {
     expect([getThemeState().active.id, getThemeState().custom.length]).toEqual([kept, before + 1]);
   });
 
-  test("IDE-210 an answer with something wrong goes back once, with what; the wish and the theme are all that is sent", async () => {
+  test("IDE-211 an answer with something wrong goes back once, with what; the wish and the theme are all that is sent", async () => {
     answers("I can't.", JSON.stringify(good));
     expect(await makeTheme("Library", "gemini", midnight)).toBeDefined();
     expect(sent.map((b) => Object.keys(b).sort())).toEqual([["ask", "colours", "engine", "theme"], ["again", "ask", "colours", "engine", "theme"]]);
@@ -124,7 +124,7 @@ describe("asking for one", () => {
     expect([sent.length, useAiTheme.getState().failed]).toEqual([2, "Gemini's answer can't be used as a theme. Ask again in other words."]);
   });
 
-  test("IDE-209 a change shows unsaved, says what it did, keeps what was picked by hand meanwhile, and is undone", async () => {
+  test("IDE-210 a change shows unsaved, says what it did, keeps what was picked by hand meanwhile, and is undone", async () => {
     answers(JSON.stringify(good));
     const id = (await makeTheme("Library", "claude"))!;
     globalThis.fetch = (async () => {

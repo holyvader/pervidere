@@ -221,7 +221,7 @@ describe("theme editor: a group's live sample", () => {
   });
   test("Reset the group's colours (only when one is set), then Copy ▸ the group as JSON", async () => {
     const { colorGroupMenu, aiThemeEntry, changeThemeMenu, newThemeMenu } = await import("../src/components/settings/themeMenus.tsx");
-    // asking an assistant (IDE-209): under its own name, with the others beside it, gone with every one off
+    // asking an assistant (IDE-210): under its own name, with the others beside it, gone with every one off
     const { menuFor } = await import("../src/lib/assistantMenus.ts");
     const both = { on: ["codex", "gemini"] as const, busy: true, askAs: () => {} };
     expect(labels(menuFor([aiThemeEntry((await import("@pervidere/design-system")).BUILT_IN_THEMES[0]!)], "codex", both))).toEqual(["New theme from this with Codex", "Ask another assistant"]);

@@ -261,7 +261,7 @@ try {
   check(!(await store("s.pluginSpace")), "its icon brings the list back, and once more leaves the full view");
   await item("scripts").click({ button: "right" });
   const im = await menuItems(false);
-  check(im.join("|") === "Open Scripts|Move to|Move icon up|Move icon down|Reset all view locations", `an action's icon has its menu (${im.join("|")})`);
+  check(im.join("|") === "Open Scripts|New panel… Say what it should show; an assistant makes it|Move to|Move icon up|Move icon down|Reset all view locations", `an action's icon has its menu (${im.join("|")})`);
   await page.getByRole("menuitem", { name: "Move to" }).hover();
   await page.getByRole("menuitem", { name: "Left top" }).click();
   await item("scripts").focus().catch(() => {});

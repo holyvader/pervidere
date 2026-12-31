@@ -9,7 +9,7 @@ import { nameOf, useAssistants } from "./assistants.ts";
 import { editTheme, startTheme, themeOnScreen } from "./themeDraft.ts";
 
 /*
- * Custom themes made with an assistant (Bart, 2026-12-31; contracts IDE-209, IDE-210): it is asked for colours
+ * Custom themes made with an assistant (Bart, 2026-12-31; contracts IDE-210, IDE-211): it is asked for colours
  * (scanner/src/themeDraft.ts), its answer is read and checked by the design system, sent back once with what
  * is wrong, and shown in the theme editor, unsaved. Another ask changes the theme being edited.
  */

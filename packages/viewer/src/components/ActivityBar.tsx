@@ -5,7 +5,7 @@ import { usePlugins } from "../lib/pluginsStore.ts";
 import { usePanels } from "../lib/panels.ts";
 import { railGroupsOf, useViewLayout } from "../lib/viewContainers.ts";
 import type { ViewInfo } from "../lib/viewLayout.ts";
-import { type RailIcon, useRailIcons } from "./containers/railIcons.tsx";
+import { openRailMenu, type RailIcon, useRailIcons } from "./containers/railIcons.tsx";
 import { RailBadge, RailDropLine } from "./containers/RailParts.tsx";
 import { iconDragProps, railDropProps } from "./containers/railDrop.ts";
 
@@ -31,7 +31,7 @@ export function ActivityBar() {
   // the plugins' icons start behind a hairline while the order is the usual one
   const firstPlugin = layout.order.left ? undefined : g.top.find((v) => v.id.startsWith("plugin:"))?.id;
   return (
-    <Flex {...railDropProps("left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border" position="relative">
+    <Flex {...railDropProps("left")} onContextMenu={(e) => openRailMenu(e, "left")} data-activity-bar="" role="tablist" aria-label="Side views" aria-orientation="vertical" direction="column" align="center" gap="1" py="1.5" w="40px" flexShrink={0} bg="panel.bg" borderRightWidth="1px" borderColor="border" position="relative">
       {project ? (
         <>
           {g.top.flatMap((v) => (v.id === firstPlugin ? [<Box key="plugins" w="16px" h="1px" bg="border" my="2" />, item(v)] : [item(v)]))}

@@ -17,6 +17,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   In the theme editor, say what should change; colours you don't mention stay, and Undo takes the last change back.
   The app checks that text and code can be read, and says which colours it had to move.
 
+## 0.8.184
+- New: Right-click a side bar to add a panel an assistant makes for you (#305)
+  New panel… is in the menu of every icon and of the empty part, on the left and on the right.
+  The panel opens where you clicked: that side, in its top or its bottom place.
+
 ## 0.8.183
 - Better: Messages at the bottom of the window follow your theme's colours and shape (#303)
   The icon says whether something was done, is worth knowing, needs care or failed; a failure's whole card is red.

@@ -2,7 +2,7 @@ import { alikeCodeColors, type AppTheme, ensureContrast, isOptionalColorKey, isS
 import { contrast, isDark, mix } from "./color.ts";
 
 /*
- * A theme from an assistant's answer (IDE-209, IDE-210): the answer is data, and only a name, a shape and
+ * A theme from an assistant's answer (IDE-210, IDE-211): the answer is data, and only a name, a shape and
  * plain hex colours the theme format has are ever read from it. What can't be read is told, so it can be asked again
  * once; what still can't is moved until it reads. The words sent to the assistant are the scanner's
  * (themeDraft.ts); the colours' names and what they are for come from here.

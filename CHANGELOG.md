@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.176
+
+- Fixed: undo and redo in the flow editor work from the keyboard everywhere (#299)
+  - ⌘Z and ⇧⌘Z did nothing right after a press on the Undo or Redo icon, and right after adding a step
+  - in a field you typed in, ⌘Z is still about the words
+
 ## 0.8.174
 - Fixed: A flow's review no longer asks before each file search in its own worktree (#298)
   When the project is one folder of a monorepo, Claude reads the rest of that worktree, node_modules too, without asking.

@@ -19,9 +19,10 @@
 .pv-dropzone span { padding: 4px 8px; text-align: center; }
 .pv-dropzone--left { left: 44px; top: 8px; bottom: calc(45% + 4px); width: 132px; }
 .pv-dropzone--left-low { left: 44px; top: calc(55% + 4px); bottom: 8px; width: 132px; }
-.pv-dropzone--right { right: 8px; top: 8px; bottom: calc(45% + 4px); width: 132px; }
-.pv-dropzone--right-low { right: 8px; top: calc(55% + 4px); bottom: 8px; width: 132px; }
-.pv-dropzone--bottom { left: 184px; right: 148px; bottom: 8px; height: 64px; }
+/* (clear of the rails, which take a drop at an exact spot) */
+.pv-dropzone--right { right: 48px; top: 8px; bottom: calc(45% + 4px); width: 132px; }
+.pv-dropzone--right-low { right: 48px; top: calc(55% + 4px); bottom: 8px; width: 132px; }
+.pv-dropzone--bottom { left: 184px; right: 188px; bottom: 8px; height: 64px; }
 .pv-dropzone[data-over] { background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); border-style: solid; }
 .pv-dropzone[data-here] { opacity: 0.55; }
 
@@ -79,6 +80,11 @@
 .pv-rail__item[data-mark="top"][data-folded] .pv-rail__btn { background: linear-gradient(to bottom, var(--chakra-colors-bg-muted) 50%, color-mix(in srgb, var(--chakra-colors-bg-muted) 40%, transparent) 50%); }
 .pv-rail__item[data-mark="bottom"][data-folded] .pv-rail__btn { background: linear-gradient(to top, var(--chakra-colors-bg-muted) 50%, color-mix(in srgb, var(--chakra-colors-bg-muted) 40%, transparent) 50%); }
 .pv-rail__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
+/* one size, whichever rail an icon was drawn for */
+.pv-rail__btn svg { width: 16px; height: 16px; }
 .pv-rail__dot { position: absolute; right: 7px; bottom: 3px; width: 7px; height: 7px; border-radius: 50%; background: var(--chakra-colors-diff-added-solid); pointer-events: none; }
 .pv-rail__divider { width: 22px; height: 1px; margin: 4px 0; flex-shrink: 0; background: var(--chakra-colors-fg-subtle); }
+.pv-rail--edge { position: relative; }
+/* where a dragged icon goes: the drop zones' selection blue */
+.pv-rail__dropline { position: absolute; left: 4px; right: 4px; height: 2px; margin-top: -1px; border-radius: 1px; background: var(--chakra-colors-selection-solid); pointer-events: none; }
 .pv-rail__fill { flex: 1; width: 100%; }

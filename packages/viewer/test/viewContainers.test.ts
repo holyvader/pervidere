@@ -3,9 +3,10 @@ import { join } from "node:path";
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GraphNode, Snapshot } from "@pervidere/schema";
-import { railGroups, BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, isLow, lowShownIn, lowViews, markOf, moveView, barFolds, normalizeLayout, placeOf, ratioAt, resetLocations, rightShown, topViews, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
-import { isSplit, isViewShown, lowShownOf, moveViewTo, panelTabOf, placeOfView, resetAllLocations, revealView, rightContent, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
-import { moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";
+import { ACTION_ICONS, arrange, putBeside, railDropAt, type RailSpot, SPACE_VIEWS, railGroups, BUILTIN_VIEWS, containerOf, DEFAULT_RATIO, EMPTY_LAYOUT, isLow, lowShownIn, lowViews, markOf, moveView, barFolds, normalizeLayout, placeOf, ratioAt, resetLocations, rightShown, topViews, type ViewInfo, viewsIn } from "../src/lib/viewLayout.ts";
+import { dropOnRail, isSplit, isViewShown, leftTop, lowShownOf, moveViewTo, railGroupsOf, railOf, resetViewLocation, spaceList, panelTabOf, placeOfView, resetAllLocations, revealView, rightContent, useViewLayout, whereIs } from "../src/lib/viewContainers.ts";
+import { pickSideView } from "../src/lib/sideViews.ts";
+import { iconMenu, moveToEntries, railMenu, sashMenu, type ViewMenuActions, viewTabMenu } from "../src/components/containers/viewMenus.tsx";
 import { codeBack, codeForward, openCode, useCodeEditor } from "../src/lib/codeEditor.ts";
 import { agentHooks, toggleClaude, useAgent } from "../src/lib/agent.ts";
 import { usePanel } from "../src/lib/panel.ts";
@@ -51,7 +52,8 @@ describe("the layout (lib/viewLayout.ts)", () => {
   test("a stored layout is made safe", () => {
     expect(normalizeLayout(null)).toEqual(EMPTY_LAYOUT);
     const n = normalizeLayout({ at: { search: "right", x: "sideways", details: 3 }, low: ["search", 4, "search"], lowShown: { right: "search", left: 7 }, ratio: 4, leftRatio: "x", railHidden: "yes" });
-    expect(n).toEqual({ at: { search: "right" }, low: ["search"], lowShown: { right: "search" }, ratio: 0.85, leftRatio: DEFAULT_RATIO, railHidden: false });
+    expect(n).toEqual({ at: { search: "right" }, low: ["search"], lowShown: { right: "search" }, ratio: 0.85, leftRatio: DEFAULT_RATIO, railHidden: false, order: {} });
+    expect(normalizeLayout({ order: { left: ["git", 3, "git", "search"], right: "x" } }).order).toEqual({ left: ["git", "search"] });
     expect(normalizeLayout({ ratio: Number.NaN }).ratio).toBe(DEFAULT_RATIO);
   });
   test("IDE-110 a layout from before the places: the split's lower view lives in right bottom", () => {
@@ -110,6 +112,8 @@ const A: ViewMenuActions = {
   fold: (c) => calls.push(`fold ${c}`),
   hideRail: (h) => calls.push(`rail ${h}`),
   resetRatio: (side) => calls.push(`ratio ${side}`),
+  foot: (id) => calls.push(`foot ${id}`),
+  beside: (id, side, beside, after, low) => calls.push(`${id} ${after ? "after" : "before"} ${beside} ${side}${low ? "-low" : ""}`),
 };
 const select = (es: MenuEntry[], value: string) => {
   const e = byValue(es, value);
@@ -118,15 +122,15 @@ const select = (es: MenuEntry[], value: string) => {
 };
 
 test("IDE-114 a rail's icons are in two groups: the views of the top place, then the views of the bottom place, each in the rail's order", () => {
-  const rail = [{ id: "project" }, { id: "search" }, { id: "diff" }, { id: "panel:project/my-day" }];
-  expect(railGroups(rail, [])).toEqual({ top: rail, low: [] });
-  const g = railGroups(rail, ["panel:project/my-day", "search"]);
+  const rail: ViewInfo[] = ["project", "search", "diff", "panel:project/my-day"].map((id) => ({ id, title: id, home: "left", movable: true }));
+  expect(railGroups(EMPTY_LAYOUT, rail)).toEqual({ top: rail, low: [], foot: [] });
+  const g = railGroups({ ...EMPTY_LAYOUT, low: ["panel:project/my-day", "search"] }, rail);
   expect(g.top.map((v) => v.id)).toEqual(["project", "diff"]);
   expect(g.low.map((v) => v.id)).toEqual(["search", "panel:project/my-day"]);
   // both rails draw the groups with a line between them, and only while something lives below
   const bar = readFileSync(new URL("../src/components/ActivityBar.tsx", import.meta.url), "utf8");
   const right = readFileSync(new URL("../src/components/containers/RightSidebar.tsx", import.meta.url), "utf8");
-  expect(bar).toMatch(/lowIds\.size > 0 && <Box[^>]*data-rail-divider/);
+  expect(bar).toMatch(/g\.low\.length > 0 && <Box[^>]*data-rail-divider/);
   expect(right).toMatch(/groups\.low\.length > 0 && <div[^>]*data-rail-divider/);
 });
 test("IDE-112 of two views shown, the half a view doesn't own is dimmed, not empty", () => {
@@ -293,6 +297,143 @@ describe("the actions (lib/viewContainers.ts)", () => {
     toggleClaude();
     expect(rightContent()).toEqual({ split: ["details", "claude"] });
     expect(isViewShown("claude") && isViewShown("details")).toBe(true);
+  });
+});
+
+describe("any icon on any rail, in any order", () => {
+  const reset = () => {
+    useViewLayout.setState({ layout: EMPTY_LAYOUT, dragging: undefined, covered: undefined });
+    useAgent.setState({ open: false });
+    useExplorer.setState({ detailsOpen: true, treeOpen: true, treeView: "project", pluginSpace: null });
+    usePanel.setState({ open: false, tab: "problems" });
+  };
+  beforeEach(reset);
+  afterAll(reset);
+  const ids = (side: "left" | "right") => {
+    const g = railGroupsOf(side);
+    return [g.top, g.low, g.foot].map((x) => x.map((v) => v.id).join(" ")).join(" | ");
+  };
+  const ex = () => useExplorer.getState();
+
+  test("IDE-200 the usual rails: every icon is there, Scripts and Settings at the foot", () => {
+    expect(ids("left")).toBe("projects project search diff git tests contracts flows |  | scripts settings");
+    expect(ids("right")).toBe("details claude |  | ");
+  });
+  test("IDE-200 every icon can live in each side panel place; only a view of the side panels goes to the bottom panel too", () => {
+    for (const v of railOf("left").filter((x) => x.id !== "scripts")) for (const p of ["left-low", "right", "right-low", "left"] as const) {
+      moveViewTo(v.id, p);
+      expect([v.id, placeOfView(v.id)]).toEqual([v.id, p]);
+    }
+    reset();
+    moveViewTo("tests", "bottom");
+    expect(placeOfView("tests")).toBe("left");
+    moveViewTo("projects", "bottom");
+    expect(placeOfView("projects")).toBe("bottom");
+  });
+  test("IDE-200 moving a full view's icon opens nothing; its list opens in the icon's place, and the full view is still full", () => {
+    moveViewTo("tests", "left-low");
+    expect([ex().pluginSpace, isSplit("left"), ids("left")]).toEqual([null, false, "projects project search diff git contracts flows | tests | scripts settings"]);
+    ex().enterPluginSpace("tests");
+    expect([ex().pluginSpace?.view, leftTop(), lowShownOf("left")]).toEqual(["tests", "project", "tests"]);
+    ex().leavePluginSpace();
+    expect([leftTop(), lowShownOf("left"), isSplit("left")]).toEqual(["project", undefined, false]);
+    // from the right rail, with the sidebar folded: opened for the list, folded again after it
+    moveViewTo("tests", "right");
+    ex().setDetailsOpen(false);
+    ex().enterPluginSpace("tests");
+    expect([rightContent(), ex().detailsOpen, leftTop()]).toEqual([{ view: "tests" }, true, "project"]);
+    ex().leavePluginSpace();
+    expect(ex().detailsOpen).toBe(false);
+  });
+  test("IDE-200 a full view on screen takes its list along when its icon moves", () => {
+    ex().enterPluginSpace("contracts");
+    expect([leftTop(), ex().treeView]).toEqual(["contracts", "contracts"]);
+    moveViewTo("contracts", "left-low");
+    expect([ex().pluginSpace?.view, leftTop(), lowShownOf("left")]).toEqual(["contracts", "project", "contracts"]);
+    resetAllLocations();
+    expect([ex().pluginSpace?.view, leftTop(), lowShownOf("left")]).toEqual(["contracts", "contracts", undefined]);
+  });
+  test("IDE-200 Git has no list: wherever its icon is, it takes the left panel's room as before", () => {
+    moveViewTo("git", "right-low");
+    ex().enterPluginSpace("git");
+    expect([ex().treeView, spaceList(), rightContent()]).toEqual(["git", undefined, undefined]);
+  });
+  test("IDE-200 the assistant opened over a full view's list: the full view stays, and the list comes back", () => {
+    moveViewTo("tests", "right");
+    ex().enterPluginSpace("tests");
+    toggleClaude();
+    expect([isViewShown("claude"), ex().pluginSpace?.view]).toEqual([true, "tests"]);
+    toggleClaude();
+    expect([rightContent(), ex().pluginSpace?.view]).toEqual([{ view: "tests" }, "tests"]);
+    // or with its own icon, which leaves the full view only once the list is there
+    toggleClaude();
+    // (leaving a full view puts the keys back in the editor on the next frame)
+    const had = globalThis.requestAnimationFrame;
+    globalThis.requestAnimationFrame = () => 0;
+    pickSideView("tests", true);
+    expect([rightContent(), ex().pluginSpace?.view]).toEqual([{ view: "tests" }, "tests"]);
+    pickSideView("tests", true);
+    globalThis.requestAnimationFrame = had;
+    expect(ex().pluginSpace).toBeNull();
+  });
+  test("IDE-200 everything moved away: the left panel shows nothing of its own", () => {
+    for (const id of ["project", "search", "diff", "projects"]) moveViewTo(id, "right");
+    expect([leftTop(), lowShownOf("left")]).toEqual([undefined, undefined]);
+  });
+  test("IDE-201 an icon dropped beside another goes there and into its place; the order is kept, and reset with the places", () => {
+    dropOnRail("git", "left", { low: false, beside: "projects", after: true, y: 0 });
+    expect(ids("left")).toBe("projects git project search diff tests contracts flows |  | scripts settings");
+    dropOnRail("settings", "left", { low: false, beside: "projects", after: false, y: 0 });
+    expect(ids("left")).toBe("settings projects git project search diff tests contracts flows |  | scripts");
+    dropOnRail("tests", "right", { low: false, beside: "details", after: false, y: 0 });
+    expect(ids("right")).toBe("tests details claude |  | ");
+    dropOnRail("settings", "left", { low: false, foot: true, beside: "scripts", after: false, y: 0 });
+    expect(ids("left")).toBe("projects git project search diff contracts flows |  | settings scripts");
+    // a view is never put at the foot
+    dropOnRail("search", "left", { low: false, foot: true, beside: "scripts", after: false, y: 0 });
+    expect(ids("left")).toContain("project search diff");
+    resetViewLocation("scripts");
+    resetAllLocations();
+    expect(ids("left")).toBe("projects project search diff git tests contracts flows |  | scripts settings");
+  });
+  test("IDE-201 an order doesn't lose an icon that isn't there now, and a new one follows its usual neighbour", () => {
+    expect(arrange(["a", "b", "c"], undefined)).toEqual(["a", "b", "c"]);
+    expect(arrange(["a", "b", "new", "c"], ["c", "gone", "b", "a"])).toEqual(["c", "gone", "b", "new", "a"]);
+    expect(arrange(["new", "a"], ["a"])).toEqual(["new", "a"]);
+    expect([putBeside(["a", "b", "c"], "c", "a", false), putBeside(["a", "b", "c"], "a", "b", true), putBeside(["a"], "a", "a", true)]).toEqual([["c", "a", "b"], ["b", "a", "c"], ["a"]]);
+  });
+  test("IDE-201 where a drop on a rail goes: beside the icon under the pointer, else the end of a place", () => {
+    const rail = { top: 0, bottom: 800 };
+    const top: RailSpot[] = [{ id: "a", group: "top", top: 0, bottom: 36 }, { id: "b", group: "top", top: 40, bottom: 76 }];
+    const foot: RailSpot = { id: "settings", group: "foot", top: 760, bottom: 796 };
+    const spots = [...top, foot];
+    expect(railDropAt(45, spots, rail, false)).toEqual({ low: false, beside: "b", after: false, y: 40 });
+    expect(railDropAt(70, spots, rail, false)).toEqual({ low: false, beside: "b", after: true, y: 76 });
+    expect(railDropAt(200, spots, rail, false)).toEqual({ low: false, beside: "b", after: true, y: 76 });
+    // the rail's lower half: the bottom place, though nothing lives there yet
+    expect(railDropAt(600, spots, rail, false)).toEqual({ low: true, y: 600 });
+    expect(railDropAt(780, spots, rail, false)).toEqual({ low: true, y: 780 });
+    expect(railDropAt(765, spots, rail, true)).toEqual({ low: false, foot: true, beside: "settings", after: false, y: 760 });
+    expect(railDropAt(300, [...top, { id: "c", group: "low", top: 90, bottom: 126 }, foot], rail, false)).toEqual({ low: true, beside: "c", after: true, y: 126 });
+  });
+  test("IDE-200 a full view's and an action's icon menu: open or close · Move to ▸ without the bottom panel · its order", () => {
+    calls.length = 0;
+    const git = SPACE_VIEWS.find((v) => v.id === "git")!;
+    const spot = { side: "left" as const, low: false, foot: false, before: "diff" };
+    const es = iconMenu({ view: git, label: "Git", on: false, run: () => calls.push("run"), place: "left", spot, moved: false }, A);
+    expect(labels(es)).toEqual(["Open Git", "|", "Move to ▸", "Move icon up", "Move icon down", "Reset all view locations"]);
+    const move = byValue(es, "move");
+    expect(move?.type === "submenu" && labels(move.entries)).toEqual(["Left top ✓", "Left bottom", "Right top", "Right bottom", "|", "Reset location"]);
+    expect((byValue(es, "icon-down") as { disabled?: boolean }).disabled).toBe(true);
+    select(es, "run");
+    select(es, "icon-up");
+    const settings = ACTION_ICONS.find((v) => v.id === "settings")!;
+    const at = iconMenu({ view: settings, label: "Settings", on: true, run: () => {}, place: "right", spot: { ...spot, side: "right" }, moved: true }, A);
+    expect(labels(at)[0]).toBe("Close Settings");
+    select(at, "move-reset");
+    expect(calls).toEqual(["run", "git before diff left", "foot settings"]);
+    // a rail that holds such an icon can't be hidden
+    expect((byValue(railMenu(view("claude"), [view("claude")], A, undefined, true), "hide-rail") as { disabled?: boolean }).disabled).toBe(true);
   });
 });
 

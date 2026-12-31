@@ -1,5 +1,6 @@
-import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, ItemRow, PanelBar, SegmentedControl, Spinner, Switch, Text } from "@pervidere/design-system";
-import { IconAgent, IconFlows, IconHistory, IconPanelClose, IconPlay, IconPlus, IconTextFile } from "@pervidere/design-system/icons";
+import { ActionIconButton, Alert, Box, Button, FilterChoices, FilterField, FilterRow, Flex, ItemRow, SegmentedControl, Spinner, Switch, Text } from "@pervidere/design-system";
+import { ViewBar } from "../containers/ViewBar.tsx";
+import { IconAgent, IconFlows, IconHistory, IconPlay, IconPlus, IconTextFile } from "@pervidere/design-system/icons";
 import { type AgentEngine, ENGINE_NAME, type LibraryScope, type LoopGraph } from "@pervidere/schema";
 import { type KeyboardEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useAgent, useEngine } from "../../lib/agent.ts";
@@ -15,7 +16,6 @@ import { loopRowChips } from "../../lib/loopGraph.ts";
 import { useLoopFiles } from "../../lib/loopFiles.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { SOURCE_NAME, shownName } from "../../lib/shownName.ts";
-import { useExplorer } from "../../store.ts";
 import { PanelsSection } from "../panels/PanelsSection.tsx";
 import { DeleteEntry } from "./DeleteEntry.tsx";
 import { entryEntries, pinEntry } from "./entryMenu.tsx";
@@ -92,8 +92,8 @@ export function FlowsSidePanel() {
   return (
     <>
       <div style={{ display: "contents" }} data-menu="" onContextMenu={menuOn(area)}>
-        <PanelBar
-          label={aiOn ? "Agents & flows" : "Flows"}
+        <ViewBar
+          title={aiOn ? "Agents & flows" : "Flows"}
           tabs={
             aiOn && (
               <SegmentedControl
@@ -109,8 +109,7 @@ export function FlowsSidePanel() {
           }
         >
           <ActionIconButton label={`New ${tab}`} icon={<IconPlus />} size="2xs" color="fg.subtle" onClick={() => make(tab)} />
-          <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
-        </PanelBar>
+        </ViewBar>
       </div>
       <div className="pv-fl-side" role="region" aria-label={aiOn ? "Agents and flows" : "Flows"} onContextMenu={menuOn(area)}>
         <FilterRow>

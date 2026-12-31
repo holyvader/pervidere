@@ -1,16 +1,17 @@
 import { Panel } from "@pervidere/design-system";
 import { memo } from "react";
-import { isWorking, useAgent } from "../../lib/agent.ts";
+import { useAgent } from "../../lib/agent.ts";
 import { usePlugins } from "../../lib/pluginsStore.ts";
-import { endDrag, revealView, rightContent, rightViews, startDrag, useViewLayout, VIEW_DRAG_TYPE } from "../../lib/viewContainers.ts";
-import { markOf, railGroups } from "../../lib/viewLayout.ts";
+import { railGroupsOf, railOf, rightContent, useViewLayout } from "../../lib/viewContainers.ts";
+import type { ViewInfo } from "../../lib/viewLayout.ts";
 import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../../store.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { HostedView } from "./HostedView.tsx";
-import { ViewIcon } from "./viewIcon.tsx";
+import { useRailIcons } from "./railIcons.tsx";
+import { iconDragProps, railDropProps } from "./railDrop.ts";
+import { RailBadge, RailDropLine } from "./RailParts.tsx";
 import { SplitPlaces } from "./SplitPlaces.tsx";
-import { railMenu } from "./viewMenus.tsx";
 import "./containers.css";
 
 /**
@@ -25,23 +26,25 @@ export function RightSidebar() {
   const unfolded = useExplorer(detailsShown);
   useExplorer((s) => !!s.pluginSpace);
   const layout = useViewLayout((s) => s.layout);
+  useViewLayout((s) => s.covered);
   useAgent((s) => s.open);
   usePlugins((s) => s.list);
   usePlugins((s) => s.consents);
   const content = rightContent();
-  if (!content) return null;
+  // nothing to show beside a full view: it takes the rail's room too, unless the rail holds an icon that is nowhere else
+  if (!content && !railOf("right").some((v) => v.kind)) return null;
   return (
     <>
       <Panel
         resize={{ width, onWidthChange: useExplorer.getState().setSidebarWidth, onWidthCommit: saveSidebarWidth, defaultWidth: SIDEBAR_WIDTH }}
-        collapse={{ collapsed: !unfolded, strip: null, width: 0 }}
+        collapse={{ collapsed: !unfolded || !content, strip: null, width: 0 }}
         display="flex"
         flexDirection="column"
         overflowY="hidden"
         data-container="right"
         {...viewDropProps("right")}
       >
-        {"split" in content ? (
+        {!content ? null : "split" in content ? (
           <SplitPlaces side="right" top={<View key={content.split[0]} id={content.split[0]} container="right" half={0} />} bottom={<View key={content.split[1]} id={content.split[1]} container="right" half={1} />} />
         ) : (
           <View key={content.view} id={content.view} container="right" />
@@ -56,63 +59,35 @@ export function RightSidebar() {
 const View = memo(HostedView);
 
 /**
- * The right sidebar's icon rail (R6), the activity bar's twin at the window's right edge: one icon per
- * view, every one of them whether the sidebar is open or folded (Claude's working dot). A click opens the
- * view in the place it lives in; on the view already shown it folds the sidebar, as the activity bar does.
- * The marks (contract IDE-112): the one view shown has the whole hexagon, of two the top one its upper
- * half and the bottom one its lower half; outlines while the sidebar is folded.
+ * The right sidebar's icon rail (R6), the activity bar's twin at the window's right edge: every icon that
+ * lives on the right, whether the sidebar is open or folded (its own views, and any icon moved here;
+ * containers/railIcons.tsx). A click opens the view in the place it lives in; on the view already shown it
+ * folds the sidebar, as the activity bar does. The marks (contract IDE-112): the one view shown has the whole
+ * hexagon, of two the top one its upper half and the bottom one its lower half; outlines while folded.
  */
 function RightRail({ folded }: { folded: boolean }) {
-  const running = useAgent(isWorking);
-  useAgent((s) => s.open);
-  const layout = useViewLayout((s) => s.layout);
-  const views = rightViews();
-  const groups = railGroups(views, layout.low);
-  const content = rightContent();
-  const pair = content && "split" in content ? content.split : undefined;
-  const mark = (id: string) => markOf(id, pair ? pair[0] : content && "view" in content ? content.view : undefined, pair?.[1]);
-  const icon = (v: (typeof views)[number]) => (
-        <div key={v.id} className="pv-rail__item" data-mark={mark(v.id)} data-folded={folded ? "" : undefined}>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={!!mark(v.id)}
-            className="pv-rail__btn"
-            aria-label={`Show ${v.title}`}
-            title={v.id === "claude" && running ? `${v.title} · working` : v.title}
-            data-menu=""
-            data-view={v.id}
-            draggable={v.movable}
-            onClick={() => (!folded && mark(v.id) ? useExplorer.getState().setDetailsOpen(false) : revealView(v.id))}
-            onContextMenu={(e) => openMenu(e, railMenu(v, views), v.title)}
-            onDragStart={(e) => {
-              e.dataTransfer.setData(VIEW_DRAG_TYPE, v.id);
-              e.dataTransfer.effectAllowed = "move";
-              startDrag(v.id);
-            }}
-            onDragEnd={endDrag}
-          >
-            <ViewIcon id={v.id} />
-          </button>
-          {v.id === "claude" && running && <span className="pv-rail__dot" aria-label="working" />}
-        </div>
-  );
+  const { icons, shown } = useRailIcons("right");
+  const groups = railGroupsOf("right", shown);
+  const icon = ({ id }: ViewInfo) => {
+    const i = icons.get(id)!;
+    return (
+      <div key={id} className="pv-rail__item" data-mark={i.mark} data-folded={i.view.kind ? undefined : folded ? "" : undefined} data-icon={id} data-rail-spot={i.group}>
+        <button type="button" role="tab" aria-selected={!!i.mark} className="pv-rail__btn" aria-label={i.view.kind ? i.label : `Show ${i.view.title}`} title={id === "claude" && i.badge ? `${i.label} · working` : i.label} data-menu="" data-view={id} onClick={i.run} onContextMenu={(e) => openMenu(e, i.menu, i.view.title)} {...iconDragProps(i.view)}>
+          {i.icon}
+        </button>
+        {id === "claude" && i.badge ? <span className="pv-rail__dot" aria-label="working" /> : <RailBadge badge={i.badge} tone={i.badgeTone} />}
+      </div>
+    );
+  };
   return (
-    <div
-      className="pv-rail pv-rail--edge"
-      role="tablist"
-      aria-orientation="vertical"
-      aria-label="Right sidebar"
-      data-rail=""
-      onContextMenu={(e) => views[0] && openMenu(e, railMenu(views[0], views), "Right sidebar")}
-      {...viewDropProps("right")}
-    >
+    <div className="pv-rail pv-rail--edge" role="tablist" aria-orientation="vertical" aria-label="Right sidebar" data-rail="" onContextMenu={(e) => shown[0] && openMenu(e, icons.get(shown[0].id)!.menu, "Right sidebar")} {...railDropProps("right")}>
       {groups.top.map(icon)}
-      {/* the views that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
+      {/* the icons that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
       {groups.low.length > 0 && <div className="pv-rail__divider" role="separator" aria-label="Views of the bottom place" data-rail-divider="" />}
       {groups.low.map(icon)}
       {/* the rest of the rail: a click unfolds a folded sidebar as it was */}
       <div className="pv-rail__fill" onClick={() => folded && useExplorer.getState().setDetailsOpen(true)} />
+      <RailDropLine side="right" />
     </div>
   );
 }

@@ -1,12 +1,12 @@
-import { ActionIconButton, FilterField, FilterRow, PanelBar, SegmentedControl } from "@pervidere/design-system";
-import { IconAgent, IconPanelClose, IconRescan } from "@pervidere/design-system/icons";
+import { ActionIconButton, FilterField, FilterRow, SegmentedControl } from "@pervidere/design-system";
+import { ViewBar } from "../containers/ViewBar.tsx";
+import { IconAgent, IconRescan } from "@pervidere/design-system/icons";
 import { type KeyboardEvent, useMemo } from "react";
 import { listBy, loadContracts, pickFolder, pickTag, searchFor, shownFolder, shownTag, useContracts, useContractViews } from "../../lib/contracts.ts";
 import { type FolderView, folderName, folderProblems, headline, type TaggedContract, type TagGroup, tagGroups } from "../../lib/contractsView.ts";
 import { useAiName, useEngine } from "../../lib/agent.ts";
 import { closeDraft, useContractsDraft, writeContracts } from "../../lib/contractsDraft.ts";
 import { canChangeFiles } from "../../lib/fileOps.ts";
-import { useExplorer } from "../../store.ts";
 import { menuOn, openMenu } from "../../lib/menuHost.ts";
 import { areaMenu, contractMenu, draftMenu, folderMenu, tagMenu } from "./contractsMenu.tsx";
 import { StateBadge } from "./StateBadge.tsx";
@@ -41,8 +41,8 @@ export function ContractsSidePanel() {
   return (
     <>
       <div style={{ display: "contents" }} data-menu="" onContextMenu={menuOn(areaMenu)}>
-        <PanelBar
-          label="Contracts"
+        <ViewBar
+          title="Contracts"
           tabs={
             views.length > 0 && (
               <SegmentedControl
@@ -60,8 +60,7 @@ export function ContractsSidePanel() {
         >
           {engine && canChangeFiles() && <ActionIconButton label={`Write contracts with ${ai}`} icon={<IconAgent />} size="2xs" color="fg.subtle" aria-pressed={drafting} onClick={() => writeContracts()} />}
           <ActionIconButton label="Read the contracts again" icon={<IconRescan />} size="2xs" color="fg.subtle" onClick={() => void loadContracts()} />
-          <ActionIconButton label="Hide the side panel" icon={<IconPanelClose />} size="2xs" color="fg.subtle" onClick={() => useExplorer.getState().setTreeOpen(false)} />
-        </PanelBar>
+        </ViewBar>
       </div>
       {views.length > 0 && (
         <FilterRow>

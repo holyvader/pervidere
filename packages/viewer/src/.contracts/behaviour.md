@@ -265,6 +265,10 @@ IDE-196 New panel offers the app's ready-made panels: one is added as it is, wit
   tags: panels
 IDE-197 a panel can be copied as text and pasted in another project: what is pasted is checked as strictly as an assistant's answer and saved for you only, under a name that is free
   tags: panels, sharing, security
+IDE-200 every icon on the left and right rails can be moved to the top or the bottom of either rail, those of full views, Projects, Scripts and Settings included: its panel or its list opens where the icon is, and a full view still covers the main area
+  tags: panels
+IDE-201 an icon can be put anywhere among the others by dragging it along a rail or from its menu, and the order is kept: an icon that isn't there now keeps its spot, and a new one follows its usual neighbour
+  tags: panels
 IDE-202 several steps of a flow are selected as on the diagram, with ⇧ or ⌘ and a click or with a box drawn on the empty canvas, and moved, lined up, grouped and removed together, also from the right-click menu
   tags: flows, menus
 IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outside a group, not the start, that don't lead to different steps in the same case; otherwise the menu says why, and a step that edits gets its own copy of the project

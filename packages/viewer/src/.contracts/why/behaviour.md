@@ -310,14 +310,22 @@ tickets: #286
 Part of the calmer design Bart approved on 2026-12-30: a narrow log keeps its room for the subject, which is what you read first, and labels in front of it moved every subject to another place
 tickets: #288
 
+## IDE-200 every icon on the left and right rails can be moved to the top or the bottom of either rail, those of full views, Projects, Scripts and Settings included: its panel or its list opens where the icon is, and a full view still covers the main area
+Bart (2026-12-31): "I would like to move all icons on the rails and change their positions even if they cover the main area. Moving to the left bottom area pins the icon there and pins the panel also to this area - full view panels are still full views". Until then Projects, Git, Tests, Contracts, Agents & flows, Scripts and Settings stayed where they were. A full view's list is there only while the full view is on, so an icon of one in a bottom place doesn't split the panel by itself (IDE-110). Git has no list and still takes the left panel's room. A view opened over the list (the assistant, asked about a failing test) covers it without leaving the full view. None of these icons goes to the bottom panel: it has tabs, not a rail.
+tickets: #292
+
+## IDE-201 an icon can be put anywhere among the others by dragging it along a rail or from its menu, and the order is kept: an icon that isn't there now keeps its spot, and a new one follows its usual neighbour
+The same message: "change their positions". Tests, plugins and custom panels come and go with the project, so the order holds names, not the icons on screen: another project must not forget where an icon was put.
+tickets: #292
+
 ## IDE-202 several steps of a flow are selected as on the diagram, with ⇧ or ⌘ and a click or with a box drawn on the empty canvas, and moved, lined up, grouped and removed together, also from the right-click menu
 Bart asked for it on 2026-12-31: "select multiple nodes (like on diagram) and group them (if applicable) from the context menu or delete them or move". One step at a time made a change of a big flow a long row of the same presses: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294
 
 ## IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outside a group, not the start, that don't lead to different steps in the same case; otherwise the menu says why, and a step that edits gets its own copy of the project
 A group has one way out for each case and can't start a flow, and two steps that write in one folder at once would lose each other's work. The reason stays in the menu, greyed: an entry that isn't there leaves you guessing: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294
 
 ## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
 The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294

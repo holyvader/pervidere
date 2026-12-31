@@ -11,16 +11,22 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.168
-- New: Select several steps in the flow editor, and move, line up, group or remove them together (#293)
+## 0.8.169
+- New: Select several steps in the flow editor, and move, line up, group or remove them together (#294)
   ⇧ or ⌘ and a click, or ⇧ and a drag for a box; right-click one of them for the menu, which says why when they can't run in parallel.
   A group can be taken apart again with Ungroup.
-- New: Undo and redo in the flow editor, with ⌘Z and ⇧⌘Z (#293)
+- New: Undo and redo in the flow editor, with ⌘Z and ⇧⌘Z (#294)
   Removing a group no longer asks first: it says what went, with Undo beside it.
-- Better: The flow editor's panel, connections and toolbar are calmer (#293)
+- Better: The flow editor's panel, connections and toolbar are calmer (#294)
   The panel shows the flow or the selected step, one setting on a line, and under Goes to what happens in each case.
   Connections go round the steps at right angles, with words only for a condition or a limit; click one to edit it.
   The toolbar has the kinds of steps by name, what starts a flow is under Start, and Arrange and Run now have menus.
+
+## 0.8.167
+- New: Move any icon on the left and right bars (#292)
+  Drag an icon along its bar or to the other one, or right-click it: Move to, Move icon up, Move icon down.
+  Projects, Git, Tests, Contracts, Agents & flows, Scripts and Settings move too. Tests' list, for example, then opens where its icon is, and Tests itself still fills the main area.
+  "Reset all view locations" puts everything back.
 
 ## 0.8.166
 - Fixed: A flow no longer ends when you ask for changes at a question that only has an Approve connection (#291)

@@ -106,12 +106,12 @@ tickets: #289
 
 ## LOOK-R38 the flow editor's panel shows the flow or what is selected, never both, one setting on one line with its value at the right; a small number is changed with − and +
 Bart (2026-12-31): the panel is "too generic and inputs like Rounds per step are taking too much space". A number of one digit had a field as wide as the panel: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294
 
 ## LOOK-R39 a flow's connections run at right angles round the steps, never behind one, and have words only for a condition or a limit; with something selected the other connections step back
 Bart (2026-12-31): "Connections are too dense and it is hard to read them". Curves crossed the cards and each other, and every one had a label, also the ones that always go on: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294
 
 ## LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
 Bart picked it on the canvas on 2026-12-31 (toolbar B, the steps stay in the bar) over one Add menu, and what starts a flow is called Start, not When: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #293
+tickets: #294

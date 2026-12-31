@@ -64,7 +64,7 @@
 .pv-log__body--split { flex-direction: row; flex-wrap: wrap; gap: 14px; align-items: flex-start; }
 .pv-log__body--split > .pv-log__code { flex: 1 1 360px; min-width: 0; }
 .pv-log__fields { display: flex; flex-wrap: wrap; gap: 5px; font-size: var(--pv-text-note); }
-.pv-log__field { padding: 0 6px; border-radius: 4px; background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
+.pv-log__field { padding: 0 6px; border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg-muted); color: var(--chakra-colors-fg-muted); }
 .pv-log__field b { font-weight: 400; color: var(--chakra-colors-fg); }
 .pv-log__field--null, .pv-log__field--null b { color: var(--chakra-colors-fg-subtle); }
 .pv-log__fold { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); white-space: nowrap; }

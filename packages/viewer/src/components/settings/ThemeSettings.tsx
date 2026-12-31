@@ -20,6 +20,7 @@ import {
   TagChip,
   parseThemeFile,
   saveCustomTheme,
+  SegmentedControl,
   setAppTheme,
   Text,
   Textarea,
@@ -46,6 +47,7 @@ import "../debug/debug.css";
 import "./settings.css";
 import "../views/preview.css";
 import { openMenu } from "../../lib/menuHost.ts";
+import { ShapePicker } from "./ShapePicker.tsx";
 import { colorGroupMenu, colorRowMenu } from "./themeMenus.tsx";
 
 /** A theme drawn small: its toolbar, a panel with text, a line of code in its colours. */
@@ -85,13 +87,16 @@ function ThemeSwatch({ theme }: { theme: AppTheme }) {
  * a link badge.
  */
 /** The Changes group's seed as the compare view shows it: the "vs master" chip (diff.master tokens, live). */
-/** The Interface group's shapes: a selected tab beside another, the active view's hexagon, your message. */
+/** The Interface group's shapes: a selected tab beside another, a switch, the active view's hexagon, your message. */
 function InterfaceSample({ onContextMenu }: { onContextMenu?: (e: ReactMouseEvent) => void }) {
   return (
     <div className="pv-theme-interface" data-theme-sample="Interface" aria-label="Interface sample" role="img" data-menu="" tabIndex={-1} onContextMenu={onContextMenu}>
       <div className="pv-theme-interface__tabs">
         <span className="pv-ttab" aria-selected="true">Selected</span>
         <span className="pv-ttab">Other tab</span>
+      </div>
+      <div className="pv-theme-interface__switch" inert>
+        <SegmentedControl label="Sample switch" value="a" options={[{ value: "a", label: "Open files" }, { value: "b", label: "This file" }]} onValueChange={() => {}} />
       </div>
       <div className="pv-theme-interface__row">
         <span className="pv-hexview" />
@@ -595,7 +600,9 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
                   {GROUP_HINT[group]}
                 </Text>
               )}
-              {THEME_COLOR_FIELDS.filter((f) => f.group === group).map((f) => {
+              {group === "Interface" && <ShapePicker value={theme.shape} onValueChange={(shape) => update({ shape })} />}
+              {/* only the Cut shape has a cut edge to colour */}
+              {THEME_COLOR_FIELDS.filter((f) => f.group === group && (f.key !== "edgeCut" || (theme.shape ?? "cut") === "cut")).map((f) => {
                 const optional = isOptionalColorKey(f.key);
                 const set = theme.colors[f.key] !== undefined;
                 const value = theme.colors[f.key] ?? (isOptionalColorKey(f.key) ? defaults[f.key] : "");

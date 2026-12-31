@@ -165,7 +165,7 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
 /* "as written": a prop as its attribute, `switcher={<ViewSwitch />}`; a component's own render folded under a quiet line */
 /* `switcher={<ViewSwitch />}` reads as one: the row's gap closed around the braces */
 /* as written: the button by a name that opens its own render, and the popup */
-.pv-rtree__ownbtn { all: unset; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border-radius: 4px; cursor: pointer; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-muted); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
+.pv-rtree__ownbtn { all: unset; display: inline-flex; align-items: center; gap: 3px; height: 18px; padding: 0 5px; border-radius: var(--chakra-radii-l1); cursor: pointer; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-muted); box-shadow: inset 0 0 0 1px var(--chakra-colors-border); }
 .pv-rtree__ownbtn:hover { color: var(--fg); background: var(--chakra-colors-bg-emphasized); }
 .pv-rtree__ownbtn[aria-pressed="true"] { color: var(--fg); background: var(--chakra-colors-border-emphasized); box-shadow: inset 0 0 0 1px var(--chakra-colors-fg-disabled); }
 .pv-rtree__ownbtn:focus-visible { outline: 1.5px solid var(--sel); }
@@ -178,7 +178,7 @@ html[data-palette="tinted"] .pv-stack .pv-stack__sliver { background-color: var(
    (`.pv-crumbs`): a breadcrumb, an address, a title. */
 .pv-rtree__tabs { display: flex; align-items: stretch; gap: 0; height: var(--pv-bar-h); box-sizing: border-box; padding: 0; border-bottom: 1px solid var(--chakra-colors-border); background: var(--chakra-colors-shell-bg); flex-shrink: 0; }
 .pv-rtree__tablist { display: flex; align-items: stretch; gap: 0; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
-.pv-rtree__tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-right: 1px solid var(--chakra-colors-border); margin-bottom: -1px; font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-subtle); cursor: pointer; white-space: nowrap; }
+.pv-rtree__tab { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; padding: 0 8px 0 12px; border-right: 1px solid var(--chakra-colors-border); font: 500 var(--pv-text-note)/1 var(--chakra-fonts-mono); color: var(--fg-subtle); cursor: pointer; white-space: nowrap; }
 .pv-rtree__tab:not([aria-selected="true"]) { transition: color var(--pv-dur-hover) ease, background-color var(--pv-dur-hover) ease; }
 .pv-rtree__tab[aria-selected="true"] { background: var(--chakra-colors-panel-bg); color: var(--fg); }
 .pv-rtree__tab:hover { color: var(--fg); background: var(--chakra-colors-bg-subtle); }

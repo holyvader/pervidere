@@ -788,11 +788,19 @@ export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exac
   return { accent: SELECTION_BLUE[theme.mode], ...shapeDefaults(theme), ...codeDefaults(theme), ...editorDefaults(theme), ...issueDefaults(theme), diffBase: theme.mode === "dark" ? "#b9a3f0" : "#6b3fc0", ...lanes, ...BLAME_AGES[theme.mode], ...testDefaults(theme), ...coverageDefaults(theme), ...deltaDefaults(theme), ...previewDefaults(theme), ...projectDefaults(theme), ...httpDefaults(theme), ...contractDefaults(theme), ...debugDefaults(theme), ...FIND_COLORS };
 }
 
+/** The interface's shapes: square, round, or the logo's cut corners (shapes.css, tabs.css). */
+export const THEME_SHAPES = ["simple", "round", "cut"] as const;
+export type ThemeShape = (typeof THEME_SHAPES)[number];
+export const DEFAULT_SHAPE: ThemeShape = "cut";
+const isShape = (v: unknown): v is ThemeShape => (THEME_SHAPES as readonly unknown[]).includes(v);
+
 export interface AppTheme {
   id: string;
   label: string;
   mode: ThemeMode;
   colors: ThemeColors;
+  /** The shape of tabs, switches, buttons, fields, messages and dialogs. Unset: DEFAULT_SHAPE. */
+  shape?: ThemeShape;
   hint?: string;
   /** A built-in theme (not editable; duplicate it to change it). */
   builtIn?: boolean;
@@ -1055,14 +1063,14 @@ export function toAppTheme(v: unknown, id?: string): AppTheme | undefined {
   }
   const label = isString(o.label) && o.label.trim() ? o.label.trim().slice(0, 40) : "Custom theme";
   const mode: ThemeMode = o.mode === "light" || o.mode === "dark" ? o.mode : isDark(out.background) ? "dark" : "light";
-  return { id: id ?? (isString(o.id) && /^custom-[a-z0-9]+$/.test(o.id) ? o.id : newThemeId()), label, mode, colors: out };
+  return { id: id ?? (isString(o.id) && /^custom-[a-z0-9]+$/.test(o.id) ? o.id : newThemeId()), label, mode, colors: out, ...(isShape(o.shape) ? { shape: o.shape } : {}) };
 }
 
 export const newThemeId = () => `custom-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
-/** A theme as a file to share: `{ "name", "mode", "colors" }`, the format `parseThemeFile` reads. */
+/** A theme as a file to share: `{ "label", "mode", "shape", "colors" }`, the format `parseThemeFile` reads. */
 export function themeFile(theme: AppTheme): string {
-  return JSON.stringify({ $schema: "pervidere-theme/1", label: theme.label, mode: theme.mode, colors: theme.colors }, null, 2);
+  return JSON.stringify({ $schema: "pervidere-theme/1", label: theme.label, mode: theme.mode, shape: theme.shape, colors: theme.colors }, null, 2);
 }
 
 /** JSON with comments and trailing commas (VS Code's theme files) → JSON. */
@@ -1234,7 +1242,8 @@ function toPluginTheme(v: unknown): AppTheme | undefined {
   return t && { ...t, plugin: { id: p.id, name: p.name.slice(0, 60) } };
 }
 
-const storedPluginTheme = ({ id, label, mode, colors, plugin }: AppTheme) => ({ id, label, mode, colors, plugin });
+const storedTheme = ({ id, label, mode, colors, shape }: AppTheme) => ({ id, label, mode, colors, shape });
+const storedPluginTheme = ({ id, label, mode, colors, shape, plugin }: AppTheme) => ({ id, label, mode, colors, shape, plugin });
 
 function readState(): Omit<ThemeState, "active"> {
   const contributed = readJson<unknown[]>(K.plugins, [], Array.isArray)
@@ -1312,6 +1321,10 @@ function apply(theme: AppTheme) {
   root.classList.toggle("dark", theme.mode === "dark");
   root.classList.toggle("light", theme.mode === "light");
   if (root.style) root.style.backgroundColor = theme.colors.sidebar;
+  // the cut corners are the styles' own; the other shapes hang on this
+  const shape = theme.shape ?? DEFAULT_SHAPE;
+  if (shape === "cut") root.removeAttribute("data-shape");
+  else root.setAttribute("data-shape", shape);
   let style = document.getElementById(STYLE_ID);
   if (!style) {
     style = document.createElement("style");
@@ -1420,7 +1433,7 @@ export function saveCustomTheme(theme: AppTheme) {
   const s = current();
   const t: AppTheme = { ...theme, builtIn: false, exact: false, mode: isDark(theme.colors.background) ? "dark" : "light" };
   const custom = s.custom.some((c) => c.id === t.id) ? s.custom.map((c) => (c.id === t.id ? t : c)) : [...s.custom, t];
-  writeJson(K.custom, custom.map(({ id, label, mode, colors }) => ({ id, label, mode, colors })));
+  writeJson(K.custom, custom.map(storedTheme));
   commit({ ...s, custom });
 }
 
@@ -1483,7 +1496,7 @@ export function deleteCustomTheme(id: string) {
     unsaved = undefined;
   }
   const custom = s.custom.filter((c) => c.id !== id);
-  writeJson(K.custom, custom.map(({ id, label, mode, colors }) => ({ id, label, mode, colors })));
+  writeJson(K.custom, custom.map(storedTheme));
   const next = { ...s, custom };
   const fallback = DEFAULT_THEME[gone.mode];
   if (next.id === id) {
@@ -1503,7 +1516,7 @@ export function deleteCustomTheme(id: string) {
 
 /** A copy of any theme as a new custom one (not saved). */
 export function duplicateTheme(theme: AppTheme, label = `${theme.label} copy`): AppTheme {
-  return { id: newThemeId(), label, mode: theme.mode, colors: { ...theme.colors } };
+  return { id: newThemeId(), label, mode: theme.mode, colors: { ...theme.colors }, ...(theme.shape ? { shape: theme.shape } : {}) };
 }
 
 const subscribe = (l: () => void) => {

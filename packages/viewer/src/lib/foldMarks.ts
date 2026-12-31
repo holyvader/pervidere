@@ -77,7 +77,7 @@ export const foldMarks = (file: string, readOnly: boolean): Extension => [
 const foldTheme = EditorView.theme({
   ".cm-foldGutter .cm-gutterElement": { padding: "0 4px 0 2px", cursor: "pointer", display: "flex", alignItems: "center" },
   // (in em: it grows with the code's text)
-  ".cm-pvFold": { "--cut": ".4em", "--cut-round": ".12em", display: "flex", alignItems: "center", justifyContent: "center", width: "1.4em", height: "1.4em", color: "var(--pv-ed-gutter, var(--chakra-colors-fg-subtle))", transition: "opacity var(--pv-dur-hover) var(--pv-ease)" },
+  ".cm-pvFold": { "--cut": ".4em", "--cut-round": ".12em", "--round": ".3em", display: "flex", alignItems: "center", justifyContent: "center", width: "1.4em", height: "1.4em", color: "var(--pv-ed-gutter, var(--chakra-colors-fg-subtle))", transition: "opacity var(--pv-dur-hover) var(--pv-ease)" },
   ".cm-pvFold svg": { width: "1em", height: "1em" },
   ".cm-pvFold[data-open]": { opacity: "0" },
   ".cm-gutters:hover .cm-pvFold[data-open]": { opacity: "1" },

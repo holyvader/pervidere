@@ -36,7 +36,7 @@ tickets: #270
 Bart (2026-12-30) picked it over marks drawn on the scrollbar itself, which took no width but covered the scrollbar where they met. The design: https://claude.ai/artifact/XurcCn4LW5q6V2syTymFrx
 tickets: #272
 
-## LOOK-R19 a named button has the app's cut corners, top right and bottom left, also where its own style takes the browser's away
+## LOOK-R19 a named button has the theme's shape, in Cut the top right and bottom left corners cut, also where its own style takes the browser's away
 Bart (2026-12-30), on the picture of the Changes panel: "the wrong shape of the button". `all: unset` in a button's own class also resets `corner-shape`, so those buttons came out rounded
 tickets: #276
 
@@ -122,4 +122,12 @@ tickets: #296
 
 ## LOOK-R42 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
 Bart (2026-12-31): the selected tab's cut edge stayed "darker blue" in his own theme. The diagram colours set the selection's blue on the whole page after the theme does, with a rule as specific as the theme's in dark, so theirs won outside the diagram too.
+tickets: #297
+
+## LOOK-R43 the theme's shape, Simple, Round or Cut, is on tabs, switches, buttons, fields, messages and dialogs alike: Simple is square, Round rounds a tab's two top corners only; hexagons and the diagram's cards keep their form
+Bart (2026-12-31) asked to pick the tabs' shape per theme, "simple tabs no roundings", "like simple but roundy" and the current one, then for the switch, buttons, fields, messages and dialogs to follow it. A round tab has the send button's 6px, "but only top-left and top-right corner". He said build after seeing all three on the canvas: https://claude.ai/artifact/N9ot9N2rQ2oSc1LGCuxGZ6
+tickets: #297
+
+## LOOK-R44 a selected tab never touches the top of its bar: every boxed tab starts 3px under it, in every theme and shape
+Bart (2026-12-31): "add 3px space between the top of the tab and the container so it is not sticky - apply to all themes and shapes"
 tickets: #297

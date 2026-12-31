@@ -186,6 +186,7 @@ else fail("no theme tiles in Settings");
 // a custom theme's editor: the Interface sample (tabs, hexagon, message) has its group's menu
 await page.getByRole("dialog").getByRole("button", { name: /^New theme/ }).click();
 await expectMenu("theme editor: Interface sample", page.locator('[data-theme-sample="Interface"]'), ["Reset Interface colours"], { inDialog: true });
+await expectMenu("theme editor: Shape", page.getByRole("dialog").getByRole("radio", { name: "Round" }), ["Use Simple", "Use Round", "Copy", "Reset Shape to the default"], { inDialog: true });
 await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
 await page.getByRole("dialog").getByRole("button", { name: "Delete for good?" }).click();
 const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();

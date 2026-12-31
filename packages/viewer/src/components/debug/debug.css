@@ -75,7 +75,7 @@
 .pv-dbg__muted { color: var(--chakra-colors-fg-subtle); }
 .pv-dbg__err { color: var(--chakra-colors-red-fg); overflow: hidden; text-overflow: ellipsis; }
 .pv-dbg__pad { padding: 6px 8px; margin: 0; }
-.pv-dbg__input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 3px 8px; border: 1px solid var(--chakra-colors-border); border-radius: 4px; background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: var(--pv-text-note) var(--chakra-fonts-code); }
+.pv-dbg__input { width: 100%; box-sizing: border-box; margin-top: 4px; padding: 3px 8px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: var(--pv-text-note) var(--chakra-fonts-code); }
 .pv-dbg__input:focus { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
 .pv-dbg__console { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
 .pv-dbg__ctools { display: flex; align-items: center; gap: 6px; box-sizing: border-box; height: var(--pv-bar-h); flex: none; padding: 0 6px; border-bottom: 1px solid var(--chakra-colors-border-subtle); }
@@ -105,9 +105,9 @@
 .pv-dbg__sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* The breakpoint gutter's field (BreakpointMenu) */
-.pv-bpfield { position: fixed; z-index: 1500; width: 400px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); box-shadow: var(--chakra-shadows-lg); font-size: var(--pv-text-note); }
+.pv-bpfield { position: fixed; z-index: 1500; width: 400px; padding: 8px 10px; display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l2); background: var(--chakra-colors-bg-panel, var(--chakra-colors-bg)); box-shadow: var(--chakra-shadows-lg); font-size: var(--pv-text-note); }
 .pv-bpfield__label { color: var(--chakra-colors-fg-muted); }
-.pv-bpfield__input { padding: 4px 8px; border: 1px solid var(--chakra-colors-border); border-radius: 4px; background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: var(--pv-text-note) var(--chakra-fonts-code); }
+.pv-bpfield__input { padding: 4px 8px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l1); background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); font: var(--pv-text-note) var(--chakra-fonts-code); }
 .pv-bpfield__input:focus { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: -1px; }
 .pv-bpfield__hint { color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); }
 

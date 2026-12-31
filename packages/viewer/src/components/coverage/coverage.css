@@ -357,7 +357,7 @@
 .pv-ccmp-head__totals b { color: var(--chakra-colors-fg); font-weight: 600; font-variant-numeric: tabular-nums; }
 .pv-ccmp-head__count { margin-left: auto; }
 .pv-ccmp-runs { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
-.pv-ccmp-runs button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg); }
+.pv-ccmp-runs button { all: unset; cursor: pointer; padding: 1px 6px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-fg); }
 .pv-ccmp-runs button:hover, .pv-ccmp-runs button:focus-visible { background: var(--chakra-colors-bg-muted); }
 .pv-ccmp-runs button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .pv-ccmp-runs code { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }

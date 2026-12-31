@@ -1,7 +1,9 @@
 /* Settings → Appearance (theme tiles) and Editor colours (previews): ThemeSettings.tsx, EditorColours.tsx */
 .pv-theme-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 10px; }
-.pv-theme-tile { position: relative; display: flex; flex-direction: column; border-radius: 8px; }
+.pv-theme-tile { position: relative; display: flex; flex-direction: column; border-radius: var(--chakra-radii-l3); }
 .pv-theme-tile__pick { all: unset; box-sizing: border-box; display: flex; flex-direction: column; gap: 6px; padding: 4px; border-radius: 3px 12px 3px 12px / 3px 7px 3px 7px; corner-shape: round bevel round bevel; cursor: pointer; border: 1.5px solid transparent; }
+html[data-shape] .pv-theme-tile__pick { border-radius: var(--chakra-radii-l3); corner-shape: round; }
+html[data-shape="simple"] .pv-theme-tile__art { border-radius: 0; }
 .pv-theme-tile__pick:hover { background: var(--chakra-colors-bg-muted); }
 .pv-theme-tile__pick:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-theme-tile[data-chosen] .pv-theme-tile__pick { border-color: var(--chakra-colors-selection-solid); }
@@ -21,13 +23,13 @@
 .pv-theme-tile__edit { all: unset; position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; display: grid; place-items: center; border-radius: 4px; cursor: pointer; color: var(--chakra-colors-fg); background: color-mix(in srgb, var(--chakra-colors-bg) 85%, transparent); border: 1px solid var(--chakra-colors-border-emphasized); }
 .pv-theme-tile__edit:hover { background: var(--chakra-colors-bg-emphasized); }
 .pv-theme-tile__edit:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); }
-.pv-theme-tile--new { all: unset; box-sizing: border-box; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: 8px; border: 1.5px dashed var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); cursor: pointer; font-size: var(--pv-text-note); margin-top: 4px; }
+.pv-theme-tile--new { all: unset; box-sizing: border-box; height: 88px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; border-radius: var(--chakra-radii-l3); border: 1.5px dashed var(--chakra-colors-border-emphasized); color: var(--chakra-colors-fg-muted); cursor: pointer; font-size: var(--pv-text-note); margin-top: 4px; }
 .pv-theme-tile--new:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-theme-tile--new:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-theme-tile__hint { font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
 
 /* a language's preview, in its editor colours (lib/editorThemes.ts sets --pv-ed-* by data-pv-lang) */
-.pv-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: 6px; border: 1px solid var(--chakra-colors-border); background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--pv-ed-fg, var(--chakra-colors-fg)); font: var(--pv-text-note) / 1.6 var(--chakra-fonts-code); overflow-x: auto; white-space: pre; min-height: 5em; }
+.pv-editor-preview { margin: 0 20px 6px; padding: 8px 0; border-radius: var(--chakra-radii-l2); border: 1px solid var(--chakra-colors-border); background: var(--pv-ed-bg, var(--chakra-colors-syntax-bg)); color: var(--pv-ed-fg, var(--chakra-colors-fg)); font: var(--pv-text-note) / 1.6 var(--chakra-fonts-code); overflow-x: auto; white-space: pre; min-height: 5em; }
 .pv-editor-preview__line { display: flex; }
 .pv-editor-preview__no { width: 28px; padding-right: 10px; text-align: right; flex-shrink: 0; color: var(--pv-ed-gutter, var(--chakra-colors-fg-subtle)); user-select: none; }
 .pv-theme-note__close { all: unset; cursor: pointer; color: var(--chakra-colors-fg-subtle); padding: 0 4px; line-height: 1; font-size: var(--pv-text-body); }
@@ -36,7 +38,7 @@
 .pv-theme-tile__plugin { display: block; font-size: var(--pv-text-note); }
 
 /* the theme editor's issue tracker sample (plugin-view classes, clipped to the box) */
-.pv-theme-issue { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-issue { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l3); overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .pv-theme-issue .pv-theme-issue__band { margin: 0; padding: 10px 12px 12px; }
 .pv-theme-issue__title { margin: 4px 0 8px; font-size: var(--pv-text-body); font-weight: 600; }
 .pv-theme-issue__pills { display: flex; flex-wrap: wrap; gap: 6px; }
@@ -44,16 +46,25 @@
 .pv-theme-issue__row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; color: var(--chakra-colors-fg-muted); }
 .pv-theme-issue__row > span { display: inline-flex; align-items: center; gap: 4px; }
 /* the theme editor's Tests sample: real Tests rows and badges (tests.css) in a small frame */
-.pv-theme-interface { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); font-size: var(--pv-text-note); }
+.pv-theme-interface { margin-top: 10px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l3); overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); font-size: var(--pv-text-note); }
 .pv-theme-interface__tabs { display: flex; height: 32px; background: var(--chakra-colors-panel-header-bg, var(--chakra-colors-bg-subtle)); border-bottom: 1px solid var(--chakra-colors-border); }
 .pv-theme-interface__tabs .pv-ttab { cursor: default; }
+.pv-theme-interface__switch { display: flex; padding: 8px 10px 0; }
+/* the theme's shape: a tab drawn in each (ShapePicker.tsx) */
+.pv-shapepick { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin: 4px 0 8px; }
+.pv-shapepick__one { all: unset; box-sizing: border-box; display: flex; flex-direction: column; overflow: hidden; border: 1.5px solid var(--chakra-colors-border-emphasized); border-radius: var(--chakra-radii-l1); font-size: var(--pv-text-note); text-align: center; color: var(--chakra-colors-fg-muted); cursor: pointer; }
+.pv-shapepick__one:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
+.pv-shapepick__one[aria-checked="true"] { border-color: var(--chakra-colors-selection-solid); background: var(--chakra-colors-selection-row-bg); color: var(--chakra-colors-fg); }
+.pv-shapepick__one:focus-visible { outline: 2px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
+.pv-shapepick__one > svg { display: block; width: 100%; height: 30px; background: var(--chakra-colors-shell-bg); border-bottom: 1px solid var(--chakra-colors-border); }
+.pv-shapepick__one > span { padding: 5px 4px; }
 .pv-theme-interface__row { display: flex; align-items: center; justify-content: space-between; padding: 8px 10px; }
 .pv-theme-interface__you { padding: 5px 12px; background: var(--chakra-colors-filled-solid); color: var(--chakra-colors-filled-contrast); }
-.pv-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
-.pv-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: 8px; overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-changes { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l3); background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
+.pv-theme-tests { margin-top: 10px; padding: 4px 0; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l3); overflow: hidden; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); }
 .pv-theme-tests .pv-tests__row { padding-left: 10px; padding-right: 10px; }
 .pv-theme-tests .pv-tests__row:hover { background: none; }
 .pv-theme-tests__badges { display: flex; gap: 6px; padding: 6px 10px 4px; }
-.pv-theme-preview { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: 8px; background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 6px; outline: none; }
+.pv-theme-preview { margin-top: 10px; padding: 8px 10px; border: 1px solid var(--chakra-colors-border); border-radius: var(--chakra-radii-l3); background: var(--chakra-colors-panel-bg, var(--chakra-colors-bg)); display: flex; flex-direction: column; gap: 6px; outline: none; }
 .pv-theme-interface__found { padding: 0 2px; background: color-mix(in srgb, var(--chakra-colors-find-match-solid) 35%, transparent); color: inherit; }
 .pv-theme-interface__found[data-current] { background: var(--chakra-colors-find-current-solid); color: var(--chakra-colors-find-current-contrast); }

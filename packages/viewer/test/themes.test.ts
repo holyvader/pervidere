@@ -145,6 +145,44 @@ describe("the accent with a diagram palette", () => {
   });
 });
 
+describe("the theme's shape", () => {
+  const custom = (shape?: "simple" | "round" | "cut") => ({ ...themes.duplicateTheme(themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!, "Shaped"), shape });
+  test("it is kept with the theme: stored, copied, in its file; anything else is dropped", () => {
+    store.clear();
+    themes.applyStoredAppTheme();
+    const t = custom("round");
+    themes.saveCustomTheme(t);
+    themes.setAppTheme(t.id);
+    expect(attrs.get("data-shape")).toBe("round");
+    themes.applyStoredAppTheme();
+    expect(themes.getAppTheme().shape).toBe("round");
+    expect(themes.duplicateTheme(t).shape).toBe("round");
+    const file = themes.parseThemeFile(themes.themeFile(t));
+    expect("theme" in file && file.theme.shape).toBe("round");
+    const odd = themes.parseThemeFile(themes.themeFile(t).replace('"round"', '"blob"'));
+    expect("theme" in odd && odd.theme.shape).toBeUndefined();
+    // Cut is the default, and the built-in themes'
+    themes.setAppTheme("graphite");
+    expect(attrs.has("data-shape")).toBe(false);
+  });
+  test("LOOK-R43 tabs, cut corners and radius tokens follow the shape; the diagram's don't", async () => {
+    const shapes = await Bun.file(`${import.meta.dir}/../../design-system/src/shapes.css`).text();
+    const tabs = await Bun.file(`${import.meta.dir}/../src/components/tabs.css`).text();
+    expect(shapes).toContain("html[data-shape] .pv-cut { border-radius: var(--round); corner-shape: round; }");
+    expect(shapes).toContain('html[data-shape="simple"] .pv-cut { border-radius: 0; }');
+    for (const r of ["l1", "l2", "l3", "panel"]) expect(shapes).toMatch(new RegExp(`html\\[data-shape="simple"\\] \\{[^}]*--chakra-radii-${r}: 0px`));
+    expect(shapes).toMatch(/html\[data-shape="simple"\] :is\(\.pv-canvas, \.react-flow\) \{ --chakra-radii-l1: 4px/);
+    const round = tabs.split("\n").filter((l) => l.startsWith('html[data-shape="round"]'));
+    expect(round).toHaveLength(2);
+    for (const l of round) expect(l).toContain("border-radius: 6px 6px 0 0;");
+  });
+  test("LOOK-R44 every boxed tab starts 3px under the top of its bar, whatever the shape", async () => {
+    const tabs = await Bun.file(`${import.meta.dir}/../src/components/tabs.css`).text();
+    expect(tabs).toMatch(/^:is\(\.pv-ttab, \.pv-bpanel__tab, \.pv-sidetabs__tab, \.pv-rtree__tab\):not\(\.pv-sidetabs__title\) \{ margin-top: 3px; \}$/m);
+    expect(tabs.match(/margin-top/g)).toHaveLength(1);
+  });
+});
+
 describe("theme files", () => {
   test("a pasted theme becomes a new custom one; missing colours are named", () => {
     const midnight = themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!;

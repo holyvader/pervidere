@@ -1,4 +1,4 @@
-import { type MenuEntry, type ThemeColorGroup, type ThemeColors, THEME_COLOR_FIELDS } from "@pervidere/design-system";
+import { DEFAULT_SHAPE, type MenuEntry, THEME_COLOR_FIELDS, THEME_SHAPES, type ThemeColorGroup, type ThemeColors, type ThemeShape } from "@pervidere/design-system";
 import { IconCopy } from "@pervidere/design-system/icons";
 import { copyText, groups as menuGroups } from "../menus/menuParts.ts";
 
@@ -37,5 +37,16 @@ export function colorRowMenu(field: { key: keyof ThemeColors; label: string }, v
     ],
     // destructive last (N15)
     reset ? [{ type: "item", value: "reset", label: `Reset ${field.label} to the default`, onSelect: reset }] : [],
+  );
+}
+
+export const SHAPE_LABEL: Record<ThemeShape, string> = { simple: "Simple", round: "Round", cut: "Cut" };
+
+/** The right-click menu of the theme's shape: the shapes it can take, Copy ▸ its theme-file line, back to the default. */
+export function shapeMenu(shape: ThemeShape, set: (shape: ThemeShape) => void): MenuEntry[] {
+  return menuGroups(
+    THEME_SHAPES.map((s) => ({ type: "item" as const, value: s, label: `Use ${SHAPE_LABEL[s]}`, disabled: s === shape, onSelect: () => set(s) })),
+    [{ type: "submenu", value: "copy", label: "Copy", icon: <IconCopy size={14} />, entries: [{ type: "item", value: "copy-shape", label: `Theme-file line ("shape": "${shape}")`, onSelect: () => copyText(`"shape": "${shape}"`, "the shape") }] }],
+    [{ type: "item", value: "reset", label: "Reset Shape to the default", disabled: shape === DEFAULT_SHAPE, onSelect: () => set(DEFAULT_SHAPE) }],
   );
 }

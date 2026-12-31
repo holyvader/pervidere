@@ -115,3 +115,7 @@ tickets: #294
 ## LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
 Bart picked it on the canvas on 2026-12-31 (toolbar B, the steps stay in the bar) over one Add menu, and what starts a flow is called Start, not When: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
+
+## LOOK-R41 a right-click menu opens over everything on screen, also over the card or tooltip it was asked for in; a link in a Projects card has its own menu, the rest of the card has its row's
+Bart (2026-12-31): a right-click on the merge request in a worktree's card "ends with context menu displaying under popup". The library puts its menus under its tooltips, and a card with links is a tooltip
+tickets: #296

@@ -239,6 +239,28 @@ try {
   await page.waitForTimeout(600);
   check((await tipCard.count()) === 1 && (await tipCard.getByRole("button", { name: /^#482/ }).isVisible()), "LOOK-R26 the card stays while the cursor is on it, its links ready");
   await shot("row-card");
+  // a right-click on a link in the card: its own menu, over the card
+  const cardMenu = async (link: string) => {
+    await tipCard.getByRole("button", { name: link }).click({ button: "right" });
+    await menu.waitFor({ timeout: 3000 }).catch(() => {});
+    await page.waitForTimeout(300);
+    const text = (await menu.innerText().catch(() => "")).replace(/\s+/g, " ");
+    // (the point of the menu nearest the card's inside: its top left corner opens at the pointer)
+    const box = await menu.boundingBox();
+    const card = await tipCard.boundingBox();
+    const over = !!box && !!card && box.x < card.x + card.width && box.y < card.y + card.height && (await page.evaluate(([x, y]) => !!document.elementFromPoint(x!, y!)?.closest("[role=menu]"), [box.x + 12, box.y + 12]));
+    await shot(`card-menu-${link.replace(/\W/g, "").slice(0, 8)}`);
+    await page.keyboard.press("Escape");
+    await menu.waitFor({ state: "hidden", timeout: 2000 }).catch(() => fail("LOOK-R41 one Escape should close the menu"));
+    return { text, over };
+  };
+  const onRequest = await cardMenu("#482 Fix the login redirect");
+  check(onRequest.over, "LOOK-R41 the menu of a link in the card is over the card");
+  check(onRequest.text.includes("Open #482 in the browser") && onRequest.text.includes("Ask Claude to review") && !onRequest.text.includes("Remove worktree"), `LOOK-R41 …and is the pull request's (${onRequest.text})`);
+  await page.mouse.move(700, 400);
+  await tipOf(t, "ACME-7-fix-login");
+  const onTicket = await cardMenu("ACME-7");
+  check(onTicket.over && onTicket.text.includes("Copy key") && !onTicket.text.includes("Remove worktree"), `LOOK-R41 …the ticket's has its own too (${onTicket.text})`);
   await page.mouse.move(700, 400);
   await tipCard.waitFor({ state: "hidden", timeout: 3000 });
   const wt = await tipOf(h, "Worktree");

@@ -133,6 +133,18 @@ export function groupMenuEntries(g: PanelGroup, collapsed: boolean, a: GroupMenu
   );
 }
 
+/** A running script's address in a row's card. */
+export function runMenuEntries(run: RunningScript, a?: Pick<RowMenuActions, "output" | "stop">): MenuEntry[] {
+  return groups(
+    [
+      ...(run.url ? [item("url", "Open in the browser", () => openInBrowser(run.url!), { icon: <IconExternal size={I} /> })] : []),
+      ...(a?.output ? [item("output", "Show the output", () => a.output!(run), { icon: <IconScripts size={I} /> })] : []),
+    ],
+    a?.stop ? [item("stop", "Stop", () => a.stop!([run]), { icon: <IconStop size={I} /> })] : [],
+    run.url ? [item("copy:url", "Copy address", () => copyText(run.url!, "address"), { icon: <IconCopy size={I} /> })] : [],
+  );
+}
+
 /** The origin badge (a ticket key). */
 export function badgeMenuEntries(r: PanelRow, a: Pick<RowMenuActions, "ticket" | "attach" | "detach">): MenuEntry[] {
   if (!r.issue) return [];

@@ -8,7 +8,7 @@ import { SIDEBAR_WIDTH, detailsShown, saveSidebarWidth, useExplorer } from "../.
 import { openMenu } from "../../lib/menuHost.ts";
 import { viewDropProps } from "./viewDrop.ts";
 import { HostedView } from "./HostedView.tsx";
-import { useRailIcons } from "./railIcons.tsx";
+import { openRailMenu, useRailIcons } from "./railIcons.tsx";
 import { iconDragProps, railDropProps } from "./railDrop.ts";
 import { RailBadge, RailDropLine } from "./RailParts.tsx";
 import { SplitPlaces } from "./SplitPlaces.tsx";
@@ -80,7 +80,7 @@ function RightRail({ folded }: { folded: boolean }) {
     );
   };
   return (
-    <div className="pv-rail pv-rail--edge" role="tablist" aria-orientation="vertical" aria-label="Right sidebar" data-rail="" onContextMenu={(e) => shown[0] && openMenu(e, icons.get(shown[0].id)!.menu, "Right sidebar")} {...railDropProps("right")}>
+    <div className="pv-rail pv-rail--edge" role="tablist" aria-orientation="vertical" aria-label="Right sidebar" data-rail="" onContextMenu={(e) => openRailMenu(e, "right")} {...railDropProps("right")}>
       {groups.top.map(icon)}
       {/* the icons that live in the bottom place, under a line: where an icon sits says where it opens (contract IDE-114) */}
       {groups.low.length > 0 && <div className="pv-rail__divider" role="separator" aria-label="Views of the bottom place" data-rail-divider="" />}

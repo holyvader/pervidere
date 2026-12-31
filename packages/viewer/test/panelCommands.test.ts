@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MenuEntry } from "@pervidere/design-system";
@@ -33,6 +33,8 @@ let n = 0;
 const fresh = () => `/p${++n}`;
 const shared = (name: string, digest = "d1"): PanelEntry => ({ name, scope: "project", digest, panel: { version: 1, name, title: name, blocks: [{ type: "list", source: "git.requests" }] } });
 
+// the other files' tests start with no panels
+afterAll(() => usePanels.setState({ root: undefined, list: undefined, dialog: undefined }));
 beforeEach(() => {
   ran = [];
   usePanels.setState({ root: "/p", list: [], dialog: undefined });

@@ -362,3 +362,7 @@ tickets: #302
 ## IDE-208 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
 Bart (2026-12-31): "Changing a setting on the left should ask me if I want to leave the current view without saving". The editor used to store every pick by itself, so there was no way back and nothing to ask about: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
 tickets: #304
+
+## IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
+Bart (2026-12-31): "how to add AI generated panel? I would like to do it by also clicking on the rails and see context menu with such option". New panel… was only in Agents & flows and in a panel's own menu. It opens where the click was, because the rail is where an icon's place is seen (IDE-114).
+tickets: #305

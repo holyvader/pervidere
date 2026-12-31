@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.184
+- New: Right-click a side bar to add a panel an assistant makes for you (#305)
+  New panel… is in the menu of every icon and of the empty part, on the left and on the right.
+  The panel opens where you clicked: that side, in its top or its bottom place.
+
 ## 0.8.182
 - New: Dialogs can be made wider and taller (#304)
   Drag a side, the bottom or a bottom corner. Each dialog keeps its size; a double-click on the edge resets it.

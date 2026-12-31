@@ -9,6 +9,7 @@ import { SCOPE_HINT, SCOPE_OPTIONS } from "../../lib/agentLibrary.ts";
 import { nameOf, useAssistants } from "../../lib/assistants.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { addReady, readyPanels, changePanel, deletePanel, entryOf, makePanel, openPanelDialog, type PanelKey, renamePanel, stopMaking, usePanels } from "../../lib/panels.ts";
+import { PLACE_LABEL, type Place } from "../../lib/viewLayout.ts";
 import { AssistantSelect } from "../agent/ComposerControls.tsx";
 import { copyText } from "../menus/menuParts.ts";
 import { ReadyPanels } from "./ReadyPanels.tsx";
@@ -24,7 +25,7 @@ const EXAMPLE = "My open merge requests, the ones waiting for my review, and how
 export function PanelDialogs() {
   const dialog = usePanels((s) => s.dialog);
   if (!dialog) return null;
-  if (dialog.mode === "new") return <AskDialog key="new" />;
+  if (dialog.mode === "new") return <AskDialog key="new" at={dialog.at} />;
   if (dialog.mode === "change") return <AskDialog key={`change:${dialog.key}`} change={dialog.key} />;
   return dialog.mode === "rename" ? <RenameDialog key={dialog.key} panel={dialog.key} /> : <DeleteDialog key={dialog.key} panel={dialog.key} />;
 }
@@ -34,7 +35,7 @@ const close = () => {
   openPanelDialog(undefined);
 };
 
-function AskDialog({ change }: { change?: PanelKey }) {
+function AskDialog({ change, at }: { change?: PanelKey; at?: Place }) {
   const entry = entryOf(change);
   const title = entry && "panel" in entry ? entry.panel.title : undefined;
   const making = usePanels((s) => s.making);
@@ -75,7 +76,7 @@ function AskDialog({ change }: { change?: PanelKey }) {
       open
       onOpenChange={(o) => !o && close()}
       title={change ? `Change ${title ?? "panel"}` : "New panel"}
-      description={change ? `Say what should be different. ${nameOf(by)} rewrites the panel; nothing else changes.` : `Say what you want to see. ${nameOf(by)} writes the panel as a recipe the app draws: it holds no code and reads only the app's own data.`}
+      description={change ? `Say what should be different. ${nameOf(by)} rewrites the panel; nothing else changes.` : `Say what you want to see. ${nameOf(by)} writes the panel as a recipe the app draws: it holds no code and reads only the app's own data.${at ? ` It opens in the place you clicked: ${PLACE_LABEL[at].toLowerCase()}.` : ""}`}
       size="md" resizeId="panel"
       initialFocusEl={field}
       onContextMenu={menu}

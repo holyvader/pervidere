@@ -288,3 +288,5 @@ IDE-207 All changes and Compare list every file that changed in the repository, 
   tags: git
 IDE-208 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
   tags: settings
+IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
+  tags: panels, menus

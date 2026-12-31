@@ -7,8 +7,8 @@ import { nameOf, useAssistants } from "./assistants.ts";
 import { catalogue, sourcesOn } from "./panelCatalogue.ts";
 import { forgetPanel, isShown, markSeen, setShown, toTell } from "./panelPlaces.ts";
 import { askSource } from "./pluginSources.ts";
-import { revealView, touchViews } from "./viewContainers.ts";
-import { viewSources } from "./viewLayout.ts";
+import { moveViewTo, revealView, touchViews } from "./viewContainers.ts";
+import { type Place, viewSources } from "./viewLayout.ts";
 
 /*
  * Custom panels (Bart, 2026-12-30): the saved recipes of the open project (its own and the user's), and
@@ -26,7 +26,8 @@ export const panelViewId = (key: PanelKey) => `panel:${key}` as TreeView;
 export const isPanelView = (id: string) => id.startsWith("panel:");
 export const keyOfView = (id: string): PanelKey => id.slice("panel:".length);
 
-export type PanelDialog = { mode: "new" } | { mode: "change"; key: PanelKey } | { mode: "rename"; key: PanelKey } | { mode: "delete"; key: PanelKey };
+/** `at`: the place of the rail New panel… was picked on; the panel opens there (contract IDE-209). */
+export type PanelDialog = { mode: "new"; at?: Place } | { mode: "change"; key: PanelKey } | { mode: "rename"; key: PanelKey } | { mode: "delete"; key: PanelKey };
 interface PanelsState {
   root?: string;
   list?: PanelEntry[];
@@ -136,6 +137,17 @@ function mine(root: string, scope: LibraryScope, name: string, show = true) {
   touchViews();
 }
 
+/** Where the New panel dialog was asked to put its panel. */
+const placeAsked = (): Place | undefined => {
+  const d = get().dialog;
+  return d?.mode === "new" ? d.at : undefined;
+};
+/** Shows a panel just made: in the place it was asked for on a rail, else where such a panel lives. */
+function showNew(key: PanelKey, at: Place | undefined) {
+  if (at) moveViewTo(panelViewId(key), at);
+  showPanelView(key);
+}
+
 /** A name no panel of that scope has: `my-day`, then `my-day-2`… */
 export function freeName(title: string, taken: readonly string[]): string {
   const base = panelNameOf(title);
@@ -186,6 +198,7 @@ export async function makePanel(ask: string, scope: LibraryScope, engine: AgentE
     set({ failed: `${from[0]}.` });
     return false;
   }
+  const at = placeAsked();
   set({ making: { ask: words, by: nameOf(engine) }, failed: undefined });
   try {
     const got = await draft(root, words, engine, from);
@@ -194,7 +207,7 @@ export async function makePanel(ask: string, scope: LibraryScope, engine: AgentE
     await loadPanels(root);
     mine(root, scope, panel.name);
     set({ dialog: undefined });
-    showPanelView(panelKey({ scope, name: panel.name }));
+    showNew(panelKey({ scope, name: panel.name }), at);
     return true;
   } catch (e) {
     if ((e as Error).name !== "AbortError") set({ failed: (e as Error).message });
@@ -216,12 +229,13 @@ export async function addReady(id: string, scope: LibraryScope): Promise<string 
   if (!root || !ready) return "Open a project first.";
   const panel = readyPanel(id, freeName(ready.title, takenIn(scope)), readySources());
   if (Array.isArray(panel)) return `${panel[0]}.`;
+  const at = placeAsked();
   try {
     await post("save", { path: root, scope, create: true, panel });
     await loadPanels(root);
     mine(root, scope, panel.name);
     set({ dialog: undefined });
-    showPanelView(panelKey({ scope, name: panel.name }));
+    showNew(panelKey({ scope, name: panel.name }), at);
     return undefined;
   } catch (e) {
     return (e as Error).message;
@@ -347,7 +361,7 @@ export const panelClip = (key: PanelKey): string | undefined => {
   return p ? panelText(p) : undefined;
 };
 /** A pasted panel, saved for you after the server checked it as strictly as an assistant's answer. Says what is wrong when it can't. */
-export async function pastePanel(text: string, scope: LibraryScope = "user"): Promise<string | undefined> {
+export async function pastePanel(text: string, scope: LibraryScope = "user", at?: Place): Promise<string | undefined> {
   const root = get().root;
   if (!root) return "Open a project first.";
   const v = panelAnswer(text.slice(0, PANEL_LIMITS.file));
@@ -359,7 +373,7 @@ export async function pastePanel(text: string, scope: LibraryScope = "user"): Pr
     await post("save", { path: root, scope, create: true, panel: { ...o, name } });
     await loadPanels(root);
     mine(root, scope, name);
-    showPanelView(panelKey({ scope, name }));
+    showNew(panelKey({ scope, name }), at);
     return undefined;
   } catch (err) {
     return (err as Error).message;

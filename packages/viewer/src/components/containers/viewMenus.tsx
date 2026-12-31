@@ -119,6 +119,9 @@ export function viewTabMenu(s: TabMenuState, a: ViewMenuActions = VIEW_ACTIONS):
   return [...nav, sep, ...move, sep, ...(s.container === "right" && s.railHidden ? [railShownEntry(a)] : []), foldEntry(s.container, a.fold)];
 }
 
+/** Hides the right rail; one that holds icons of full views or actions stays (`held`). */
+export const hideRailEntry = (held: boolean | undefined, a: Pick<ViewMenuActions, "hideRail">): MenuEntry => ({ type: "item", value: "hide-rail", label: "Hide the icon rail", disabled: held, note: held ? "It holds icons that are nowhere else" : "A view's title menu shows it again", onSelect: () => a.hideRail(true) });
+
 /** A view's icon on the right sidebar's rail: show each view · Move to ▸, its order · hide the rail (`held`: it holds icons of full views or actions, so it stays). */
 export function railMenu(view: ViewInfo, views: ViewInfo[], a: ViewMenuActions = VIEW_ACTIONS, spot?: IconSpot, held?: boolean): MenuEntry[] {
   return [
@@ -127,7 +130,7 @@ export function railMenu(view: ViewInfo, views: ViewInfo[], a: ViewMenuActions =
     moveToEntries(view, placeOfView(view.id) ?? "right", a),
     ...orderEntries(view, spot, a),
     sep,
-    { type: "item", value: "hide-rail", label: "Hide the icon rail", disabled: held, note: held ? "It holds icons that are nowhere else" : "A view's title menu shows it again", onSelect: () => a.hideRail(true) },
+    hideRailEntry(held, a),
   ];
 }
 

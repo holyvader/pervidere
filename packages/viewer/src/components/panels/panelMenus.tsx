@@ -19,6 +19,7 @@ import { openInBrowser } from "../../lib/pluginLinks.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { showTests } from "../../lib/tests.ts";
 import { viewInfo, whereIs } from "../../lib/viewContainers.ts";
+import type { Place } from "../../lib/viewLayout.ts";
 import { useExplorer } from "../../store.ts";
 import { moveToEntries } from "../containers/viewMenus.tsx";
 import { openMr } from "../gitlog/mrActions.ts";
@@ -183,11 +184,21 @@ export function panelMenu(key: PanelKey, o: { show?: () => void } = {}): MenuEnt
   );
 }
 
-const newPanelEntry = () => item("new", "New panel…", later(() => openPanelDialog({ mode: "new" })), { icon: <IconPlus size={I} />, disabled: !usePanels.getState().root });
+/** `at`: picked on a rail, where nothing around it says what a panel is, so it says so itself. */
+const newPanelEntry = (at?: Place) => {
+  const open = !!usePanels.getState().root;
+  return item("new", "New panel…", later(() => openPanelDialog({ mode: "new", ...(at ? { at } : {}) })), { icon: <IconPlus size={I} />, disabled: !open, ...(at ? { note: open ? "Say what it should show; an assistant makes it" : "Open a project first" } : {}) });
+};
 /** Where there is no panel yet (the Panels section's heading and empty space). */
-export const newPanelMenu = (): MenuEntry[] => [newPanelEntry(), pasteEntry()];
+export const newPanelMenu = (at?: Place): MenuEntry[] => [newPanelEntry(at), pasteEntry(at)];
+/** An icon's menu on a rail with New panel… after what it shows (contract IDE-209): the panel opens in that icon's place. */
+export function withNewPanel(entries: MenuEntry[], at: Place): MenuEntry[] {
+  const i = entries.findIndex((e) => e.type === "separator");
+  const own: MenuEntry[] = [{ type: "separator" }, newPanelEntry(at)];
+  return i < 0 ? [...entries, ...own] : [...entries.slice(0, i), ...own, ...entries.slice(i)];
+}
 /** Paste panel: what Copy ▸ Panel gave, checked by the server as strictly as an assistant's answer, saved for you. */
-const pasteEntry = () =>
+const pasteEntry = (at?: Place) =>
   item(
     "paste",
     "Paste panel",
@@ -199,7 +210,7 @@ const pasteEntry = () =>
         } catch {
           return useExplorer.getState().notify("The app couldn't read the clipboard. Allow it for this window, then paste again.");
         }
-        const wrong = await pastePanel(text);
+        const wrong = await pastePanel(text, "user", at);
         if (wrong) useExplorer.getState().notify(wrong);
       })(),
     { disabled: !usePanels.getState().root },

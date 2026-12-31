@@ -78,7 +78,7 @@ const fail = (msg: string) => {
 };
 const ok = (msg: string) => console.log(`✓ ${msg}`);
 const check = (cond: boolean, msg: string) => (cond ? ok(msg) : fail(msg));
-const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.screenshot({ path: join(outDir, `${name}.png`) }));
+const shot = async (name: string) => outDir && (mkdirSync(outDir, { recursive: true }), await page.waitForTimeout(400), await page.screenshot({ path: join(outDir, `${name}.png`) }));
 const store = <T,>(read: string) => page.evaluate((r) => new Function("s", `return ${r}`)((window as any).__pv.getState()), read) as Promise<T>;
 const menuItems = async (close = true) => {
   await page.getByRole("menu").first().waitFor({ timeout: 3000 });
@@ -357,6 +357,38 @@ try {
   await push.waitFor({ timeout: 15000 });
   check(existsSync(panelFile("before-i-push")) && (await push.locator("[data-button]").count()) === 4 && (await push.locator('[data-block="count"]').count()) === 1, "IDE-196 one click adds it with no assistant: its counts and its four buttons are drawn");
   await shot("panel-before-i-push");
+
+  // ── from the rails (IDE-209): the empty part and an icon, left and right; the panel opens there ──
+  const leftRail = page.locator("[data-activity-bar]");
+  const rightRail = page.locator("[data-rail]");
+  const gap = await leftRail.evaluate((el) => {
+    const r = el.getBoundingClientRect();
+    const spots = [...el.querySelectorAll("[data-rail-spot]")].map((x) => ({ foot: (x as HTMLElement).dataset.railSpot === "foot", r: x.getBoundingClientRect() }));
+    const above = Math.max(...spots.filter((s) => !s.foot).map((s) => s.r.bottom));
+    const below = Math.min(...spots.filter((s) => s.foot).map((s) => s.r.top));
+    return { x: r.width / 2, y: (above + below) / 2 - r.top };
+  });
+  await leftRail.click({ button: "right", position: gap });
+  const spaceItems = await menuItems(false);
+  check(/^New panel…/.test(spaceItems[0] ?? "") && has(spaceItems, /^Paste panel/) && has(spaceItems, /^Hide the side panel/), `IDE-209 the left rail's empty part: New panel…, Paste panel, then the rail's own (${spaceItems.join(" · ")})`);
+  await shot("rail-menu-left");
+  await page.keyboard.press("Escape");
+  await leftRail.locator('[data-view="project"]').click({ button: "right" });
+  check(has(await menuItems(false), /^New panel…/), "IDE-209 an icon of the left rail has New panel…");
+  await shot("rail-menu-icon");
+  await page.keyboard.press("Escape");
+  await rightRail.locator('[data-icon="details"] button').click({ button: "right" });
+  check(has(await menuItems(), /^New panel…/), "IDE-209 an icon of the right rail has New panel…");
+  await rightRail.locator(".pv-rail__fill").click({ button: "right" });
+  check(has(await menuItems(false), /^New panel…/), "IDE-209 the right rail's empty part has New panel…");
+  await page.getByRole("menuitem", { name: /^New panel…/ }).click();
+  await page.getByRole("dialog").waitFor();
+  check(/right top/.test(await page.getByRole("dialog").innerText()), "IDE-209 the dialog says where the panel will open");
+  await shot("rail-new-panel");
+  await ask("[[buttons]] Do next", /Make panel/);
+  await page.locator('[data-container="right"] .pv-cpanel').waitFor({ timeout: 15000 });
+  check((await rightRail.locator('[data-icon^="panel:"]').count()) === 1, "IDE-209 the panel an assistant made is in the right panel, with its icon on that rail");
+  await shot("rail-panel-right");
 } catch (e) {
   fail(`unexpected: ${(e as Error).message}`);
   await shot("failure");

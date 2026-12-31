@@ -123,7 +123,7 @@
 .pv-scm__row-wrap[data-picked] .pv-scm__row { background: color-mix(in oklab, var(--chakra-colors-selection-solid) 10%, transparent); }
 .pv-scm__bar { display: flex; align-items: center; gap: 8px; flex: none; box-sizing: border-box; height: var(--pv-row-h); padding: 0 6px 0 10px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
 .pv-scm__pick-all { display: inline-flex; align-items: center; gap: 8px; margin-right: auto; min-width: 0; cursor: pointer; white-space: nowrap; }
-.pv-scm__bar-btn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: calc(var(--pv-row-h) - 4px); padding: 0 7px; border-radius: 4px; color: var(--chakra-colors-fg-muted); white-space: nowrap; }
+.pv-scm__bar-btn { all: unset; box-sizing: border-box; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; height: calc(var(--pv-row-h) - 4px); padding: 0 7px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-fg-muted); white-space: nowrap; }
 .pv-scm__bar-btn:hover:not(:disabled) { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-scm__bar-btn:disabled { cursor: default; opacity: 0.45; }
 .pv-scm__bar-btn[data-confirm], .pv-scm__bar-btn[data-confirm]:hover:not(:disabled) { color: var(--chakra-colors-bg); background: var(--chakra-colors-diff-removed-solid, var(--chakra-colors-diff-removed-fg)); }

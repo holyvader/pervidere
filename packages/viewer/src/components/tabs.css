@@ -2,7 +2,8 @@
  * One tab shape for every tab strip (D25: the editor tab's): flat, the strip's full height, others
  * fg.subtle with a bg.subtle hover; the selected one raised on panel.bg, its top right corner cut at the
  * logo's 30° (14 × 8px) and a 3px band along the top (edge.top) that turns down the cut (edge.cut). Never
- * an underline. Strips scroll sideways when the tabs don't fit (D8, D10):
+ * an underline. That is the theme's Cut shape; Simple and Round are below. In every shape a tab starts 3px
+ * under the top of its strip. Strips scroll sideways when the tabs don't fit (D8, D10):
  * tabs never squeeze.
  */
 .pv-tabstrip { display: flex; align-items: stretch; min-width: 0; overflow-x: auto; overflow-y: hidden; scrollbar-width: none; }
@@ -34,6 +35,12 @@
   background: linear-gradient(var(--chakra-colors-edge-cut) 0 0) 100% 0 / 14px 100% no-repeat, linear-gradient(var(--chakra-colors-edge-top) 0 0);
   clip-path: polygon(0 0, calc(100% - 14px) 0, 100% 8px, 100% 11.4px, calc(100% - 14.8px) 3px, 0 3px);
 }
+:is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab):not(.pv-sidetabs__title) { margin-top: 3px; }
+/* the theme's other shapes (html[data-shape]): a 2px line along the top; Simple is square, Round has its two top corners round */
+html[data-shape] :is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab)[aria-selected="true"] { border-radius: 0; corner-shape: round; border-right-color: var(--chakra-colors-border); }
+html[data-shape] :is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab)[aria-selected="true"]::before { clip-path: none; background: none; border-radius: inherit; border: 0 solid transparent; border-top: 2px solid var(--chakra-colors-edge-top); }
+html[data-shape="round"] :is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab) { border-right-color: transparent; border-radius: 6px 6px 0 0; }
+html[data-shape="round"] :is(.pv-ttab, .pv-bpanel__tab, .pv-sidetabs__tab, .pv-rtree__tab)[aria-selected="true"] { border-right-color: transparent; border-radius: 6px 6px 0 0; box-shadow: inset 1px 0 0 var(--chakra-colors-border), inset -1px 0 0 var(--chakra-colors-border); }
 /* these two strips lie on panel.bg themselves, so a tab raised on it doesn't show: it takes the selected row's tint */
 .pv-bpanel__tab[aria-selected="true"], .pv-sidetabs__tab[aria-selected="true"] { background: var(--chakra-colors-selection-row-bg); }
 .pv-ttab[aria-selected="true"] { font-weight: 500; }

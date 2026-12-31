@@ -44,7 +44,7 @@
 /* a code block: its language and Copy, the code in the editor's colours on its ground */
 .pv-mdprev__code { margin: 0 0 1em; border: 1px solid var(--chakra-colors-border); border-radius: 6px; background: var(--chakra-colors-syntax-bg); overflow: hidden; }
 .pv-mdprev__code-bar { display: flex; align-items: center; justify-content: space-between; padding: 4px 6px 4px 12px; border-bottom: 1px solid var(--chakra-colors-border); font-size: calc(12px * var(--pv-text-scale, 1)); line-height: 1.5; color: var(--chakra-colors-fg-subtle); }
-.pv-mdprev__code-bar button { all: unset; padding: 1px 6px; border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; }
+.pv-mdprev__code-bar button { all: unset; padding: 1px 6px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-fg-muted); cursor: pointer; }
 .pv-mdprev__code-bar button:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }
 .pv-mdprev__code-bar button:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }
 .pv-mdprev__body .pv-mdprev__code pre { margin: 0; padding: 10px 12px; border-radius: 0; background: none; line-height: 1.6; }

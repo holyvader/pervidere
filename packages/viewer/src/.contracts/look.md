@@ -22,7 +22,7 @@ LOOK-R15 Density in Settings, Comfortable at first or Compact, changes the heigh
 LOOK-R16 in Tests passed is green and failed is red wherever they are counted or filtered: the line under the filter, the Filter menu and the filter that is on
 LOOK-R17 Search and Compare are icons in the top bar; what each opens is right under its icon, also when a key opens it
 LOOK-R18 change marks have a strip of their own beside the scrollbar, in the colours of added, changed and removed; the scrollbar never covers one, and with nothing changed there is no strip
-LOOK-R19 a named button has the app's cut corners, top right and bottom left, also where its own style takes the browser's away
+LOOK-R19 a named button has the theme's shape, in Cut the top right and bottom left corners cut, also where its own style takes the browser's away
 LOOK-R20 in Changes the buttons are above the changed files, in one line: Commit, with Commit and push under its arrow, and All changes; under them one Revert, which says what it puts back; how many files changed is beside the panel's title
 LOOK-R21 the Render tree and the Call tree have the same tools in the same order: Filter, then Expand all and Collapse all with their names; in a narrow editor the names go, never a tool
 LOOK-R22 the Diagram and the Live preview show every tool at any width of their panel: names go first; zoom and the minimap's switch are in the diagram's bottom left corner, and the page's tools have a row of their own under its address
@@ -46,3 +46,7 @@ LOOK-R39 a flow's connections run at right angles round the steps, never behind 
 LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
   tags: flows
 LOOK-R41 a right-click menu opens over everything on screen, also over the card or tooltip it was asked for in; a link in a Projects card has its own menu, the rest of the card has its row's
+LOOK-R42 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
+  tags: settings
+LOOK-R43 the theme's shape, Simple, Round or Cut, is on tabs, switches, buttons, fields, messages and dialogs alike: Simple is square, Round rounds a tab's two top corners only; hexagons and the diagram's cards keep their form
+LOOK-R44 a selected tab never touches the top of its bar: every boxed tab starts 3px under it, in every theme and shape

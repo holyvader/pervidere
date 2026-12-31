@@ -10,10 +10,16 @@
  * .pv-hex          a hexagon standing on its point. Its box must be about 0.87 as wide as it is high.
  *                  Only for the one active or main thing: the active view, the avatar, state dots. Never for
  *                  a button inside a field: that one is cut like the field (.pv-cut--sm).
+ *
+ * The theme's shape (`AppTheme.shape`, html[data-shape]): Cut is all of the above. Round rounds the same
+ * places by `--round` instead (6 · 8 · 12 · 14px). Simple is square, also where a radius token rounds
+ * (fields, menus, cards): so round a field or a frame with var(--chakra-radii-l1 / l2 / l3), never in px.
+ * Hexagons and the diagram's cards keep their form in every shape.
  */
 .pv-cut {
   --cut: 10px;
   --cut-round: 3px;
+  --round: 8px;
   --cut-h: calc(var(--cut) * 0.577);
   border-radius: var(--cut-round) var(--cut) var(--cut-round) var(--cut) / var(--cut-round) var(--cut-h) var(--cut-round) var(--cut-h);
   corner-shape: round bevel round bevel;
@@ -27,7 +33,11 @@ button.pv-cut:not(.pv-cut--mirror) {
   border-radius: var(--cut) var(--cut-round) var(--cut) var(--cut-round) / var(--cut-h) var(--cut-round) var(--cut-h) var(--cut-round);
   corner-shape: bevel round bevel round;
 }
-.pv-cut--sm { --cut: 9px; }
-.pv-cut--lg { --cut: 16px; --cut-round: 4px; }
-.pv-cut--xl { --cut: 24px; --cut-round: 4px; }
+.pv-cut--sm { --cut: 9px; --round: 6px; }
+.pv-cut--lg { --cut: 16px; --cut-round: 4px; --round: 12px; }
+.pv-cut--xl { --cut: 24px; --cut-round: 4px; --round: 14px; }
 .pv-hex { border-radius: 50% / 25%; corner-shape: bevel; }
+html[data-shape] .pv-cut { border-radius: var(--round); corner-shape: round; }
+html[data-shape="simple"] .pv-cut { border-radius: 0; }
+html[data-shape="simple"] { --chakra-radii-l1: 0px; --chakra-radii-l2: 0px; --chakra-radii-l3: 0px; --chakra-radii-panel: 0px; }
+html[data-shape="simple"] :is(.pv-canvas, .react-flow) { --chakra-radii-l1: 4px; --chakra-radii-l2: 6px; --chakra-radii-l3: 8px; }

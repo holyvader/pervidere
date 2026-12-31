@@ -43,14 +43,14 @@
 /* writing (the All changes window): reply, resolve, new comments and drafts */
 .pv-thread__actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .pv-thread__actions:empty { display: none; }
-.pv-thread__btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: var(--pv-text-note); padding: 2px 9px; line-height: 18px; border-radius: 6px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-panel); }
+.pv-thread__btn { all: unset; cursor: pointer; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: var(--pv-text-note); padding: 2px 9px; line-height: 18px; border-radius: var(--chakra-radii-l2); border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-panel); }
 .pv-thread__btn:hover:not(:disabled) { background: var(--chakra-colors-bg-muted); }
 .pv-thread__btn:disabled { opacity: 0.5; cursor: default; }
 .pv-thread__btn[data-primary] { background: var(--chakra-colors-selection-solid); border-color: var(--chakra-colors-selection-solid); color: var(--chakra-colors-accent-contrast); }
 .pv-thread__btn[data-primary]:hover:not(:disabled) { filter: brightness(1.08); background: var(--chakra-colors-selection-solid); }
 .pv-thread__btn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 1px; }
 .pv-thread__compose { display: flex; flex-direction: column; gap: 6px; }
-.pv-thread__input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 56px; font: inherit; font-family: var(--chakra-fonts-body); font-size: var(--pv-text-body); padding: 6px 8px; border-radius: 6px; border: 1px solid var(--chakra-colors-border-emphasized); background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); outline: none; }
+.pv-thread__input { width: 100%; box-sizing: border-box; resize: vertical; min-height: 56px; font: inherit; font-family: var(--chakra-fonts-body); font-size: var(--pv-text-body); padding: 6px 8px; border-radius: var(--chakra-radii-l2); border: 1px solid var(--chakra-colors-border-emphasized); background: var(--chakra-colors-bg); color: var(--chakra-colors-fg); outline: none; }
 .pv-thread__input:focus { border-color: var(--chakra-colors-selection-solid); }
 .pv-thread__error { font-size: var(--pv-text-note); color: var(--chakra-colors-diff-removed-fg); white-space: pre-wrap; }
 .pv-thread[data-draft] { border-style: dashed; }

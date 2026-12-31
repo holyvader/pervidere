@@ -8,7 +8,7 @@
 .pv-qdiff__step { display: inline-flex; align-items: center; gap: 2px; }
 .pv-qdiff__at { font-variant-numeric: tabular-nums; color: var(--chakra-colors-fg-muted); padding: 0 2px; }
 .pv-qdiff__gap { flex: 1; }
-.pv-qdiff__btn, .pv-qdiff__icon { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; border-radius: 4px; color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
+.pv-qdiff__btn, .pv-qdiff__icon { all: unset; box-sizing: border-box; display: inline-flex; align-items: center; gap: 4px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; }
 .pv-qdiff__btn { padding: 1px 8px; border: 1px solid var(--chakra-colors-border-emphasized); }
 .pv-qdiff__icon { width: 20px; height: 20px; justify-content: center; }
 .pv-qdiff__btn:hover:not(:disabled), .pv-qdiff__icon:hover:not(:disabled) { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-muted); }

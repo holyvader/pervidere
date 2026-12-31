@@ -113,7 +113,7 @@
 .pv-gitlog__goto-list header { padding: 2px 10px 4px; color: var(--chakra-colors-fg-subtle); font-size: var(--pv-text-note); }
 .pv-gitlog__goto-row { display: flex; gap: 8px; align-items: center; padding: 3px 10px; cursor: pointer; white-space: nowrap; overflow: hidden; }
 .pv-gitlog__goto-row[aria-selected="true"], .pv-gitlog__goto-row:hover { background: var(--chakra-colors-selection-row-bg); }
-.pv-gitlog__fbtn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: 4px; border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; font-size: var(--pv-text-note); }
+.pv-gitlog__fbtn { all: unset; display: inline-flex; align-items: center; gap: 4px; height: 22px; padding: 0 8px; border-radius: var(--chakra-radii-l1); border: 1px solid var(--chakra-colors-border); color: var(--chakra-colors-fg-muted); cursor: pointer; white-space: nowrap; font-size: var(--pv-text-note); }
 .pv-gitlog__fbtn:hover { color: var(--chakra-colors-fg); background: var(--chakra-colors-bg-subtle); }
 .pv-gitlog__fbtn[data-on] { color: var(--chakra-colors-fg); border-color: var(--chakra-colors-border-emphasized); }
 .pv-gitlog__fbtn:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }

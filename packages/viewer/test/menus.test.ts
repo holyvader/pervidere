@@ -238,6 +238,20 @@ describe("theme editor: a group's live sample", () => {
     expect(find(changes, "reset")).toMatchObject({ disabled: false });
   });
 
+  test("Shape: the three shapes (not the one in use), Copy, then back to the default", async () => {
+    const { shapeMenu } = await import("../src/components/settings/themeMenus.tsx");
+    const picked: string[] = [];
+    const menu = shapeMenu("round", (s) => picked.push(s));
+    expect(labels(menu)).toEqual(["Use Simple", "Use Round", "Use Cut", "|", "Copy", "|", "Reset Shape to the default"]);
+    expect(find(menu, "round")).toMatchObject({ disabled: true });
+    for (const id of ["simple", "reset"]) {
+      const e = find(menu, id)!;
+      if (e.type === "item") e.onSelect();
+    }
+    expect(picked).toEqual(["simple", "cut"]);
+    expect(find(shapeMenu("cut", () => {}), "reset")).toMatchObject({ disabled: true });
+  });
+
   test("a colour row: Reset to the default (a set optional seed only), then Copy ▸ the colour and its key", async () => {
     const { colorRowMenu } = await import("../src/components/settings/themeMenus.tsx");
     let reset = 0;

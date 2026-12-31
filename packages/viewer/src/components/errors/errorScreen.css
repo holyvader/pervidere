@@ -40,7 +40,7 @@
 .pv-error__hint { margin: 0; color: var(--e-muted); }
 .pv-error__actions { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .pv-error__actions--quiet { gap: 14px; }
-.pv-error__btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--e-border); border-radius: 6px; background: transparent; color: var(--e-fg); font: inherit; cursor: pointer; transition: background var(--pv-dur-hover, 100ms); }
+.pv-error__btn { display: inline-flex; align-items: center; gap: 6px; height: 28px; padding: 0 12px; border: 1px solid var(--e-border); border-radius: var(--chakra-radii-l2); background: transparent; color: var(--e-fg); font: inherit; cursor: pointer; transition: background var(--pv-dur-hover, 100ms); }
 .pv-error__btn:hover:not(:disabled) { background: color-mix(in oklab, var(--e-fg) 8%, transparent); }
 .pv-error__btn:disabled { opacity: 0.6; cursor: default; }
 .pv-error__btn[data-variant="primary"] { background: var(--e-accent); border-color: var(--e-accent); color: var(--e-accent-fg); }

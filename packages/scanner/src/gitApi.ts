@@ -8,6 +8,7 @@ import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";
 import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, removeTrees, repoOf, repoRootOf, resolveRef, splitFrom, urlProvider } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
+import { fromRepo, isOutside } from "./repoPath.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
 
@@ -56,20 +57,25 @@ export async function gitStatus(path: string, against: GitStatus["against"] = "h
       compared = { ref, sha: await splitFrom(info.root, ref, await resolveRef(info.root, ref), head) };
     }
     const sub = relative(info.root, dir).split(sep).join("/");
-    const prefix = sub ? `${sub}/` : "";
-    const changes = await changedFiles(info.root, compared.sha, undefined, { whitespace: true, scope: sub || undefined });
-    const files: GitStatusFile[] = changes
-      .filter((f) => !/(^|\/)\.explorer\//.test(f.path))
-      .map((f) => ({
-        path: f.path.slice(prefix.length),
-        status: f.untracked ? "untracked" : f.status,
-        ...(f.from ? { from: f.from.startsWith(prefix) ? f.from.slice(prefix.length) : `${relative(dir, join(info.root, f.from)).split(sep).join("/")}` } : {}),
-        additions: f.additions,
-        deletions: f.deletions,
-      }));
-    files.sort((a, b) => a.path.localeCompare(b.path));
+    const listed = (changes: Awaited<ReturnType<typeof changedFiles>>): GitStatusFile[] =>
+      changes
+        .filter((f) => !/(^|\/)\.explorer\//.test(f.path))
+        .map((f) => ({
+          path: fromRepo(sub, f.path),
+          status: f.untracked ? "untracked" : f.status,
+          ...(f.from ? { from: fromRepo(sub, f.from) } : {}),
+          additions: f.additions,
+          deletions: f.deletions,
+        }) satisfies GitStatusFile)
+        .sort((a, b) => a.path.localeCompare(b.path));
+    // the project's own files (what Commit and Revert take), and the rest of the repository's apart (GIT-8)
+    const [files, everywhere] = await Promise.all([
+      changedFiles(info.root, compared.sha, undefined, { whitespace: true, scope: sub || undefined }).then(listed),
+      sub ? changedFiles(info.root, compared.sha, undefined, { whitespace: true }).then(listed) : [],
+    ]);
+    const outside = everywhere.filter((f) => isOutside(f.path));
     repo.dirty = files.length > 0;
-    return { repo, against, compared, files };
+    return { repo, against, compared, files, ...(outside.length ? { outside } : {}) };
   } catch (e) {
     return { repo: null, against, files: [], error: why(e) };
   }
@@ -269,8 +275,8 @@ export async function gitCommitRequests(path: string, sha: string): Promise<GitR
 
 /**
  * A pull / merge request's review threads on lines, through the host's CLI (gh for GitHub, glab for
- * GitLab, logged in), with paths relative to the opened folder `path` (threads on files outside it
- * are left out). `url`: the request's page, for GitLab notes' links.
+ * GitLab, logged in), with paths relative to the opened folder `path` (`../…` on files elsewhere in the
+ * repository). `url`: the request's page, for GitLab notes' links.
  */
 export async function gitReviewThreads(path: string, provider: "github" | "gitlab", number: number, url?: string): Promise<ReviewThreadList> {
   if (!Number.isInteger(number) || number <= 0) return { threads: [], error: "Invalid request number" };
@@ -287,7 +293,7 @@ export async function gitReviewThreads(path: string, provider: "github" | "gitla
     // the notes' links are built on it: only the request's page on this remote's own host and project
     const safeUrl = url && isRequestUrl(url, { host: remote.host, provider, path: remote.path }) ? url : undefined;
     const threads = tool === "gh" ? await reviewViaGh(info.root, remote, number) : await reviewViaGlab(info.root, remote, number, safeUrl);
-    // repo-relative → relative to the opened folder (which may be a package inside the repo)
+    // repo-relative → relative to the opened folder (which may be a package inside the repo; GIT-8)
     // (symlinked folders, /tmp → /private/tmp: whichever spelling sits inside the root)
     const real = (() => {
       try {
@@ -297,11 +303,8 @@ export async function gitReviewThreads(path: string, provider: "github" | "gitla
       }
     })();
     const rel = [relative(info.root, real), relative(info.root, folderOf(path))].find((r) => !r.startsWith("..") && !isAbsolute(r)) ?? "";
-    const prefix = rel.split(sep).join("/");
-    const inside = threads
-      .filter((t) => !prefix || t.path.startsWith(`${prefix}/`))
-      .map((t) => ({ ...t, path: prefix ? t.path.slice(prefix.length + 1) : t.path }));
-    return { threads: inside, source: tool };
+    const sub = rel.split(sep).join("/");
+    return { threads: threads.map((t) => ({ ...t, path: fromRepo(sub, t.path) })), source: tool };
   } catch (e) {
     return { threads: [], source: tool, error: `${tool}: ${(e as Error).message}` };
   }

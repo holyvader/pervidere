@@ -1,6 +1,7 @@
 import type { LoopGraph, ReviewThread, Snapshot } from "@pervidere/schema";
 import { currentEngine, pickAssistant, useAgent } from "./agent.ts";
 import { armLoop, runGraph } from "./agentLoop.ts";
+import { everyFile } from "./allChanges.ts";
 import { fetchSource } from "./api.ts";
 import { closeCompareDialog, type Comparison, useCompareDialog } from "./compareDialog.ts";
 import { REVIEW_MR_COMMENTS, reviewMr } from "./reviewMrFlow.ts";
@@ -27,6 +28,7 @@ export function prContext(s: Snapshot, threads: readonly ReviewThread[] = []): s
   if (!d) return "";
   const req = d.head.request;
   const what = req ? `${req.provider === "gitlab" ? "Merge request !" : "Pull request #"}${req.number}${req.title ? ` "${req.title}"` : ""}${req.author ? ` by ${req.author}` : ""}${req.url ? ` (${req.url})` : ""}` : `Branch ${d.head.ref}`;
+  const files = everyFile(d.files, d.outside);
   const lines = [
     `${what}, into ${d.base.ref.replace(/^origin\//, "")}.`,
     `Base commit (${d.against === "merge-base" ? "where it branched off" : "the base's tip"}): ${d.compared}`,
@@ -35,8 +37,8 @@ export function prContext(s: Snapshot, threads: readonly ReviewThread[] = []): s
     "",
     "It is NOT checked out: read it with read-only git only, e.g. `git diff " + d.compared.slice(0, 12) + " " + d.head.sha.slice(0, 12) + " -- <file>` and `git show " + d.head.sha.slice(0, 12) + ":<file>`. Never check out, switch, stash or edit files for this.",
     "",
-    `Changed files (${d.files.length}):`,
-    ...d.files.slice(0, 200).map((f) => `- ${f.status} ${f.path}${f.from ? ` (from ${f.from})` : ""} +${f.additions} −${f.deletions}`),
+    `Changed files (${files.length}), relative to the project folder:`,
+    ...files.slice(0, 200).map((f) => `- ${f.status} ${f.path}${f.from ? ` (from ${f.from})` : ""} +${f.additions} −${f.deletions}`),
   ];
   const open = threads.filter((t) => !t.resolved);
   if (open.length) {

@@ -7,3 +7,7 @@ tickets: #293
 ## GIT-7 a comparison lists every file git says changed, one where only whitespace did too, with the line counts GitHub and GitLab show; an element counts as changed only when more than its whitespace did
 Such files were left out of comparisons and listed in Changes. Bart (2026-12-31) asked for the same count as GitLab everywhere; listing these files is the assistants' reading of that, not yet confirmed by Bart. Elements stay unmarked, so a formatter's run doesn't light up the diagram
 tickets: #293
+
+## GIT-8 when the open project is a folder of its repository, its changes and a comparison also name the files that changed elsewhere in the repository, apart from its own, and review comments on them are read and written too; Commit and Revert take only its own
+Bart (2026-12-31) opens a project in a subfolder and wants All changes and a merge request to show the files changed higher up, from the git root. They come apart from the project's own because a commit or a revert there must never touch a folder that isn't open
+tickets: #302

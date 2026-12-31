@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.180
+- Better: All changes and Compare show every changed file of the repository when you opened a folder inside it (#302)
+  Comments on those files in a pull or merge request are shown too, and you can write them.
+  The Changes list keeps to the open folder, as Commit and Revert do, and says how many files changed outside it.
+
 ## 0.8.179
 - Fixed: A new worktree of a trusted project no longer asks if you trust it (#301)
   It follows its project from New worktree, from a ticket and from a chat, also when their assistant files differ.

@@ -354,3 +354,7 @@ tickets: #293
 ## IDE-206 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
 Bart (2026-12-31): "when From tickets is selected I would like to have grouped this view by ticket". One ticket often spans several repositories, and by project its title was repeated in each. He picked two-line rows over one-line ones, where long project names were cut.
 tickets: #295
+
+## IDE-207 All changes and Compare list every file that changed in the repository, also when the open project is a folder of it; the Changes list holds the project's own files, the ones Commit and Revert take, and says how many more changed outside it
+Bart (2026-12-31): "When I have checkout and opened a project that is served from subdir … "All changes" and MR preview dialog should display files that were applied higher - from the git root level". A merge request is reviewed whole, as on its host. The Changes list stays with what its buttons act on
+tickets: #302

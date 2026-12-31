@@ -1,5 +1,6 @@
 import { IconChevronDown, IconChevronRight, IconFolder } from "@pervidere/design-system/icons";
 import type { MouseEvent } from "react";
+import { absolutePath } from "../../lib/allChanges.ts";
 
 /**
  * A folder's path cut in the middle: the last folder always shows, the start gives way (an ellipsis).
@@ -17,17 +18,18 @@ export function FolderLabel({ dir }: { dir: string }) {
   );
 }
 
-/** A folder over its files in a list of changes: a click folds it. `data-m-dir` is what the All changes window's menu reads. */
-export function FolderRow({ dir, open, onFlip, onContextMenu }: { dir: string; open: boolean; onFlip: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+/** A folder over its files in a list of changes: a click folds it. `data-m-dir` is what the All changes window's menu reads. `rootDir`: a folder above the project (`..`) is shown by its name. */
+export function FolderRow({ dir, rootDir, open, onFlip, onContextMenu }: { dir: string; rootDir?: string; open: boolean; onFlip: () => void; onContextMenu?: (e: MouseEvent) => void }) {
+  const above = rootDir !== undefined && /^\.\.(\/\.\.)*$/.test(dir) ? absolutePath(rootDir, dir) : undefined;
   return (
-    <button type="button" className="pv-tree__row pv-allch__folder" data-m-dir={dir} data-menu="" aria-expanded={open} title={dir || "The project's root folder"} onClick={onFlip} onContextMenu={onContextMenu}>
+    <button type="button" className="pv-tree__row pv-allch__folder" data-m-dir={dir} data-menu="" aria-expanded={open} title={above ? `${dir} · ${above}` : dir || "The project's root folder"} onClick={onFlip} onContextMenu={onContextMenu}>
       <span className="pv-tree__chev" aria-hidden>
         {open ? <IconChevronDown size={12} /> : <IconChevronRight size={12} />}
       </span>
       <span className="pv-tree__icon" aria-hidden>
         <IconFolder size={14} />
       </span>
-      <FolderLabel dir={dir} />
+      <FolderLabel dir={above ? `${dir} (${above.slice(above.lastIndexOf("/") + 1)})` : dir} />
     </button>
   );
 }

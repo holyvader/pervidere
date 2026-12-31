@@ -213,7 +213,8 @@ export const TOOL_WORDS: Record<string, [string, string]> = {
   WebSearch: ["Searching the web for", "Searched the web for"],
 };
 
-const base = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1) ?? p;
+/** The last part of a path. */
+export const base = (p: string) => p.split(/[\\/]/).filter(Boolean).at(-1) ?? p;
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 
 /** One step in words: "Edited Button.tsx", "Ran bun test". */

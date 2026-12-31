@@ -374,3 +374,27 @@ tickets: #306
 ## IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
 Bart (2026-12-31): "how to add AI generated panel? I would like to do it by also clicking on the rails and see context menu with such option". New panel… was only in Agents & flows and in a panel's own menu. It opens where the click was, because the rail is where an icon's place is seen (IDE-114).
 tickets: #305
+
+## IDE-212 Overview, a full view, is a map of every checkout the Projects list knows: a ticket is a frame round the projects it is checked out in, one without a ticket is a card of its own in no group, and a card says its branch, what changed, its request, what runs there and what its assistant does
+Bart (2026-12-31): "full view panel - overview - … diagram that holds everything we have in projects grouped by tickets", and on the design: "no ticket project should not be grouped". Variant A of https://claude.ai/artifact/EV3hjxLdZoue8k2nKB2iab. It reads the Projects list's own model, so the two never disagree
+tickets: #307
+
+## IDE-213 a click on a card of the Overview shows what changed there beside the map, and on a ticket what changed in each of its projects, without opening any: a worktree's since its branch started, commits included, a main checkout's since its last commit, and it says which
+Bart (2026-12-31): "If I click on it I see what has changed". A ticket's work is mostly committed, so only what isn't committed would show next to nothing
+tickets: #307
+
+## IDE-214 the Chat beside the Overview's map is the project's own chat, whichever project is open: a message sent there runs in that project with its own mode, assistant and queue, and the open project's chat stays as it was
+Bart (2026-12-31): "I want to A also add AI chat". It is the same conversation as in the project, not a second one, so nothing has to be carried over when the project is opened
+tickets: #307
+
+## IDE-215 a ticket's Chat in the Overview lists its projects' chats, and one message goes to each project picked under To, as a message of its own in each
+Part of the design Bart picked (2026-12-31). A ticket has no chat of its own: an assistant works in one folder, so each project gets the message and answers for itself
+tickets: #307
+
+## IDE-216 the Overview's right-click menus are about what was clicked, a card, a ticket, the map, a file or a chat; what a ticket's menu does to several projects at once and can't be taken back, Commit and Remove worktrees, asks first with the projects to pick from, and a worktree with changes that aren't committed is kept until it is ticked again
+Bart (2026-12-31): "also suggest context menu for these", then "build A" with these menus drawn. The projects are named because a ticket's menu doesn't show how many folders it reaches
+tickets: #307
+
+## IDE-217 a card dragged on the Overview's map stays where it was put, also after a restart, until Arrange again; the others keep their places when an assistant or a script starts
+A map is found by place, so nothing on it may move by itself. The columns are chosen from what a card always has, never from its status
+tickets: #307

@@ -45,6 +45,7 @@ export const BUILTIN_VIEWS: readonly ViewInfo[] = [
 export const PROJECTS_VIEW: ViewInfo = { id: "projects", title: "Projects", home: "left", movable: true };
 /** The app's own full views, and the icons at the left rail's foot. */
 export const SPACE_VIEWS: readonly ViewInfo[] = [
+  { id: "overview", title: "Overview", home: "left", movable: true, kind: "space" },
   { id: "git", title: "Git", home: "left", movable: true, kind: "space" },
   { id: "tests", title: "Tests", home: "left", movable: true, kind: "space", list: true },
   { id: "contracts", title: "Contracts", home: "left", movable: true, kind: "space", list: true },

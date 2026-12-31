@@ -63,13 +63,15 @@ threadHooks.settings = (root) => {
   const ai = readAi(root);
   return { model: ai.model, effort: ai.effort, instructions: ai.instructions };
 };
+const allowed = (mode: string | undefined): AgentMode | undefined => (mode && MODES.includes(mode as AgentMode) && (mode !== "bypass" || useAgent.getState().allowBypass) ? (mode as AgentMode) : undefined);
+threadHooks.mode = (root) => allowed(readAi(root).mode);
 
 /** The composer starts from the effective Model and Mode of the project on screen (F3.1): on a project or thread switch, and when they're saved. */
 export function applyAiToComposer(root: string | undefined) {
   if (!root) return;
   const ai = readAi(root);
   const a = useAgent.getState();
-  const mode = ai.mode && MODES.includes(ai.mode as AgentMode) && (ai.mode !== "bypass" || a.allowBypass) ? (ai.mode as AgentMode) : a.mode;
+  const mode = allowed(ai.mode) ?? a.mode;
   if (a.running) return;
   useAgent.setState({ modelChoice: ai.model && MODEL_CHOICES.includes(ai.model) ? ai.model : "", mode });
 }

@@ -1,11 +1,12 @@
 import type { MenuEntry } from "@pervidere/design-system";
-import { IconBot, IconContracts, IconFlows, IconGitGraph, IconProjects, IconScripts, IconSettings, IconTests } from "@pervidere/design-system/icons";
+import { IconBot, IconContracts, IconFlows, IconGitGraph, IconOverview, IconProjects, IconScripts, IconSettings, IconTests } from "@pervidere/design-system/icons";
 import type { MouseEvent, ReactNode } from "react";
 import { isWorking, useAgent } from "../../lib/agent.ts";
 import { useAssistants } from "../../lib/assistants.ts";
 import { useContractViews } from "../../lib/contracts.ts";
 import { isComparison } from "../../lib/diff.ts";
 import { toggleGitSpace } from "../../lib/gitSpace.ts";
+import { toggleOverview } from "../../lib/overviewSpace.ts";
 import { useGitStatus } from "../../lib/gitStatus.ts";
 import { isMac, keyHint } from "../../lib/keymap.ts";
 import { showPlace } from "../../lib/libraryPlace.ts";
@@ -21,7 +22,7 @@ import { pickSideView } from "../../lib/sideViews.ts";
 import { useTests } from "../../lib/tests.ts";
 import { foldContainer, leftOpen, leftTop, lowShownOf, placeOfView, railGroupsOf, railIcons, railOf, revealView, rightContent, useViewLayout } from "../../lib/viewContainers.ts";
 import { atFoot, markOf, placeAt, type RailMark, type Side, type ViewId, type ViewInfo } from "../../lib/viewLayout.ts";
-import { detailsShown, type TreeView, useExplorer } from "../../store.ts";
+import { detailsShown, isWideSpace, type TreeView, useExplorer } from "../../store.ts";
 import { useRuns } from "../flows/useFlows.ts";
 import { groups } from "../menus/menuParts.ts";
 import { newPanelMenu, withNewPanel } from "../panels/panelMenus.tsx";
@@ -87,6 +88,7 @@ function useSays(): (v: ViewInfo) => Says {
       icon: <ViewIcon id="diff" />,
       badge: changes || undefined,
     }),
+    overview: () => ({ label: "Overview: every project, by ticket", icon: <IconOverview /> }),
     git: () => ({ label: `Git (${keyHint("gitLog")})`, icon: <IconGitGraph /> }),
     tests: () => ({ label: failed ? `Tests, ${failed} failed` : testing ? "Tests, running" : "Tests", icon: <IconTests />, badge: failed || (testing ? true : undefined), badgeTone: testing ? "run" : "fail" }),
     contracts: () => ({ label: broken ? `Contracts, ${broken} broken` : "Contracts", icon: <IconContracts />, badge: broken || undefined, badgeTone: "contract" }),
@@ -112,7 +114,7 @@ function useSays(): (v: ViewInfo) => Says {
 }
 
 /** What a click on a full view's icon does: in, and out again. */
-const toggleSpace = (id: ViewId, on: boolean) => (id === "git" ? toggleGitSpace() : id === "flows" && !on ? showPlace() : pickSideView(id as TreeView, true));
+const toggleSpace = (id: ViewId, on: boolean) => (id === "git" ? toggleGitSpace() : id === "overview" ? toggleOverview() : id === "flows" && !on ? showPlace() : pickSideView(id as TreeView, true));
 
 /** A click on a view's icon: shows it where it lives; the one on screen folds its panel. */
 function pickView(id: ViewId, side: Side, onScreen: boolean) {
@@ -145,7 +147,7 @@ export function useRailIcons(side: Side): { icons: Map<ViewId, RailIcon>; shown:
   const open = side === "left" ? treeOpen : rightOpen;
   const content = side === "right" ? rightContent() : undefined;
   const pair = content && ("split" in content ? content.split : ([content.view, undefined] as const));
-  const top = side === "left" ? (space === "git" ? undefined : leftTop()) : pair?.[0];
+  const top = side === "left" ? (isWideSpace(space) ? undefined : leftTop()) : pair?.[0];
   const low = side === "left" ? lowShownOf("left") : pair?.[1];
 
   const shown = project ? railOf(side).filter((v) => v.id !== "tests" || hasTests) : side === "left" ? railIcons().filter((v) => v.id === "projects" || v.id === "settings") : railOf(side).filter((v) => !v.kind && v.id !== "projects");

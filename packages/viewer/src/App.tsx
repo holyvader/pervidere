@@ -33,6 +33,7 @@ import { hidePanel, togglePanel } from "./lib/panel.ts";
 import { newTerminal, showTerminal } from "./lib/terminal.ts";
 import { gitShown, leaveGitSpace, showGitSpace } from "./lib/gitSpace.ts";
 import { GitPanel } from "./components/gitlog/GitPanel.tsx";
+import { OverviewWorkspace } from "./components/overview/OverviewWorkspace.tsx";
 import { focusGitLog } from "./lib/gitLog.ts";
 import { focusExplorer, rememberMainFocus, showSideView } from "./lib/sideViews.ts";
 import { isMac, keyHint } from "./lib/keymap.ts";
@@ -101,7 +102,7 @@ import { ProjectsModal } from "./components/ProjectsModal.tsx";
 import { BranchBar } from "./components/BranchBar.tsx";
 import { Toolbar } from "./components/Toolbar.tsx";
 import { fetchSnapshotList, type SnapshotList } from "./lib/api.ts";
-import { detailsShown, useExplorer } from "./store.ts";
+import { detailsShown, isWideSpace, useExplorer } from "./store.ts";
 import { readSetting, writeSetting } from "./lib/settings.ts";
 import { toggleClaude } from "./lib/agent.ts";
 import { useLite } from "./lib/claudeLite.ts";
@@ -156,7 +157,7 @@ export function App() {
   const dockMax = useExplorer((s) => s.dockMax && (s.panels.diagram || s.panels.preview));
   // mounted on first entry, then kept (hidden) so going back in is instant
   const [pluginSpaceMounted, setPluginSpaceMounted] = useState(false);
-  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "flows" && pluginSpace.view !== "git";
+  const inPlugin = !!pluginSpace && pluginSpace.view !== "tests" && pluginSpace.view !== "contracts" && pluginSpace.view !== "flows" && !isWideSpace(pluginSpace.view);
   const inTests = pluginSpace?.view === "tests";
   const inContracts = pluginSpace?.view === "contracts";
   const [contractsMounted, setContractsMounted] = useState(false);
@@ -165,6 +166,7 @@ export function App() {
   const [flowsMounted, setFlowsMounted] = useState(false);
   if (inFlows && !flowsMounted) setFlowsMounted(true);
   // the Git workspace (GT1): like Tests, mounted once shown and kept (hidden + inert) after
+  const inOverview = pluginSpace?.view === "overview";
   const inGit = pluginSpace?.view === "git";
   const [gitMounted, setGitMounted] = useState(false);
   if (inGit && !gitMounted) setGitMounted(true);
@@ -622,6 +624,14 @@ export function App() {
             <Box position="absolute" inset="0" display="flex" style={inFlows ? undefined : OUT_OF_SIGHT} inert={!inFlows || undefined} aria-hidden={inFlows ? undefined : true}>
               <ErrorBoundary area="Flows" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.loops}>
                 <FlowsWorkspace />
+              </ErrorBoundary>
+            </Box>
+          )}
+          {snapshot && !loading && inOverview && (
+            // the Overview: every project's state, so it is there only while it is looked at (what is picked and where the map was are kept: lib/overview.ts)
+            <Box className="pv-gitws" data-testid="overview">
+              <ErrorBoundary area="Overview" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.overview}>
+                <OverviewWorkspace onOpenFolder={() => setScanOpen(true)} />
               </ErrorBoundary>
             </Box>
           )}

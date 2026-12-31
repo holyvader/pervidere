@@ -3,7 +3,7 @@ import { keyHint } from "../../lib/keymap.ts";
 import { Flex, motionMs, Popover, SegmentedToggles, type Shortcut, type ToggleItem } from "@pervidere/design-system";
 import { IconBack, IconChevronDown, IconFilter, IconFit, IconForward, IconLayout, IconMinimap, IconMinus, IconPlus, IconRedo, IconUndo } from "@pervidere/design-system/icons";
 import { type FitViewOptions, useReactFlow, useStore } from "@xyflow/react";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { menuOn } from "../../lib/menuHost.ts";
 import { zoomMenu } from "../menus/panelMenus.tsx";
 import { menuHooks } from "../../lib/menuHooks.ts";
@@ -64,19 +64,20 @@ function ZoomPercent() {
   );
 }
 
-/** Zoom and the minimap's switch, over the diagram's bottom left corner: what's about the view, not the drawing. */
-export function ZoomBox({ minimap, onMinimap, fitPadding }: { minimap: boolean; onMinimap: (on: boolean) => void; fitPadding: StatusBarProps["fitPadding"] }) {
+/** Zoom and the minimap's switch, over the diagram's bottom left corner: what's about the view, not the drawing. The Overview's map has no minimap, and tools of its own (`children`). */
+export function ZoomBox({ minimap, onMinimap, fitPadding, children }: { minimap?: boolean; onMinimap?: (on: boolean) => void; fitPadding: StatusBarProps["fitPadding"]; children?: ReactNode }) {
   const flow = useReactFlow();
   const duration = motionMs("relayout");
   const zoom = (by: 1 | -1) => void (by > 0 ? flow.zoomIn({ duration }) : flow.zoomOut({ duration }));
-  const menu = () => zoomMenu({ zoom, reset: () => void flow.zoomTo(1, { duration }), fit: () => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration }), minimap, setMinimap: onMinimap });
+  const menu = () => zoomMenu({ zoom, reset: () => void flow.zoomTo(1, { duration }), fit: () => void flow.fitView({ padding: fitPadding, maxZoom: 1, duration }), ...(onMinimap ? { minimap, setMinimap: onMinimap } : {}) });
   return (
     <div className="pv-zoombox nodrag nopan nowheel" role="toolbar" aria-label="Zoom" onContextMenu={menuOn(menu, "Zoom")} data-menu="">
       <ToolIcon label="Zoom out" icon={<IconMinus />} onClick={() => zoom(-1)} />
       <ZoomPercent />
       <ToolIcon label="Zoom in" icon={<IconPlus />} onClick={() => zoom(1)} />
       <ToolDivider />
-      <ToolIcon label={minimap ? "Hide the minimap" : "Show the minimap"} icon={<IconMinimap />} onClick={() => onMinimap(!minimap)} pressed={minimap} />
+      {onMinimap && <ToolIcon label={minimap ? "Hide the minimap" : "Show the minimap"} icon={<IconMinimap />} onClick={() => onMinimap(!minimap)} pressed={minimap} />}
+      {children}
     </div>
   );
 }

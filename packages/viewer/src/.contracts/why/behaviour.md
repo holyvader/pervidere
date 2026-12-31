@@ -96,6 +96,7 @@ tickets: #241
 
 ## IDE-124 changes you ask for at a flow's checkpoint with no connection for them go to an assistant's step that can make them, with what the checkpoint asked about, never on to a commit, a push or an end; the question names that step before you answer, or says that the flow will end
 Bart (2026-12-31) answered "Fix the findings?" with what to fix and what to skip, and the flow ended: it only had a connection for Approve. Flows already saved have the same gap, so the engine closes it instead of the file. After findings the next step is the fix, so the note goes there; otherwise it goes back to the last step that edited, because asking for changes isn't a yes to what comes next. The step after a checkpoint also gets the findings themselves: it used to get only the answer
+tickets: #291
 
 ## IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
 Bart (2026-12-29): discarding a thread takes minutes, so it should be disabled and gray at once, in Projects too. The time is git deleting the folder with the packages installed in it; the thread looked usable until that ended

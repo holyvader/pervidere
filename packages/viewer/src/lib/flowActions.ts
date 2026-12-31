@@ -20,6 +20,8 @@ export interface ActionDone {
   title: string;
   /** What the next step is told. */
   text: string;
+  /** Why it wasn't done, when that takes more than the line (a git hook's output). */
+  why?: string;
 }
 /** The owner's answer; undefined: the flow was stopped. */
 export type AskOwner = (words: string, yes: string) => Promise<{ yes: boolean; text: string } | undefined>;
@@ -140,7 +142,13 @@ export async function startActions(dir: string, changed: () => readonly string[]
         return await (kind === "commit" ? commit(ask, signal) : kind === "push" ? push(ask, signal) : request(ask));
       } catch (e) {
         const why = (e as Error).message;
-        return { ok: false, title: why.split("\n")[0]!.slice(0, 200), text: `It wasn't done: ${why}` };
+        const [first, ...rest] = why.split("\n");
+        const more = rest.join("\n").trim();
+        const text = `It wasn't done: ${why}`;
+        if (!more) return { ok: false, title: why.slice(0, 200), text };
+        // "Couldn't commit: <the output's first line>": the output stays whole
+        const lead = /^(Couldn't [a-z]+): (.+)$/.exec(first!);
+        return { ok: false, title: (lead?.[1] ?? first!).replace(/:$/, "").slice(0, 200), text, why: lead ? `${lead[2]}\n${more}` : more };
       }
     },
   };

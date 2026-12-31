@@ -145,6 +145,12 @@ IDE-73 the flows menu under the message box has the flows you start yourself: on
   tags: flows
 IDE-74 what a flow asks is over the message box until it's answered, the chat's own flow or a run outside the chats: Approve is there, and what you write is what should change; put aside, it waits where the flow is and the box is the chat's again
   tags: flows, assistants
+IDE-124 changes you ask for at a flow's checkpoint with no connection for them go to an assistant's step that can make them, with what the checkpoint asked about, never on to a commit, a push or an end; the question names that step before you answer, or says that the flow will end
+  tags: flows, assistants
+IDE-125 when a git hook refuses a commit or a push, you read what the hook said, in the flow and in the Commit dialog, and the flow's next step is told it too; hooks run with the PATH of your terminal
+  tags: flows, git
+IDE-126 the flow editor's right panel is as wide as you drag it, kept for next time; a double-click on its edge brings its first width back
+  tags: flows
 IDE-75 a thread you discard is grayed out at once, its tab and its copy in Projects, and nothing opens it: the project shows Main while the folder is deleted, and refused, it is a thread again and a notice says why
   tags: assistants, projects
 IDE-76 a script that asks something is answered where it runs: its screen opens in the Scripts tab, what you type goes to it, and one that waits says so in the list and the status bar

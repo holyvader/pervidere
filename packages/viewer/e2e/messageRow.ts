@@ -32,8 +32,14 @@ const loops = join(proj, ".claude/loops");
 mkdirSync(loops, { recursive: true });
 writeFileSync(join(loops, "review-and-fix.json"), JSON.stringify({ ...asks, name: "review-and-fix" }));
 writeFileSync(join(loops, "on-commit.json"), JSON.stringify({ version: 5, name: "on-commit", title: "After a commit", max: 5, layout: "LR", start: "commit", nodes: [event("commit", "commit", 0), work, end], edges: [e("a", "commit", "work"), e("b", "work", "end")] }));
+// Bart's flow (2026-12-31): two reviews at once, and "Fix the findings?" with only Approve
+const branch = (id: string, words: string) => ({ id, kind: "agent", label: id, agent: "", readOnly: true, group: "both", instructions: words, x: 0, y: 0 });
+writeFileSync(join(loops, "both-reviews.json"), JSON.stringify({ version: 11, name: "both-reviews", title: "Both reviews", max: 5, layout: "LR", start: "manual", nodes: [event("manual", "manual", 0), { id: "both", kind: "parallel", label: "both", join: "all", ...at(1) }, branch("code", "[[verdict done]]"), branch("security", "[[verdict changes turn=1]] [[verdict done turn=2]]"), end, { ...ask, label: "Fix the findings?" }, { ...work, id: "fix", label: "Fix the findings", instructions: "[[echo]]" }], edges: [e("a", "manual", "both"), e("b", "both", "end", "pass"), e("c", "both", "ask", "fail"), e("d", "ask", "fix", "pass"), e("f", "fix", "both")] }));
+writeFileSync(join(loops, "just-commit.json"), JSON.stringify({ version: 11, name: "just-commit", title: "Just commit", max: 5, layout: "LR", start: "manual", nodes: [event("manual", "manual", 0), { id: "commit", kind: "action", do: "commit", label: "Commit changes", ...at(1) }], edges: [e("a", "manual", "commit")] }));
 const git = (...args: string[]) => execFileSync("git", args, { cwd: proj, env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } });
 git("init", "-q");
+git("config", "user.name", "t");
+git("config", "user.email", "t@t");
 git("add", "-A");
 git("commit", "-qm", "init");
 const snapshots = join(proj, ".explorer", "snapshots");
@@ -54,7 +60,8 @@ const page = await browser.newPage({ viewport: { width: 1500, height: 900 }, dev
 await trustWhenAsked(page);
 const errors: string[] = [];
 page.on("pageerror", (x) => errors.push(x.message));
-page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+// the commit its git hook refuses answers 400
+page.on("console", (m) => m.type() === "error" && !/status of 400/.test(m.text()) && errors.push(m.text()));
 let failures = 0;
 const check = (cond: boolean, msg: string) => {
   if (!cond) failures++;
@@ -155,7 +162,7 @@ try {
   const list = page.getByRole("dialog", { name: "Flows" });
   const review = list.getByRole("option", { name: /Review and fix/ });
   check(await seen(review), "IDE-73 a flow with a Manual start is in the menu, beside its Commit start");
-  check((await list.getByRole("option").count()) === 1 && /1 more flow starts only by itself/.test(await list.innerText()), "IDE-73 the one that only starts by itself isn't, and the menu says so");
+  check((await list.getByRole("option").count()) === 3 && /1 more flow starts only by itself/.test(await list.innerText()), "IDE-73 the one that only starts by itself isn't, and the menu says so");
   await review.click({ button: "right" });
   check(await menuHas("Open in the flow editor"), "right-click on a flow in the menu");
   if (!(await review.isVisible())) await flows.click();
@@ -174,6 +181,25 @@ try {
   const editor = page.getByRole("dialog", { name: /^Flow: / });
   await page.waitForTimeout(1000);
   check(await editor.isVisible(), "right-click › Open in the flow editor opens it, and it stays");
+  const edge = editor.getByRole("separator", { name: /^Resize the sidebar/ });
+  const wide = async () => Number(await edge.getAttribute("aria-valuenow"));
+  const b = (await edge.boundingBox())!;
+  await page.mouse.move(b.x + 3, b.y + 200);
+  await page.mouse.down();
+  await page.mouse.move(b.x - 147, b.y + 200, { steps: 5 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  check((await wide()) === 470, `IDE-126 the editor's right panel is dragged wider (${await wide()})`);
+  await shot("editor-wide");
+  await page.keyboard.press("Escape");
+  await gone(editor);
+  await flows.click();
+  await review.click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Open in the flow editor", exact: true }).click();
+  await edge.waitFor();
+  check((await wide()) === 470, "IDE-126 …and is that wide the next time");
+  await edge.dblclick();
+  check((await wide()) === 320, "IDE-126 a double-click brings its first width back");
   await page.keyboard.press("Escape");
   await gone(editor);
   await page.evaluate((root) => localStorage.setItem("pervidere.agentLoops", JSON.stringify({ [root]: [{ name: "Types pass", max: 3, until: { kind: "script", script: "pv-check" } }] })), proj);
@@ -209,6 +235,35 @@ try {
   await panel.getByRole("article", { name: "Checkpoint ask" }).getByRole("button", { name: "Approve" }).click();
   await idle();
   check(await gone(dock), "IDE-74 answered: the box is the chat's again");
+
+  // changes asked for at a checkpoint that only has Approve
+  await flows.click();
+  await list.getByRole("option", { name: /^Both reviews/ }).click();
+  await type("review it");
+  const both = panel.getByRole("group", { name: "Both reviews needs your answer" });
+  await both.waitFor({ timeout: 30000 });
+  check(await seen(both.getByText('Or write below what to change: it goes to "Fix the findings"')), "IDE-124 the question says who gets the changes");
+  await shot("asks-no-connection");
+  await type("skip the merged code");
+  await idle();
+  const said = await panel.getByRole("log").innerText();
+  check(/fake-prompt .*skip the merged code/.test(said) && /fake-prompt .*fix it/.test(said), "IDE-124 the fix gets the answer and the findings");
+  check((said.match(/Passed after \d+ steps/g) ?? []).length === 2 && !/no connection says/.test(said), "IDE-124 …and the flow goes on to its end");
+
+  // a commit that a git hook refuses
+  writeFileSync(join(proj, ".git/hooks/pre-commit"), "#!/bin/sh\necho 'husky: checking' >&2\necho 'cookie.ts:252 no-unused-vars' >&2\nexit 1\n", { mode: 0o755 });
+  writeFileSync(join(proj, "lib/hooked.ts"), "export const a = 1;\n");
+  await flows.click();
+  await list.getByRole("option", { name: /^Just commit/ }).click();
+  await type("commit it");
+  await panel.getByRole("group", { name: "Just commit needs your answer" }).getByRole("button", { name: "Commit", exact: true }).click({ timeout: 30000 });
+  await idle();
+  const output = panel.getByLabel("Output");
+  check(await seen(output.filter({ hasText: "no-unused-vars" })), "IDE-125 what the hook said is under the refused commit");
+  check((await panel.evaluate((p) => (p.closest("aside") ?? p).scrollHeight - (p.closest("aside") ?? p).clientHeight)) <= 1, "a long conversation scrolls in its list, and never pushes the panel's title away");
+  await output.click({ button: "right" });
+  check(await menuHas("Copy output"), "right-click on it");
+  await shot("hook");
 
   // a run outside the chat
   await flows.click();

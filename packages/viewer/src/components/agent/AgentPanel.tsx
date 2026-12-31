@@ -1,4 +1,5 @@
 
+import { ToolOutput } from "./ToolOutput.tsx";
 import { ActionIconButton, Box, Button, chakra, EmptyState, Flex, Select, Spinner, TagChip, Text, textPx } from "@pervidere/design-system";
 import { IconDock, IconAgent, IconArrowUp, IconBack, IconCheck, IconClose, IconFile, IconFlows, IconHistory, IconNewChat, IconPermission, IconRescan, IconScripts, IconSearch, IconStop, IconWarning } from "@pervidere/design-system/icons";
 import type { AgentMode } from "@pervidere/schema";
@@ -373,6 +374,8 @@ function ConversationView({ items, draft = "", running = false, readOnly = false
       pb="3"
       fontSize="body"
       lineHeight={textPx(22)}
+      // the labels only a screen reader reads are placed in the list, not in the panel, which they would stretch
+      position="relative"
       role="log"
       aria-label={`Conversation with ${ai}`}
       data-ai-log=""
@@ -520,6 +523,7 @@ function Item({ item, answer, linkOf, readOnly, who }: { item: AgentItem; answer
         </Box>
       );
     case "note":
+      if (item.output) return <ToolOutput text={item.text} />;
       return (
         <Text fontSize="note" lineHeight={textPx(18)} color="fg.subtle" textAlign="center">
           {item.text}

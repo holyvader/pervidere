@@ -2,7 +2,7 @@ import { ActionIconButton, Button } from "@pervidere/design-system";
 import { IconClose, IconFlows } from "@pervidere/design-system/icons";
 import type { ReactNode } from "react";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
-import { type FlowAsk, useAskLater } from "../../lib/flowAsk.ts";
+import { changesLine, type FlowAsk, useAskLater } from "../../lib/flowAsk.ts";
 import { goToFlow } from "../../lib/flowPill.ts";
 import { openMenu } from "../../lib/menuHost.ts";
 import { flowAskMenu } from "./composerMenus.tsx";
@@ -10,6 +10,7 @@ import { flowAskMenu } from "./composerMenus.tsx";
 /** A flow's question over the message box (lib/flowAsk.ts). `text`: what's written in the box, which goes with the answer; `taken`: it went; `permission`: the card of one, which has its own buttons. */
 export function FlowAskCard({ ask, text, taken, permission }: { ask: FlowAsk; text: string; taken: () => void; permission: ReactNode }) {
   const { flow, item, here } = ask;
+  const changes = changesLine(item);
   const later = () => useAskLater.setState({ id: item.id });
   const yes = () => (answerCheckpoint(item.id, true, text.trim()), taken());
   const no = () => (answerCheckpoint(item.id, false, text.trim()), taken());
@@ -28,7 +29,7 @@ export function FlowAskCard({ ask, text, taken, permission }: { ask: FlowAsk; te
           <>
             <p className="pv-ask__text">{item.text}</p>
             <div className="pv-ask__acts">
-              <span>{item.yes ? "What you write below goes with your answer" : "Or write below what to change"}</span>
+              <span>{item.yes ? "What you write below goes with your answer" : `Or write below what to change${changes ? `: ${changes}` : ""}`}</span>
               {!here && (
                 <Button size="xs" variant="outline" onClick={() => goToFlow(flow)}>
                   Open run

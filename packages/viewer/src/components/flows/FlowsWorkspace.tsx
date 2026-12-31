@@ -1,3 +1,4 @@
+import { ToolOutput } from "../agent/ToolOutput.tsx";
 import { Alert, Button, EmptyState, Spinner, Text } from "@pervidere/design-system";
 import { IconAgent, IconFlows, IconStop } from "@pervidere/design-system/icons";
 import { useEffect, useState } from "react";
@@ -276,6 +277,8 @@ function Step({ s, ai, lanes, link, draft, checking }: { s: RunStep; ai: string;
             <Alert key={i} status="error">{it.text}</Alert>
           ) : it.kind === "end" ? (
             <Alert key={i} status="error">{`${ai}'s turn didn't finish: ${it.text ?? "unknown error"}`}</Alert>
+          ) : it.kind === "note" && it.output ? (
+            <ToolOutput key={i} text={it.text} />
           ) : it.kind === "note" ? (
             <p key={i} className="pv-fl__note">{it.text}</p>
           ) : null,

@@ -3,10 +3,12 @@ import { IconCheck, IconCheckpoint, IconUndo } from "@pervidere/design-system/ic
 import { useEffect, useRef, useState } from "react";
 import type { AgentItem } from "../../lib/agent.ts";
 import { answerCheckpoint } from "../../lib/agentLoop.ts";
+import { changesLine } from "../../lib/flowAsk.ts";
 
 /** A loop's checkpoint in the conversation: the step's question, a comment, Request changes / Approve; folded once answered. */
 export function CheckpointCard({ item, readOnly, still, below }: { item: Extract<AgentItem, { kind: "checkpoint" }>; readOnly?: boolean; /** It never takes the focus (the top bar's card). */ still?: boolean; /** Asked over the message box (FlowAsk.tsx): a line here. */ below?: boolean }) {
   const [text, setText] = useState("");
+  const changes = changesLine(item);
   const box = useRef<HTMLTextAreaElement>(null);
   const waiting = item.state === "waiting" && !readOnly;
   // it takes the focus only from the composer (the calm budget: nothing else moves focus during a run)
@@ -48,7 +50,7 @@ export function CheckpointCard({ item, readOnly, still, below }: { item: Extract
       <Text mb="2" whiteSpace="pre-wrap">
         {item.text}
       </Text>
-      <FormField label={item.yes ? "Comment (optional)" : "Comment (needed to request changes)"} hint={`${text.length.toLocaleString("en-US")} / 4,000`}>
+      <FormField label={item.yes ? "Comment (optional)" : `Comment (needed to request changes${changes ? `: ${changes}` : ""})`} hint={`${text.length.toLocaleString("en-US")} / 4,000`}>
         <Textarea ref={box} size="sm" rows={3} maxLength={4000} value={text} onChange={(e) => setText(e.target.value)} />
       </FormField>
       <Flex gap="2" justify="flex-end" mt="2">

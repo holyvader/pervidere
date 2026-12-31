@@ -1,11 +1,12 @@
 import { afterAll, beforeEach, describe, expect, test } from "bun:test";
 import { execFileSync } from "node:child_process";
-import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { git } from "../src/git.ts";
 import { changesText, cleanMessage, commitFailure, commitFilesOf, COMMIT_PROMPT, fakeMessage, gitCommit, gitCommitMessage, gitCommitRequest, gitPush, messageProblem, pathProblem, pathspecs, pushFailure } from "../src/gitCommit.ts";
 import type { GitWriteCtx } from "../src/gitWrite.ts";
+import { userPath } from "../src/userPath.ts";
 import { createThread } from "../src/threads.ts";
 
 /* The Changes panel's Commit dialog: commit only the ticked files, push, Claude's message. */
@@ -98,6 +99,30 @@ describe("commit", () => {
     const off = await gitCommit(ctx(), root, [{ file: "a.ts" }], "without hooks", false);
     expect(off.status).toBe(200);
     expect(run(root, "log", "-1", "--format=%s")).toBe("without hooks");
+  });
+
+  test("IDE-125 of a hook's long output its end is kept, without colours", () => {
+    const said = commitFailure(`.husky/pre-commit\n${"ok some/file.ts\n".repeat(2000)}\x1b[31m✖ no-unused-vars in cookie.ts\x1b[0m\nhusky - pre-commit script failed`);
+    expect(said).toStartWith("A git hook stopped the commit:\n…\nok some/file.ts\n");
+    expect(said).toEndWith("✖ no-unused-vars in cookie.ts\nhusky - pre-commit script failed");
+    expect(said.length).toBeLessThan(4100);
+  });
+
+  test("IDE-125 hooks run with the terminal's PATH, not only the app's", async () => {
+    const yours = await userPath();
+    writeFileSync(join(root, ".git", "hooks", "pre-commit"), `#!/bin/sh\necho "$PATH" > "${join(root, ".git", "seen")}"\n`);
+    chmodSync(join(root, ".git", "hooks", "pre-commit"), 0o755);
+    writeFileSync(join(root, "a.ts"), "export const a = 9;\n");
+    // as opened from the Finder
+    const path = process.env.PATH;
+    process.env.PATH = "/usr/bin:/bin";
+    try {
+      expect((await gitCommit(ctx(), root, [{ file: "a.ts" }], "path", true)).status).toBe(200);
+    } finally {
+      process.env.PATH = path;
+    }
+    expect(yours).toContain("/.volta/bin");
+    expect(readFileSync(join(root, ".git", "seen"), "utf8")).toContain("/.volta/bin");
   });
 
   test("a git that ends without reading its input is no crash: its own answer counts", async () => {

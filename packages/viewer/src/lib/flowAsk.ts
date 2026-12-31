@@ -26,6 +26,9 @@ export interface FlowAsk {
   here: boolean;
 }
 
+/** What becomes of changes asked for at a checkpoint with no connection for them; nothing when the flow says it. */
+export const changesLine = (it: FlowAsk["item"]): string | undefined => (it.kind !== "checkpoint" || !it.changes ? undefined : it.changes.to ? `it goes to "${it.changes.to}"` : "no step can make it, so the flow ends");
+
 /** The question put aside with "Answer later": the box is the chat's again, and the question stays where its flow is. */
 export const useAskLater = create<{ id?: string }>(() => ({}));
 

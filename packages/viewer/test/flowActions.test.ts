@@ -1,3 +1,4 @@
+import { outputEntries } from "../src/components/agent/toolOutputMenu.ts";
 import { afterEach, beforeEach, describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { GitStatusFile, LoopEdge, LoopGraph, LoopNode } from "@pervidere/schema";
@@ -137,6 +138,21 @@ describe("in a run", () => {
     await runGraph(flow([agent("dev"), act("commit")], [{ id: "x", from: "do-commit", to: "dev", when: "fail", max: 1 }]), "task");
     expect(sent).toHaveLength(2);
     expect(sent[1]).toContain('From the previous step, "Commit changes" (failed):\nIt wasn\'t done: A git hook stopped the commit:\nlint');
+  });
+  test("IDE-125 a hook's words are shown under the line that says it, and the end says what is missing", async () => {
+    work = () => edits("a.ts");
+    refuse["commit-files"] = "A git hook stopped the commit:\neslint: a.ts\n  1 error";
+    await runGraph(flow([agent("dev"), act("commit")]), "task");
+    const at = items().findIndex((i) => i.kind === "loop" && i.detail === "A git hook stopped the commit");
+    expect(items()[at + 1]).toEqual({ kind: "note", text: "eslint: a.ts\n  1 error", output: true });
+    expect(last()).toMatchObject({ phase: "stopped", detail: `Flow ended at "Commit changes": it wasn't done, and no "if not" connection says what comes next` });
+    refuse["commit-files"] = "Couldn't commit: checking\na.ts is broken";
+    const again = runGraph(flow([act("commit")]), "task");
+    await answer(true);
+    await again;
+    expect(items().some((i) => i.kind === "loop" && i.detail === "Couldn't commit")).toBe(true);
+    expect(items().some((i) => i.kind === "note" && i.text === "checking\na.ts is broken")).toBe(true);
+    expect(outputEntries("x").map((e) => e.label)).toEqual(["Copy output"]);
   });
   test("nothing to commit isn't done; a branch that is there already is pushed without asking", async () => {
     await runGraph(flow([act("commit")]), "task");

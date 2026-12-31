@@ -1,4 +1,4 @@
-import { Alert, Box, Button, Flex, Modal, PanelBar, SegmentedControl, Text, ToolGroup, Tooltip } from "@pervidere/design-system";
+import { Alert, Box, Button, Flex, Modal, Panel, PanelBar, SegmentedControl, Text, ToolGroup, Tooltip } from "@pervidere/design-system";
 import { IconAgent, IconArrowDown, IconCheckpoint, IconComment, IconCommit, IconContracts, IconEnd, IconEvent, IconForward, IconLayout, IconParallel, IconPlay, IconScripts } from "@pervidere/design-system/icons";
 import { type ReactNode, useEffect, useMemo, useState } from "react";
 import type { LibraryScope } from "@pervidere/schema";
@@ -15,6 +15,7 @@ import { branchesOf, stepsOf, validateLoop } from "../../lib/loopGraph.ts";
 import { type FlowChange, flowChanges } from "../../lib/flowDraft.ts";
 import { useScripts } from "../../lib/scripts.ts";
 import { shownName } from "../../lib/shownName.ts";
+import { PANE, readPane, savePane } from "../../lib/loopPane.ts";
 import { plural } from "../../lib/text.ts";
 import { ErrorBoundary } from "../errors/ErrorBoundary.tsx";
 import { RECOVERY } from "../errors/recovery.ts";
@@ -29,7 +30,7 @@ import "./loops.css";
 
 /*
  * The loop editor (A1): a full-window dialog, mounted once in App.tsx, open while `useLoopEditor.open`
- * names a project. Toolbar, the canvas, and a 320px side pane (the step list, then the inspector).
+ * names a project. Toolbar, the canvas, and a side pane as wide as you drag it (the step list, then the inspector).
  * Closing keeps the draft (A2). Nothing here reads the main store's view state.
  */
 
@@ -66,6 +67,7 @@ export function LoopEditorDialog() {
   const changes = useMemo(() => (before && graph ? flowChanges(before, graph) : NONE), [before, graph]);
   const engine = useEngine();
   const current = useLoopEditor((s) => s.current);
+  const [pane, setPane] = useState(readPane);
   // the empty flow you chose to fill by hand
   const [byHand, setByHand] = useState<string>();
   const agents = useMemo(() => (lib?.agents ?? []).filter((a) => !a.invalid), [lib]);
@@ -223,7 +225,7 @@ export function LoopEditorDialog() {
                 </>
               )}
             </Flex>
-            <Flex direction="column" w="320px" flexShrink={0} bg="panel.bg" borderLeftWidth="1px" borderColor="border" minH="0">
+            <Panel resize={{ width: pane, onWidthChange: setPane, onWidthCommit: savePane, ...PANE }} display="flex" flexDirection="column" overflowY="hidden">
               <PanelBar label="Steps">
                 <Text fontSize="note" color="fg.muted">
                   {stepsOf(graph)}
@@ -234,7 +236,7 @@ export function LoopEditorDialog() {
                 {!graph.nodes.some((n) => n.id === selected) && <DrawnInfo draft={draft} changes={changes} />}
                 <StepInspector graph={graph} problems={problems} />
               </Box>
-            </Flex>
+            </Panel>
           </Flex>
         </ErrorBoundary>
       </Flex>

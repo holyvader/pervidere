@@ -50,6 +50,8 @@ export interface RunState {
   visits: Record<string, number>;
   /** By edge id. */
   taken: Record<string, number>;
+  /** The steps that ran, in order, and the condition each was reached by. */
+  trail?: { id: string; when?: LoopWhen }[];
 }
 export type EndReason = "turn" | "no-route" | "failed-end" | "steps" | "limit" | "conflict";
 export type RunAction =
@@ -91,7 +93,29 @@ export function advance(s: RunState, a: RunAction, g?: LoopGraph): RunState {
   if (a.kind !== "run") return s;
   const visits = { ...s.visits, [a.node]: (s.visits[a.node] ?? 0) + 1 };
   if (g && nodeOf(g, a.node)?.kind === "parallel") for (const b of branchesOf(g, a.node)) visits[b.id] = (visits[b.id] ?? 0) + 1;
-  return { at: a.node, visits, taken: a.via ? { ...s.taken, [a.via]: (s.taken[a.via] ?? 0) + 1 } : s.taken };
+  const when = g?.edges.find((e) => e.id === a.via)?.when;
+  return { at: a.node, visits, taken: a.via ? { ...s.taken, [a.via]: (s.taken[a.via] ?? 0) + 1 } : s.taken, trail: [...(s.trail ?? []), { id: a.node, ...(when ? { when } : {}) }] };
+}
+
+/**
+ * Where the changes asked for at the checkpoint `s.at` go when it has no connection for them (IDE-124):
+ * on to the step after it when findings led here (that step is the fix), else back to the last step that
+ * edited, else on. Only ever to an assistant: a commit, a push or an end is never reached by asking for
+ * changes. `{}`: nobody can make them. Undefined: the checkpoint's own connection says it.
+ */
+export function changesTo(g: LoopGraph, s: RunState): { to?: string; via?: string } | undefined {
+  const out = outOf(g, s.at);
+  if (nodeOf(g, s.at)?.kind !== "human" || out.some((e) => e.when !== "pass")) return undefined;
+  const next = out.find((e) => ["agent", "parallel"].includes(nodeOf(g, e.to)?.kind ?? ""));
+  const on = next && { to: next.to, via: next.id };
+  const trail = s.trail ?? [];
+  if (on && trail.at(-1)?.when === "fail") return on;
+  const edits = (id: string) => {
+    const n = nodeOf(g, id);
+    return n?.kind === "agent" ? !n.readOnly : n?.kind === "parallel" && branchesOf(g, id).some((b) => b.tree);
+  };
+  const back = trail.findLast((x) => edits(x.id));
+  return back ? { to: back.id } : (on ?? {});
 }
 
 /** A step's outcome: what its connections are chosen by. "none" = an agent that finished without a verdict it needed none of. */
@@ -133,19 +157,22 @@ export function graphNext(g: LoopGraph, s: RunState, r: StepResult): RunAction {
   const out = outOf(g, from);
   const matching = outcome === "none" ? undefined : out.find((e) => e.when === outcome);
   const always = out.find((e) => e.when === "always");
-  const edge = [matching, always].find((e) => e && isOpen(e, s));
-  if (!edge) {
-    const used = matching ?? always;
+  const changes = r.kind === "human" && !r.approved ? changesTo(g, s) : undefined;
+  const edge = [matching, always, out.find((e) => e.id === changes?.via)].find((e) => e && isOpen(e, s));
+  const to = edge?.to ?? (changes?.via ? undefined : changes?.to);
+  if (!to) {
+    const used = matching ?? always ?? out.find((e) => e.id === changes?.via);
     if (used) return { kind: "end", phase: "max", at: used.to, from, via: used.id, reason: "limit" };
     return outcome === "fail" ? { kind: "end", phase: "stopped", at: from, from, reason: "no-route" } : { kind: "end", phase: "passed", at: from, from };
   }
-  const target = nodeOf(g, edge.to);
-  if (target?.kind === "end") return outcome === "fail" ? { kind: "end", phase: "stopped", at: target.id, from, via: edge.id, reason: "failed-end" } : { kind: "end", phase: "passed", at: target.id, from, via: edge.id };
+  const target = nodeOf(g, to);
+  const via = edge ? { via: edge.id } : {};
+  if (target?.kind === "end") return outcome === "fail" ? { kind: "end", phase: "stopped", at: target.id, from, ...via, reason: "failed-end" } : { kind: "end", phase: "passed", at: target.id, from, ...via };
   // the cap counts turns: a group's branches all run
   const cost = target?.kind === "parallel" ? branchesOf(g, target.id).length : 1;
-  if (stepsTaken(g, s) + cost > LOOP_STEPS_MAX) return { kind: "end", phase: "max", at: edge.to, from, via: edge.id, reason: "steps" };
-  if ((s.visits[edge.to] ?? 0) >= g.max) return { kind: "end", phase: "max", at: edge.to, from, via: edge.id };
-  return { kind: "run", node: edge.to, visit: (s.visits[edge.to] ?? 0) + 1, via: edge.id };
+  if (stepsTaken(g, s) + cost > LOOP_STEPS_MAX) return { kind: "end", phase: "max", at: to, from, ...via, reason: "steps" };
+  if ((s.visits[to] ?? 0) >= g.max) return { kind: "end", phase: "max", at: to, from, ...via };
+  return { kind: "run", node: to, visit: (s.visits[to] ?? 0) + 1, ...via };
 }
 
 /** How a run's end is said (the end divider). */
@@ -160,6 +187,8 @@ export function endText(g: LoopGraph, s: RunState, a: Extract<RunAction, { kind:
   }
   if (a.phase === "max") return `Stopped at the maximum of ${plural(g.max, "round")} at "${label(a.at)}"`;
   if (a.reason === "failed-end") return `Flow ended at "${label(a.at)}" after "${label(a.from)}" failed`;
+  if (a.reason === "no-route" && nodeOf(g, a.at)?.kind === "human") return `Flow ended at "${label(a.at)}": you asked for changes and no step before or after it can make them`;
+  if (a.reason === "no-route" && nodeOf(g, a.at)?.kind === "action") return `Flow ended at "${label(a.at)}": it wasn't done, and no "if not" connection says what comes next`;
   if (a.reason === "no-route") return `Flow ended at "${label(a.at)}": it failed and no connection says what comes next`;
   if (a.reason === "conflict") return `Flow stopped: "${label(a.branch)}" conflicts with ${a.conflict?.with ?? "another step"} in ${plural(a.conflict?.files ?? 1, "file")}`;
   if (a.reason === "turn") return a.branch ? `Flow stopped: "${label(a.branch)}" didn't finish` : "Flow stopped: the assistant's turn didn't finish";
@@ -218,7 +247,18 @@ export interface PromptCtx {
   written: { file: string; by: string; round: number }[];
   /** The thread's changed files. */
   changed: string[];
-  prev?: { label: string; kind: LoopNode["kind"]; outcome: PrevOutcome; text?: string; file?: string; /** A group's branches, in branch order. */ branches?: { label: string; outcome: PrevOutcome; text?: string; file?: string; /** A writer's merge (A4). */ merge?: PrevMerge }[] };
+  prev?: PrevStep;
+}
+export interface PrevStep {
+  label: string;
+  kind: LoopNode["kind"];
+  outcome: PrevOutcome;
+  text?: string;
+  file?: string;
+  /** A group's branches, in branch order. */
+  branches?: { label: string; outcome: PrevOutcome; text?: string; file?: string; /** A writer's merge (A4). */ merge?: PrevMerge }[];
+  /** A checkpoint's: the result it asked about, which the next step needs as much as the answer. */
+  about?: PrevStep;
 }
 
 /** The file a step writes in a round. */
@@ -241,6 +281,18 @@ export function lastRound(g: LoopGraph, id: string, taken: Record<string, number
   return limited.length > 0 && limited.every((e) => (taken[e.id] ?? 0) >= e.max!);
 }
 const tailLines = (log: string, n: number) => log.replace(/\n$/, "").split("\n").slice(-n).join("\n");
+
+/** What a step left for the next one. `title`: how it's called there. */
+function resultBlock(g: LoopGraph, p: PrevStep, title: string): string {
+  if (p.branches) {
+    // a group: one line per branch, its file or the end of its reply (the text budget shared evenly)
+    const share = Math.floor(PREV_TEXT_MAX / Math.max(1, p.branches.length));
+    const lines = p.branches.map((b) => `- "${b.label}" (${b.outcome}): ${b.merge ? `${mergeLine(b.merge)} ` : ""}${b.file && g.handoff ? `Its result is in ${g.handoff}/${b.file}.` : (b.text ?? "").slice(-share)}`);
+    return `${title}, "${p.label}" (parallel: ${p.outcome}):\n${lines.join("\n")}`;
+  }
+  const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : p.kind === "contracts" ? (p.text ?? "").slice(0, PREV_TEXT_MAX) : (p.text ?? "").slice(-PREV_TEXT_MAX);
+  return `${title}, "${p.label}" (${p.outcome}):\n${body}`;
+}
 
 /** The prompt of an agent step (spec §7): blocks only when they have content. */
 export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent" }>, ctx: PromptCtx): string {
@@ -268,15 +320,8 @@ export function stepPrompt(g: LoopGraph, node: Extract<LoopNode, { kind: "agent"
   const changed = ctx.changed.filter((f) => !f.startsWith(".git/") && !(handoff && (f === handoff || f.startsWith(`${handoff}/`)))).slice(0, 50);
   if (ctx.prev && changed.length) blocks.push(`Files changed so far:\n${changed.map((f) => `- ${f}`).join("\n")}`);
   const p = ctx.prev;
-  if (p?.branches) {
-    // a group: one line per branch, its file or the end of its reply (the text budget shared evenly)
-    const share = Math.floor(PREV_TEXT_MAX / Math.max(1, p.branches.length));
-    const lines = p.branches.map((b) => `- "${b.label}" (${b.outcome}): ${b.merge ? `${mergeLine(b.merge)} ` : ""}${b.file && g.handoff ? `Its result is in ${g.handoff}/${b.file}.` : (b.text ?? "").slice(-share)}`);
-    blocks.push(`From the previous step, "${p.label}" (parallel: ${p.outcome}):\n${lines.join("\n")}`);
-  } else if (p) {
-    const body = p.file && g.handoff ? `Its result is in ${g.handoff}/${p.file}.` : p.kind === "script" ? tailLines(p.text ?? "", LOG_LINES) : p.kind === "human" ? p.text?.trim() || "(no comment)" : p.kind === "contracts" ? (p.text ?? "").slice(0, PREV_TEXT_MAX) : (p.text ?? "").slice(-PREV_TEXT_MAX);
-    blocks.push(`From the previous step, "${p.label}" (${p.outcome}):\n${body}`);
-  }
+  if (p?.about) blocks.push(resultBlock(g, p.about, `What "${p.label}" was about`));
+  if (p) blocks.push(resultBlock(g, p, "From the previous step"));
   if (asksVerdict(g, node.id)) blocks.push(verdictLine((node.verdict ?? DEFAULT_VERDICT).pass, (node.verdict ?? DEFAULT_VERDICT).fail));
   // at the very start: Claude Code reads a skill's name only there
   return `${node.skill ? `/${node.skill} ` : ""}${blocks.join("\n\n")}`;

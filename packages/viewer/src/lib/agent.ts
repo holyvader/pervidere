@@ -335,7 +335,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
 export type AgentItem =
   | { kind: "user"; text: string; refs?: AgentRef[]; agent?: string; /** Images and files sent with it (no bytes: shown from the server's copy). */ files?: AgentFile[]; /** Contracts that went with it. */ contracts?: SentContracts; /** When it was sent (ms). */ at?: number }
   /** Something the app did (Keep, Discard), said in the conversation. */
-  | { kind: "note"; text: string }
+  | { kind: "note"; text: string; /** What a tool printed: shown as it is. */ output?: boolean }
   /** Claude's text (whole: streamed text is `draft` until it is). */
   | { kind: "text"; text: string }
   | { kind: "tool"; id: string; name: string; summary: string; status: "running" | "done" | "failed" }
@@ -352,7 +352,7 @@ export type AgentItem =
   /** A loop's step, drawn as a divider (`step`: a loop graph's step label). */
   | { kind: "loop"; iteration: number; max: number; phase: LoopPhase; detail?: string; step?: string; /** A parallel group's closing divider: `<step> · <detail>`. */ close?: boolean; /** A8: files changed outside the handoff folder during the group. */ outside?: string[] }
   /** A loop graph's checkpoint: waits for the owner's Approve / Request changes (components/agent/CheckpointCard.tsx). */
-  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string; /** An action asks before it does it: the word of its button. */ yes?: string }
+  | { kind: "checkpoint"; id: string; step: string; text: string; state: "waiting" | "approved" | "changes" | "skipped"; reply?: string; /** An action asks before it does it: the word of its button. */ yes?: string; /** The checkpoint has no connection for changes: the step that gets them, or none (lib/loopGraph.ts, `changesTo`). */ changes?: { to?: string } }
   /** A loop graph's parallel group (components/agent/ParallelBlock.tsx): one row per branch, each lane's transcript in `lanes` (`<id>/<branch>`). `outside`: project files changed outside the handoff folder meanwhile (A8). */
   | {
       kind: "parallel";

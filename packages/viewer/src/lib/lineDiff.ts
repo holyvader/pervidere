@@ -3,7 +3,7 @@
  * each line's number on its side. Common lines at the start and end are matched first, then the
  * middle by longest common subsequence — capped, so a huge rewrite can't stall the page (past the
  * cap the middle is shown as removed, then added). Whitespace is ignored (like `git diff -w`): lines
- * differing only in spaces, tabs or indentation are the same line.
+ * differing only in spaces, tabs or indentation are the same line, unless `whitespace` asks for them.
  */
 
 export type DiffLine =
@@ -15,11 +15,11 @@ export type DiffLine =
 /** Above this many cells (middle lines × middle lines), the middle isn't matched line by line. */
 const LCS_CELLS = 4_000_000;
 
-/** `aStart` / `bStart`: the first line's number on each side (a declaration starts mid-file). */
-export function diffLines(a: string[], b: string[], aStart = 1, bStart = 1): DiffLine[] {
-  // lines compared without their whitespace
-  const ak = a.map(squash);
-  const bk = b.map(squash);
+/** `aStart` / `bStart`: the first line's number on each side (a declaration starts mid-file). `whitespace`: it counts too. */
+export function diffLines(a: string[], b: string[], aStart = 1, bStart = 1, whitespace = false): DiffLine[] {
+  // lines compared without their whitespace, or as they are
+  const ak = whitespace ? a : a.map(squash);
+  const bk = whitespace ? b : b.map(squash);
   const same = (i: number, j: number, ai: number, bj: number): DiffLine => (a[i] === b[j] ? { type: "same", a: ai, b: bj, text: b[j]! } : { type: "same", a: ai, b: bj, text: b[j]!, was: a[i]! });
   let pre = 0;
   while (pre < a.length && pre < b.length && ak[pre] === bk[pre]) pre++;
@@ -126,4 +126,30 @@ export function foldUnchanged<T>(rows: T[], changed: (row: T) => boolean, contex
     else out.push({ type: "fold", count: i - start });
   }
   return out;
+}
+
+/**
+ * The first `max` rows of a folded diff, and how many lines that leaves out (folded ones too). A row
+ * that has to be seen (`need`: a picked element's, one with a comment) is never left out: the cut moves
+ * down past it.
+ */
+export function firstRows<T>(parts: Folded<T>[], max: number, need: (row: T) => boolean = () => false): { parts: Folded<T>[]; hidden: number } {
+  let end = max;
+  let at = 0;
+  for (const p of parts) if (p.type === "rows") for (const r of p.rows) if (++at > end && need(r)) end = at;
+  const out: Folded<T>[] = [];
+  let shown = 0;
+  let hidden = 0;
+  for (const p of parts) {
+    if (p.type === "fold") {
+      if (shown < end) out.push(p);
+      else hidden += p.count;
+      continue;
+    }
+    const rows = p.rows.slice(0, end - shown);
+    if (rows.length) out.push(rows.length === p.rows.length ? p : { type: "rows", rows });
+    shown += rows.length;
+    hidden += p.rows.length - rows.length;
+  }
+  return { parts: out, hidden };
 }

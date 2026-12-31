@@ -4,8 +4,8 @@ import { remoteParts, requestMark, requestOfUrl, requestRef } from "./chatLinks.
 
 /*
  * A link pasted into Compare: a pull / merge request, a branch or a compare page of the project's own
- * repository, compared with the newest commit of its default branch (read from origin first, so a
- * checkout that is behind doesn't matter). Pure; tested in test/compareLink.test.ts.
+ * repository, compared with the newest commit of the branch a request goes into, or of the default
+ * branch (read from origin first, so a checkout that is behind doesn't matter). Pure; tested in test/compareLink.test.ts.
  */
 
 export type CompareLink = { url: string } & ({ label: string; diff: CompareRequest } | { problem: string });
@@ -67,7 +67,7 @@ function asked(url: URL, at: LinkPlace): { label: string; diff: CompareRequest }
     const known = at.requests?.find((x) => x.number === r.number && x.provider === r.provider);
     return {
       label: [requestMark(r), known?.title].filter(Boolean).join(" "),
-      diff: { base: at.defaultBranch, request: requestRef(r), latest: true, against: "merge-base", requestInfo: { url: r.url, ...(known?.title ? { title: known.title } : {}), ...(known?.author ? { author: known.author } : {}) } },
+      diff: { base: known?.baseBranch ?? at.defaultBranch, request: requestRef(r), latest: true, against: "merge-base", requestInfo: { url: r.url, ...(known?.title ? { title: known.title } : {}), ...(known?.author ? { author: known.author } : {}) } },
     };
   }
   // `main...feat/login`: what the page shows is the branch after the dots

@@ -45,9 +45,9 @@ beforeAll(async () => {
 });
 afterAll(() => rmSync(tmp, { recursive: true, force: true }));
 
-describe("diffs ignore whitespace; assets count", () => {
-  test("a re-indented file is neither listed nor changed", () => {
-    expect(s.diff!.files.map((f) => f.path)).toEqual(["src/app.css"]);
+describe("whitespace changes no element; assets count", () => {
+  test("GIT-7 a re-indented file is listed, as its host lists it, and nothing in it is changed", () => {
+    expect(s.diff!.files.map((f) => [f.path, f.additions, f.deletions])).toEqual([["src/Button.tsx", 2, 1], ["src/app.css", 1, 1]]);
     expect(Object.keys(s.diff!.nodes).filter((id) => id.includes("Button"))).toEqual([]);
   });
 

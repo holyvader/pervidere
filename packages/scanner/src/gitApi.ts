@@ -6,7 +6,7 @@ import type { GitOverview, GitRequestList, GitStatus, GitStatusFile, GitTools, G
 import { type HostTool, listViaGh, listViaGlab, remoteRepo, requestsOfCommitViaGh, requestsOfCommitViaGlab, resetToolPaths, reviewViaGh, reviewViaGlab, SOURCES, toolFor, toolPath, toolStatus } from "./hostCli.ts";
 import type { ScanDiffRequest } from "./job.ts";
 import { fakeHostOn } from "./fakeHost.ts";
-import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, mergeBase, removeTrees, repoOf, repoRootOf, resolveRef, urlProvider } from "./git.ts";
+import { changedFiles, git, GIT_MISSING, gitPath, isBranchName, listBranches, listRequests, removeTrees, repoOf, repoRootOf, resolveRef, splitFrom, urlProvider } from "./git.ts";
 import { withRepoLock } from "./repoLock.ts";
 
 import { readBranchIssues } from "./gitBranch.ts";
@@ -53,7 +53,7 @@ export async function gitStatus(path: string, against: GitStatus["against"] = "h
     if (against === "base") {
       const ref = info.defaultBranch;
       if (!ref) return { repo, against, files: [], error: "No base branch (no origin/HEAD, main or master)" };
-      compared = { ref, sha: await mergeBase(info.root, await resolveRef(info.root, ref), head) };
+      compared = { ref, sha: await splitFrom(info.root, ref, await resolveRef(info.root, ref), head) };
     }
     const sub = relative(info.root, dir).split(sep).join("/");
     const prefix = sub ? `${sub}/` : "";

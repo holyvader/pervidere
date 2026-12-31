@@ -1,24 +1,79 @@
 import { describe, expect, test } from "bun:test";
-import type { GitStatusFile, LoopGraph, Snapshot } from "@pervidere/schema";
-import { listedFiles, projectFiles } from "../src/lib/allChanges.ts";
+import { join } from "node:path";
+import type { LoopGraph, Snapshot } from "@pervidere/schema";
+import { FIRST_LINES } from "../src/components/git/ChangesCode.tsx";
+import { isLockFile, projectFiles, takeOff, withoutWhitespace } from "../src/lib/allChanges.ts";
+import { changedLines } from "../src/lib/changedElements.ts";
+import { diffLines, firstRows } from "../src/lib/lineDiff.ts";
 import { validateLoop } from "../src/lib/loopGraph.ts";
 import { REVIEW_MR_COMMENTS, reviewMr } from "../src/lib/reviewMrFlow.ts";
 import { parseSuggestions } from "../src/lib/review.ts";
 
-describe("All files", () => {
+describe("the diagram's added files", () => {
   const snapshot = {
     nodes: {
       a: { id: "a", kind: "component", filePath: "src/b.tsx" },
       b: { id: "b", kind: "module", filePath: "src/a.ts" },
+      b1: { id: "b1", kind: "function", filePath: "src/a.ts" },
       c: { id: "c", kind: "external", filePath: "node_modules/x" },
       d: { id: "asset:logo", kind: "module", filePath: "logo.svg" },
     },
   } as unknown as Snapshot;
-  test("lists the project's scanned files, changed ones first and once", () => {
+  test("the project's scanned files, without libraries and assets", () => {
     expect(projectFiles(snapshot)).toEqual(["src/a.ts", "src/b.tsx"]);
-    const changed = [{ path: "src/b.tsx", status: "modified", additions: 1, deletions: 0 }] as GitStatusFile[];
-    expect(listedFiles(changed, undefined)).toBe(changed);
-    expect(listedFiles(changed, projectFiles(snapshot)).map((f) => [f.path, f.status])).toEqual([["src/b.tsx", "modified"], ["src/a.ts", "unchanged"]]);
+  });
+  test("IDE-172 a file is taken off with everything of it, an element alone", () => {
+    const added = new Set(["a", "b", "b1"]);
+    expect([...takeOff(snapshot, added, "b")]).toEqual(["a"]);
+    expect([...takeOff(snapshot, added, "b1")]).toEqual(["a", "b"]);
+  });
+  test("IDE-172 the window lists only what changed: no switch to all files", async () => {
+    const text = await Bun.file(join(import.meta.dir, "../src/components/git/ChangesModal.tsx")).text();
+    expect(text).not.toContain("allChangesAllFiles");
+    expect(text).toContain("<AddUnmodified");
+  });
+});
+
+describe("long diffs", () => {
+  const rows = (n: number, from = 0) => ({ type: "rows" as const, rows: Array.from({ length: n }, (_, i) => from + i) });
+  test("IDE-173 the first lines, and how many are left out", () => {
+    const parts = [rows(200), { type: "fold" as const, count: 40 }, rows(150, 200), { type: "fold" as const, count: 7 }, rows(3, 350)];
+    const cut = firstRows(parts, 300);
+    expect(cut.parts).toEqual([rows(200), { type: "fold", count: 40 }, rows(100, 200)]);
+    expect(cut.hidden).toBe(50 + 7 + 3);
+    expect(firstRows(parts, 353)).toEqual({ parts, hidden: 0 });
+    // a short one is left as it is
+    expect(firstRows([rows(300)], 300).hidden).toBe(0);
+    expect(FIRST_LINES).toBe(300);
+  });
+  test("IDE-173 a picked or commented line is never left out", () => {
+    const cut = firstRows([rows(1000)], 300, (r) => r === 499);
+    expect(cut.parts).toEqual([rows(500)]);
+    expect(cut.hidden).toBe(500);
+  });
+  test("IDE-174 lock files start collapsed, other files don't", () => {
+    for (const p of ["package-lock.json", "apps/web/pnpm-lock.yaml", "yarn.lock", "bun.lock", "Cargo.lock", "go.sum"]) expect(isLockFile(p)).toBe(true);
+    for (const p of ["package.json", "src/lock.ts", "my-yarn.lock.ts", "docs/package-lock.json.md"]) expect(isLockFile(p)).toBe(false);
+  });
+});
+
+describe("Hide whitespace changes", () => {
+  const f = (path: string, additions: number, deletions: number, status: "modified" | "renamed" = "modified") => ({ path, status, additions, deletions });
+  test("IDE-205 whitespace-only files leave, the others are counted without it", () => {
+    const lines = new Map([
+      ["indent.ts", changedLines("a {\nb\n}\n", "a {\n  b\n}\n")],
+      ["eof.ts", changedLines("a", "a\n")],
+      ["both.ts", changedLines("a {\nb\n}\n", "a {\n  b\n  c\n}\n")],
+      ["mode.sh", changedLines("a\n", "a\n")],
+      ["moved.ts", changedLines("a\n", " a\n")],
+    ]);
+    const files = [f("indent.ts", 1, 1), f("eof.ts", 1, 1), f("both.ts", 2, 1), f("mode.sh", 0, 0), f("moved.ts", 1, 1, "renamed"), f("unread.png", 0, 0)];
+    expect(withoutWhitespace(files, lines).map((x) => [x.path, x.additions, x.deletions])).toEqual([["both.ts", 1, 0], ["mode.sh", 0, 0], ["moved.ts", 0, 0], ["unread.png", 0, 0]]);
+    expect(withoutWhitespace(files, lines, new Set(["indent.ts"]))[0]!.path).toBe("indent.ts"); // it has comments
+  });
+  test("IDE-205 shown, a re-indented line is a change", () => {
+    expect(diffLines(["a", "b"], ["a", "  b"], 1, 1, true).map((l) => l.type)).toEqual(["same", "del", "add"]);
+    expect(diffLines(["a", "b"], ["a", "  b"]).map((l) => l.type)).toEqual(["same", "same"]);
   });
 });
 

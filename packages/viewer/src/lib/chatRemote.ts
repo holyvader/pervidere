@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { create } from "zustand";
 import { fetchGit, fetchGitRequests, fetchGitTools } from "./api.ts";
 import { baseBranchOf } from "./branches.ts";
+import { requestBase } from "./gitCompare.ts";
 import { type ChatRemote, type ChatRequest, requestMark, requestOfUrl, requestRef } from "./chatLinks.ts";
 import { openCompare } from "./compareDialog.ts";
 import { openDesign } from "./designs.ts";
@@ -97,7 +98,7 @@ const requestUrlOf = (r: ChatRequest, x: Pick<GitRequest, "provider" | "number">
 
 /**
  * A request in the Compare dialog: compared with the branch it merges into when the host's list says
- * which and that branch is here, else the repository's default branch (what the Compare list does).
+ * which, else the repository's default branch (what the Compare list does).
  */
 export async function openChatRequest(r: ChatRequest): Promise<void> {
   const dir = projectDir();
@@ -108,8 +109,7 @@ export async function openChatRequest(r: ChatRequest): Promise<void> {
     // the host's list, briefly (a CLI call): its base branch and title, when it answers in time
     const listed = await Promise.race([fetchGitRequests(dir).catch(() => undefined), new Promise<undefined>((ok) => setTimeout(ok, 2500))]);
     const known = listed?.requests.find((x) => x.number === r.number && x.provider === r.provider);
-    const into = known?.baseBranch && [known.baseBranch, `origin/${known.baseBranch}`].find((n) => names.includes(n));
-    const base = into || baseBranchOf(names, git.repo);
+    const base = requestBase(known, baseBranchOf(names, git.repo));
     if (!base) return openInBrowser(r.url);
     await openCompare(dir, { base, request: requestRef(r), against: "merge-base", requestInfo: { url: r.url, ...(known?.title ? { title: known.title } : {}), ...(known?.author ? { author: known.author } : {}) } });
   } catch (e) {

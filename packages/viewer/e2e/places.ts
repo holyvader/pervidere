@@ -96,6 +96,10 @@ try {
   const marks = () => bar.locator('[role="tab"][data-mark]').evaluateAll((els) => els.map((e) => `${(e.closest("[data-view]") as HTMLElement | null)?.dataset.view ?? e.getAttribute("aria-label")?.split(" ")[0]}:${(e as HTMLElement).dataset.mark}${e.hasAttribute("data-folded") ? ":folded" : ""}`));
   const icons = () => bar.locator('[role="tab"]').count();
   const left = page.locator('[data-container="left"]');
+  // (a project's panel gets its icon once it is shown: IDE-195)
+  await page.evaluate(async (root) => (await import(/* @vite-ignore */ "/src/lib/panelPlaces.ts" as string)).setShown(root, ["my-day"], true), fx.root);
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
   await item(PANEL).waitFor({ timeout: 15000 });
   await page.evaluate(() => (window as any).__pv.getState().setTreeView("project"));
   await left.locator('[data-view-title="project"]').waitFor({ timeout: 10000 });
@@ -120,9 +124,9 @@ try {
     for (const n of el.querySelectorAll("[role=tab], [data-rail-divider]")) out.push(n.hasAttribute("data-rail-divider") ? "|" : ((n.closest("[data-view]") as HTMLElement | null)?.dataset.view ?? ""));
     return out.filter(Boolean).join(" ");
   });
-  check(new RegExp(`^project search diff \\| ${PANEL}$`).test((await groups()).replace(/ +/g, " ")), `IDE-114 the bottom view's icon sits under a line, after the views of the top place (${await groups()})`);
+  check(new RegExp(`^projects project search diff .*\\| ${PANEL} scripts settings$`).test(await groups()), `IDE-114 the bottom view's icon sits under a line, after the views of the top place (${await groups()})`);
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("search", "left-low"));
-  check(new RegExp(`^project diff \\| search ${PANEL}$`).test((await groups()).replace(/ +/g, " ")), `IDE-114 a view moved to the bottom place crosses the line, the others keep their order (${await groups()})`);
+  check(new RegExp(`^projects project diff .*\\| search ${PANEL} scripts settings$`).test(await groups()), `IDE-114 a view moved to the bottom place crosses the line, the others keep their order (${await groups()})`);
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo("search", "left"));
   check((await split.locator('[data-half="top"]').getByRole("button", { name: /Hide the side panel/ }).count()) === 1 && !(await split.locator('[data-half="bottom"]').getByRole("button", { name: /Hide the side panel/ }).count()), "IDE-63 one collapse button, in the top view's bar");
   await shot("places-left");
@@ -133,7 +137,7 @@ try {
   check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1, "IDE-111 opening Search changes the top; My day stays below");
   await bar.getByRole("tab", { name: "Projects" }).click();
   await split.locator('[data-half="top"]').getByText("fixture-react-app").first().waitFor({ timeout: 5000 });
-  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await marks()).sort().join() === ["Projects:top", `${PANEL}:bottom`].sort().join(), `IDE-111 Projects on top, My day below (${(await marks()).join()})`);
+  check((await split.locator('[data-half="bottom"] .pv-cpanel').count()) === 1 && (await marks()).sort().join() === ["projects:top", `${PANEL}:bottom`].sort().join(), `IDE-111 Projects on top, My day below (${(await marks()).join()})`);
   const foldButton = split.locator('[data-half="top"]').getByRole("button", { name: /^Hide the side panel/ });
   await foldButton.waitFor({ timeout: 5000 }).catch(() => {});
   const fold = await foldButton.boundingBox();
@@ -145,7 +149,7 @@ try {
   await split.locator('[data-half="top"]').getByRole("button", { name: /Hide the side panel/ }).click();
   await page.waitForFunction(() => !(window as any).__pv.getState().treeOpen);
   check((await icons()) === all, "IDE-112 folded, the rail has the same icons");
-  check((await marks()).sort().join() === ["Projects:top:folded", `${PANEL}:bottom:folded`].sort().join(), `IDE-112 folded, the two views keep their marks as outlines (${(await marks()).join()})`);
+  check((await marks()).sort().join() === ["projects:top:folded", `${PANEL}:bottom:folded`].sort().join(), `IDE-112 folded, the two views keep their marks as outlines (${(await marks()).join()})`);
   await shot("places-folded");
   await item(PANEL).locator("button").click();
   await split.waitFor({ timeout: 5000 });
@@ -201,6 +205,76 @@ try {
   const zones = await page.locator("[data-dropzone]").evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset.dropzone));
   check(zones.join() === "left,left-low,right,right-low,bottom", `a dragged view is offered the five places (${zones.join()})`);
   await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).endDrag());
+
+  // any icon to any spot (IDE-200, IDE-201), with the mouse
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).resetAllLocations());
+  const usual = await groups();
+  const drag = async (id: string, to: { x: number; y: number }, name?: string) => {
+    const b = (await page.locator(`[data-rail-spot][data-icon="${id}"]`).boundingBox())!;
+    await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(b.x + b.width / 2 + 4, b.y + b.height / 2 + 6, { steps: 3 });
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.waitForTimeout(100);
+    if (name) await shot(name);
+    const line = await page.locator("[data-rail-dropline]").count();
+    await page.mouse.up();
+    await page.waitForTimeout(250);
+    return line;
+  };
+  const spot = async (id: string, part: number) => {
+    const b = (await page.locator(`[data-rail-spot][data-icon="${id}"]`).boundingBox())!;
+    return { x: b.x + b.width / 2, y: b.y + b.height * part };
+  };
+  check((await drag("git", await spot("project", 0.2), "icons-drag")) === 1 && /^projects git project search/.test(await groups()), `IDE-201 Git dragged between Projects and the Explorer, a line shows the spot (${await groups()})`);
+  const barBox = (await bar.boundingBox())!;
+  await drag("contracts", { x: barBox.x + 20, y: barBox.y + barBox.height * 0.75 });
+  check(/\| contracts scripts settings$/.test(await groups()) && !(await page.locator("[data-split]").count()) && !(await store("s.pluginSpace")), `IDE-200 Contracts dropped in the rail's lower half: its icon is pinned in left bottom, nothing opens (${await groups()})`);
+  await item("project").locator("button").click();
+  if (!(await store<boolean>("s.treeOpen"))) await item("project").locator("button").click();
+  await item("contracts").locator("button").click();
+  await split.waitFor({ timeout: 5000 });
+  const main = (await page.locator('[aria-label="Contracts"], .pv-ct').first().count()) >= 0 && (await store<string>("s.pluginSpace?.view"));
+  check(main === "contracts" && (await split.locator('[data-half="top"] [data-view-title="project"]').count()) === 1 && (await split.locator('[data-half="bottom"] [data-view-title="contracts"]').count()) === 1, "IDE-200 Contracts opens over the main area, its list in left bottom under the Explorer");
+  check((await marks()).sort().join() === ["contracts:bottom", "project:top"].join(), `IDE-112 with the half marks (${(await marks()).join()})`);
+  await shot("icons-contracts-low");
+  await item("contracts").locator("button").click();
+  await split.waitFor({ state: "detached", timeout: 5000 });
+  check(!(await store("s.pluginSpace")) && (await store<string>("s.treeView")) === "project", "its icon again leaves it: the Explorer alone, at full height");
+  await drag("settings", await spot("details", 0.8));
+  check((await railGroups()) === "details settings claude", `IDE-200 Settings dragged to the right rail, after Details (${await railGroups()})`);
+  await rail.locator('button[data-view="settings"]').click();
+  check(await store<boolean>("s.settingsOpen"), "and it opens Settings from there");
+  await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(false));
+  await page.getByRole("dialog").waitFor({ state: "detached", timeout: 5000 }).catch(() => {});
+  await drag("flows", await spot("claude", 0.8));
+  await rail.locator('button[data-view="flows"]').click();
+  await page.locator('[data-container="right"] .pv-fl-side').waitFor({ timeout: 5000 });
+  check((await store<string>("s.pluginSpace?.view")) === "flows" && (await left.locator('[data-view-title="project"]').count()) === 1, "IDE-200 Agents & flows from the right rail: the full view, its list on the right, the Explorer still on the left");
+  await shot("icons-flows-right");
+  await rail.locator('button[data-view="claude"]').click();
+  await page.locator('[data-container="right"] [data-view-title="claude"]').waitFor({ timeout: 5000 });
+  check((await store<string>("s.pluginSpace?.view")) === "flows", "the assistant opened over the list leaves the full view on");
+  await rail.locator('button[data-view="flows"]').click();
+  await page.locator('[data-container="right"] .pv-fl-side').waitFor({ timeout: 5000 });
+  await rail.locator('button[data-view="flows"]').click();
+  check(!(await store("s.pluginSpace")), "its icon brings the list back, and once more leaves the full view");
+  await item("scripts").click({ button: "right" });
+  const im = await menuItems(false);
+  check(im.join("|") === "Open Scripts|Move to|Move icon up|Move icon down|Reset all view locations", `an action's icon has its menu (${im.join("|")})`);
+  await page.getByRole("menuitem", { name: "Move to" }).hover();
+  await page.getByRole("menuitem", { name: "Left top" }).click();
+  await item("scripts").focus().catch(() => {});
+  check(/ scripts \|/.test(await groups()), `Scripts moved to left top from the menu (${await groups()})`);
+  await item("scripts").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move icon up" }).click();
+  const kept = [await groups(), await railGroups()].join(" / ");
+  await page.reload();
+  await page.waitForFunction(() => (window as any).__pv?.getState().snapshot, null, { timeout: 30000 });
+  await item(PANEL).waitFor({ timeout: 15000 });
+  check([await groups(), await railGroups()].join(" / ") === kept, `IDE-201 the order is kept over a reload (${kept})`);
+  await page.evaluate(async () => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).resetAllLocations());
+  check((await groups()) === usual, "Reset all view locations: every icon back in its usual spot");
 
   // back home, and kept over a reload
   await page.evaluate(async (id) => (await import(/* @vite-ignore */ "/src/lib/viewContainers.ts" as string)).moveViewTo(id, "left-low"), PANEL);

@@ -683,11 +683,9 @@ export function sideViewItems(): SideViewItem[] {
 }
 export const sideViewItem = (key: string) => sideViewItems().find((i) => i.key === key);
 
-// the view containers (R1 / R5): the plugins' views (not their workspaces), each in its manifest's container
+// the view containers (R1 / R5): the plugins' views, each in its manifest's container, and their workspaces (full views)
 viewSources.plugins = () =>
-  sideViewItems()
-    .filter((it) => !it.decl.tabs)
-    .map((it) => ({ id: treeViewOf(it.key), title: it.decl.title, home: it.decl.container ?? "left", movable: true }));
+  sideViewItems().map((it) => (it.decl.tabs ? { id: treeViewOf(it.key), title: it.decl.title, home: "left", movable: true, kind: "space", list: true } : { id: treeViewOf(it.key), title: it.decl.title, home: it.decl.container ?? "left", movable: true }));
 
 // ── Wiring: project switches, plugins turned off, the workspace saved per project ────────────────
 

@@ -1,7 +1,7 @@
 import { openSearch, useCodeEditor } from "./codeEditor.ts";
 import { searchPlace, showPanel } from "./panel.ts";
 import { isSpaceView, type TreeView, useExplorer } from "../store.ts";
-import { revealView, whereIs } from "./viewContainers.ts";
+import { revealView, uncoverSpace, useViewLayout, whereIs } from "./viewContainers.ts";
 
 /** A side view moved to the right sidebar or the bottom panel (R5): shown there instead. */
 const movedAway = (v: TreeView) => {
@@ -17,16 +17,19 @@ export function pickSideView(v: TreeView, workspace = false) {
   // a plugin's `tabs` view (design §18): enters the plugin workspace; its item again leaves it
   if (workspace && isSpaceView(v)) {
     if (s.pluginSpace?.view !== v) return s.enterPluginSpace(v);
+    // another view was opened over its list: the list again, the icon once more leaves
+    if (useViewLayout.getState().covered === v) return uncoverSpace();
     s.leavePluginSpace();
     return restoreMainFocus();
   }
-  if (s.pluginSpace) s.leavePluginSpace(false);
+  const inSpace = !!s.pluginSpace;
+  if (inSpace) s.leavePluginSpace(false);
   if (movedAway(v)) {
     revealView(v);
     if (v === "search") focusSideSearch();
     return;
   }
-  if (v === s.treeView && s.treeOpen) return s.setTreeOpen(false);
+  if (!inSpace && v === s.treeView && s.treeOpen) return s.setTreeOpen(false);
   s.setTreeView(v);
   if (v === "search") focusSideSearch();
 }

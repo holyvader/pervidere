@@ -20,13 +20,13 @@ export const FoldButton = ({ container }: { container: ContainerId }) => (
  * no view draws one, or a close. The bottom panel has its own bar with it, over the view: nothing to add
  * there means no bar at all. Of a split sidebar the top half has it.
  */
-export function ViewBar({ title, note, tabs, sticky, children }: { title?: string; /** Said beside the title: a count. */ note?: ReactNode; /** The view's own lists, in place of its title (PanelBar). */ tabs?: ReactNode; sticky?: boolean; children?: ReactNode }) {
+export function ViewBar({ title, note, tabs, sticky, fold = true, children }: { title?: string; /** Said beside the title: a count. */ note?: ReactNode; /** The view's own lists, in place of its title (PanelBar). */ tabs?: ReactNode; sticky?: boolean; /** False: nothing to fold away (the Projects list with no project open). */ fold?: boolean; children?: ReactNode }) {
   const { container, half } = useViewHost();
   if (container === "bottom" && !Children.toArray(children).length) return null;
   return (
     <PanelBar label={note ? <span className="pv-viewnote"><SidebarTabs title={title} />{note}</span> : <SidebarTabs title={title} />} tabs={tabs} sticky={sticky}>
       {children}
-      {barFolds(container, half) && <FoldButton container={container} />}
+      {fold && barFolds(container, half) && <FoldButton container={container} />}
     </PanelBar>
   );
 }

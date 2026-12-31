@@ -21,7 +21,7 @@ import { FlowPanel } from "./FlowPanel.tsx";
 import { FlowToolbar } from "./FlowToolbar.tsx";
 import { LoopCanvas } from "./LoopCanvas.tsx";
 import { selectAll } from "./loopMenu.tsx";
-import { removeAndFocus } from "./removeStep.ts";
+import { keepFocus, removeAndFocus } from "./removeStep.ts";
 import "./loops.css";
 
 /*
@@ -32,6 +32,25 @@ import "./loops.css";
 
 const NONE: FlowChange[] = [];
 const typing = (t: EventTarget | null) => t instanceof HTMLElement && (t.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(t.tagName));
+
+/**
+ * A button that is disabled by its own press (the last Undo, Save) gives the focus to the page, outside
+ * the dialog. Keys pressed then are still the editor's, and never the diagram's behind it.
+ */
+function StrayKeys({ keys }: { keys: (e: KeyboardEvent) => void }) {
+  useEffect(() => {
+    const on = (e: KeyboardEvent) => {
+      if (document.activeElement !== document.body) return;
+      // a question on top of the editor has its own keys
+      if (![...document.querySelectorAll("[role=dialog], [role=alertdialog]")].at(-1)?.querySelector("[data-flow-editor]")) return;
+      keepFocus();
+      keys(e);
+    };
+    window.addEventListener("keydown", on, true);
+    return () => window.removeEventListener("keydown", on, true);
+  }, [keys]);
+  return null;
+}
 
 export function LoopEditorDialog() {
   const root = useLoopEditor((s) => s.open);
@@ -54,6 +73,8 @@ export function LoopEditorDialog() {
   const engine = useEngine();
   const current = useLoopEditor((s) => s.current);
   const own = useRef<HTMLDivElement>(null);
+  // the field with words typed in it since it got the focus
+  const typed = useRef<EventTarget | null>(null);
   const [pane, setPane] = useState(readPane);
   // the empty flow you chose to fill by hand
   const [byHand, setByHand] = useState<string>();
@@ -91,7 +112,7 @@ export function LoopEditorDialog() {
     own.current?.focus({ preventScroll: true });
     f();
   };
-  const keys = (e: React.KeyboardEvent) => {
+  const keys = (e: React.KeyboardEvent | KeyboardEvent) => {
     // The keys the editor handles are its own: they never reach the main diagram's handler
     // (useCanvasKeys, on window) behind the dialog. Other keys go on as usual.
     const mod = e.metaKey || e.ctrlKey;
@@ -101,7 +122,9 @@ export function LoopEditorDialog() {
     const row = (e.target as HTMLElement).closest?.<HTMLElement>("[data-step]")?.dataset.step;
     const run = (f: () => void) => (e.preventDefault(), e.stopPropagation(), f());
     if (mod && key === "s") return run(() => void save());
-    if (typing(e.target)) return;
+    // In a field, Undo is about the words typed there; with none typed yet (a step just added has its
+    // name focused) it is about the flow.
+    if (typing(e.target) && (e.defaultPrevented || !(mod && (key === "z" || key === "y")) || typed.current === e.target)) return;
     if (e.key === "Delete" || e.key === "Backspace") return run(() => removeAndFocus(picked.length ? picked : row ? [row] : []));
     if (mod && key === "a") return run(selectAll);
     if (mod && key === "z") return run(editing(e.shiftKey ? st.redo : st.undo));
@@ -147,7 +170,8 @@ export function LoopEditorDialog() {
       }
     >
       {/* Esc is the dialog's (it lets go of the steps, or closes); on a focused card React Flow would select that one again */}
-      <Flex ref={own} data-flow-editor="" tabIndex={-1} outline="none" direction="column" flex="1" minW="0" onKeyDownCapture={(e) => e.key === "Escape" && (e.target as HTMLElement).closest(".react-flow__node") && e.stopPropagation()} onKeyDown={keys}>
+      <Flex ref={own} data-flow-editor="" onFocusCapture={() => void (typed.current = null)} onInputCapture={(e) => void (typed.current = e.target)} tabIndex={-1} outline="none" direction="column" flex="1" minW="0" onKeyDownCapture={(e) => e.key === "Escape" && (e.target as HTMLElement).closest(".react-flow__node") && e.stopPropagation()} onKeyDown={keys}>
+        <StrayKeys keys={keys} />
         <FlowToolbar held={held} saveOff={!unsaved || saving || !!held} runOff={!!held || !graph.nodes.length} onSave={() => void save()} onRun={() => void runNow(root, graph, scope)} onRunWithMessage={() => void armLoop(root, graph, undefined, scope)} />
         <ErrorBoundary area="Flow editor" kind="panel" recovery={RECOVERY.loops}>
           <Flex flex="1" minH="0">

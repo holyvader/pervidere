@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.175
+## 0.8.177
 - New: Pick the shape of a theme: Simple, Round or Cut (#297)
   Simple is square, Round is rounded, Cut is what you have now. Tabs, switches, buttons, fields, messages and dialogs follow it.
   Settings > Appearance: make a theme with New theme, or edit yours, and pick Shape. It is saved with the theme and its file.
@@ -19,6 +19,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 - Fixed: The selected tab's cut edge follows your theme's accent, not the diagram's blue (#297)
   It stayed blue in a dark theme with an accent when Diagram colours was Tinted, High contrast or Slate.
   Selected rows and focus outlines had the same blue, and follow the accent now too.
+
+## 0.8.176
+
+- Fixed: undo and redo in the flow editor work from the keyboard everywhere (#299)
+  - ⌘Z and ⇧⌘Z did nothing right after a press on the Undo or Redo icon, and right after adding a step
+  - in a field you typed in, ⌘Z is still about the words
 
 ## 0.8.174
 - Fixed: A flow's review no longer asks before each file search in its own worktree (#298)

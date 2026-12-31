@@ -4,7 +4,7 @@
  * Self-contained like e2e/agent.ts: a copy of packages/fixtures/next-app in a temp folder (git repo, a
  * `pv-check` script), scanned, and its own dev server on PORT (default 5197), stopped at the end (its
  * process group). Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/loops.ts [outDir]
- * `ONLY=events` (or `main`, `several`, `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
+ * `ONLY=events` (or `main`, `undo`, `several`, `flows`, `draw`, `files`, `architecture`) runs just that part. It fails on any console error or unexpected 4xx. KEEP=1 leaves the server and the folder.
  */
 import { type ChildProcess, execFileSync, spawn } from "node:child_process";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
@@ -373,6 +373,58 @@ async function eventsPart() {
   check(mainText.includes("Theirs first") && mainText.includes("Merging it into feature would conflict in:\n- mine.txt") && git2("log", "-1", "--format=%s").trim() === "mine too", `EV main moved: told with the conflict, nothing pulled (${mainText.slice(mainText.indexOf("From the previous")).replace(/\n/g, " ⏎ ")})`);
 }
 
+/** Undo and redo by icon, key and menu, wherever the focus is; a removed step takes its connections along. */
+async function undoPart() {
+  await putLoop("back", [A("dev"), A("review"), S("test", "pv-check"), E()], C([["dev", "review"], ["review", "test", "pass"], ["review", "dev", "fail"], ["test", "end"]]));
+  await loopsTab();
+  await place.openFlow("back");
+  await dialog().waitFor();
+  const card = dialog().locator('.react-flow__node[data-id="review"]');
+  const undo = dialog().getByRole("button", { name: /^Undo \(/ });
+  const redo = dialog().getByRole("button", { name: /^Redo \(/ });
+  const name = dialog().getByRole("textbox", { name: "Name", exact: true });
+  const is = async (steps: number, lines: number, msg: string) => {
+    await page.waitForTimeout(300);
+    const g = await graph();
+    const loose = g.edges.filter((e: any) => ![e.from, e.to].every((id) => g.nodes.some((n: any) => n.id === id))).length;
+    const drawn = await dialog().locator(".react-flow__edge").count();
+    check(g.nodes.length === steps && g.edges.length === lines && drawn === lines && !loose, `IDE-204 ${msg} (${g.nodes.length} steps, ${g.edges.length} connections, ${drawn} drawn, ${loose} loose)`);
+  };
+  check((await undo.isDisabled()) && (await redo.isDisabled()), "IDE-204 Undo and Redo are in the toolbar, grey until there is a change");
+  await card.click();
+  await page.keyboard.press("Delete");
+  await is(3, 1, "a removed step takes the three connections attached to it along");
+  await undo.click();
+  await is(4, 4, "the Undo icon brings the step and its connections back");
+  await page.keyboard.press("ControlOrMeta+Shift+z");
+  await is(3, 1, "⇧⌘Z works right after the icon turned grey");
+  await undo.click();
+  await redo.click();
+  await is(3, 1, "the Redo icon removes it again");
+  await page.keyboard.press("ControlOrMeta+z");
+  await is(4, 4, "⌘Z works right after the Redo icon turned grey");
+  await card.click();
+  await dialog().getByRole("button", { name: "Remove step" }).click();
+  await is(3, 1, "the panel's Remove step takes the connections along");
+  await page.keyboard.press("ControlOrMeta+z");
+  await is(4, 4, "⌘Z after the panel's Remove step");
+  await card.click({ button: "right" });
+  await page.getByRole("menuitem", { name: /^Remove step/ }).click();
+  await is(3, 1, "the menu's Remove step takes the connections along");
+  await page.keyboard.press("ControlOrMeta+z");
+  await is(4, 4, "⌘Z after the menu's Remove step");
+  await dialog().getByRole("button", { name: "Add an agent step" }).click();
+  await is(5, 4, "a step added");
+  await page.keyboard.press("ControlOrMeta+z");
+  await is(4, 4, "⌘Z right after adding a step, with its name focused, takes the step back");
+  await card.click();
+  await name.click();
+  await page.keyboard.press("End");
+  await page.keyboard.type("xyz");
+  await page.keyboard.press("ControlOrMeta+z");
+  await is(4, 4, "⌘Z in a field with words typed is about the words");
+  check((await name.count()) === 1 && !(await name.inputValue()).includes("xyz") && (await name.evaluate((e) => e === document.activeElement)), `IDE-204 and the field keeps the focus (${await name.inputValue()})`);
+}
 /** Several steps at once, the connections, the toolbar in a narrow window: what the editor does with the mouse, the keys and the menus. */
 async function severalPart() {
   await putLoop("many", [A("dev"), A("review", "", { readOnly: true }), A("security", "", { readOnly: true }), S("test", "pv-check"), H("ask", "Fine?"), E()], C([["dev", "review"], ["review", "security", "pass"], ["review", "dev", "fail", 3], ["security", "test"], ["test", "ask", "pass"], ["test", "dev", "fail"], ["ask", "end", "pass"], ["ask", "dev", "fail"]]));
@@ -1045,6 +1097,7 @@ async function architecturePart() {
 try {
   await open();
   if (process.env.ONLY === "flows") throw await flowsPart().then(() => "done", (e: Error) => e);
+  if (process.env.ONLY === "undo") throw await undoPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "several") throw await severalPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "draw") throw await drawPart().then(() => "done", (e: Error) => e);
   if (process.env.ONLY === "architecture") throw await architecturePart().then(() => "done", (e: Error) => e);
@@ -1564,6 +1617,7 @@ try {
   console.log(`(F12 took ${Math.round((Date.now() - F12) / 1000)} s)`);
   check(Date.now() - F12 < 240000, "F12.5 F12 within 4 minutes");
   if (process.env.ONLY === "main") throw "done";
+  await undoPart();
   await severalPart();
   await eventsPart();
   await filesPart();

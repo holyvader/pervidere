@@ -338,9 +338,10 @@ tickets: #294
 A group has one way out for each case and can't start a flow, and two steps that write in one folder at once would lose each other's work. The reason stays in the menu, greyed: an entry that isn't there leaves you guessing: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
 
-## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
+## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo; the icons and ⌘Z / ⇧⌘Z do the same wherever the focus is, except in a field you typed in, where the keys are about its words
 The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
-tickets: #294
+An icon that turns grey under its own press loses the focus, and a step just added has its name focused: ⌘Z did nothing in both, so undo looked missing (Bart, 2026-12-31: "does not support undo/redo").
+tickets: #294, #299
 
 ## IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at first and kept: on, files where only whitespace changed leave the window and the others are counted and drawn without it; off, those lines are drawn as changes; a file with comments always stays
 Bart (2026-12-31): "I would like to skip whitespace changes in Changes dialog (only from the UI) if the switch is on like gitlab does". Git is read the same either way, only the window leaves them out. Off at first, so the counts are those of GitLab, which also starts by showing them. A hidden file's comments would have no place to be read, so it stays

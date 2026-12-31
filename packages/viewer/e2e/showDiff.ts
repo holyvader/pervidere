@@ -311,6 +311,34 @@ try {
   const keys = [await key(1), await key(3)];
   check(keys[0]!.keys !== keys[1]!.keys && keys[0]!.x === keys[1]!.x, "IDE-133 nor do a JSON file's keys move it", keys);
   await shot("json");
+
+  // committed: a diff left open ends; what an assistant changed keeps its letter and its button (contract IDE-135)
+  await pg.locator(".pv-scm__ref", { hasText: "HEAD" }).first().click();
+  const tabOf = (f: string) => pg.locator(`.pv-rtree__tab:has(.pv-rtree__tab-open[title^="${f}"])`).first();
+  const start = git("stash", "create").toString().trim();
+  await row(FAILED).click();
+  const uncommitted = await shows();
+  check(uncommitted.ok && /HEAD/.test(await tabOf(FAILED).innerText()) && (await tabOf(FAILED).getAttribute("data-change")) === "changed", "IDE-135 a changed file: its letter and its diff against HEAD", [uncommitted.s, await tabOf(FAILED).innerText()]);
+  git("add", "-A");
+  git("commit", "-qm", "all of it");
+  await pg.waitForFunction(() => !document.querySelector(".pv-codev__tab-diff, .pv-codev__diff"), null, { timeout: 15000 }).catch(() => undefined);
+  check((await pathRow.locator(".pv-codev__diff").count()) === 0 && (await pg.locator(".pv-codev__tab-diff").count()) === 0 && !(await tabOf(FAILED).getAttribute("data-change")), "IDE-135 committed: plain code again, no letter, no button", await pathRow.innerText());
+  await shot("committed");
+  // an assistant's work, committed by it
+  write(FAILED, page("FailedPage", "assistant"));
+  git("commit", "-qam", "the assistant's");
+  await pg.evaluate(([sha, f]) => {
+    const ex = (window as any).__pv;
+    const side = { ref: "before the assistant", sha };
+    const snap = ex.getState().snapshot;
+    ex.setState({ snapshot: { ...snap, diff: { base: side, head: { ...side, worktree: true }, against: "base", compared: sha, files: [{ path: f, status: "modified", additions: 1, deletions: 1 }], nodes: { [f!]: "changed" }, removed: {}, before: {}, renamed: {}, edges: { added: [], removed: [] }, session: { at: "2026-12-31" } } } });
+  }, [start, FAILED] as const);
+  await toggle.waitFor({ timeout: 6000 }).catch(() => undefined);
+  check((await tabOf(FAILED).getAttribute("data-change")) === "changed" && (await toggle.count()) === 1, "IDE-135 what an assistant committed has its letter and Show diff", await tabOf(FAILED).innerText());
+  await toggle.click();
+  const since = await shows();
+  check(since.ok && /chat start/.test(since.s.row), "IDE-135 and its diff is against the chat's start", since.s);
+  await shot("chat-start");
   check(errors.length === 0, "no page errors", errors);
 } catch (e) {
   failed++;

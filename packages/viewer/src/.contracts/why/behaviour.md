@@ -251,6 +251,10 @@ tickets: #284
 Bart (2026-12-30), about Show diff with the Call tree or Render tree open: "can we add diff there". It first switched the group to Code. Both texts of the file are read by the same patterns (lib/treeDiff.ts), so a row says what really differs. A tree can't show a changed text, style or type: the declaration it is in says how many lines changed and leads to them, and lines outside any declaration in the tree are counted under it, so the diff never looks empty. A click in Changes still opens Code, the one view every kind of file has.
 tickets: #284
 
+## IDE-135 a file's tab has its change letter exactly while Show diff is offered for it: when it differs from what Changes compares with, or changed since an assistant's chat started and was committed since; a diff whose changes are committed or reverted ends, and the file is plain code again
+Bart (2026-12-31): "I see diff mode on files that were not modified and do not see a button to show diff on a file that was modified". The letter came from the assistant's changes (since its chat started) and the button from git's list (since HEAD), so a commit left an M with no button; and a tab stayed a diff, saying "no changes", after its changes were committed. Both now ask one function (lib/gitStatus.ts `fileChangeOf`). A tab with unsaved edits stays a diff: those are its changes. A diff open while its changes are committed ends, also when the assistant made them: it was asked for against HEAD, and doesn't quietly become one against the chat's start; Show diff gives that one.
+tickets: #300
+
 ## IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
 Bart (2026-12-30): "I must turn on jira plugin every time". The desktop app's page starts with an empty localStorage at every launch (its server has a new port) and gets its settings back from the server. Since 0.8.105 the entry file imported a module that loads the store, so the store and the plugins read their settings before those were back. Now the entry file imports only what brings them back, and loads the rest after.
 

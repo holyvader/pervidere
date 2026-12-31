@@ -50,7 +50,7 @@ import { copyText, groups } from "../menus/menuParts.ts";
 import { QuickDiffPeek } from "./QuickDiff.tsx";
 import { type QuickDiffActions, quickDiffEntries } from "./quickDiffMenu.tsx";
 import { useDiskVersion } from "../../lib/diskFiles.ts";
-import { useGitStatus } from "../../lib/gitStatus.ts";
+import { useFileChange, useGitStatus } from "../../lib/gitStatus.ts";
 import { publishChanges } from "../../lib/diffChanges.ts";
 import { focusUnlessMenu } from "../../lib/focusReturn.ts";
 import { DEFAULT_FORMATTER, formatterKnown, loadFormatter } from "../../lib/formatter.ts";
@@ -715,7 +715,8 @@ const originals = new Map<string, { key: string; text?: string; missing?: boolea
 
 /**
  * The text a project file is compared with outside a comparison: at HEAD, or at the merge-base with
- * the base branch (the Changes view's choice). Asked of git only for a file it lists as changed;
+ * the base branch (the Changes view's choice), or at an assistant's start for a diff of what it
+ * changed and was committed since (`fileChangeOf`). Asked of git only for a file that changed;
  * any other file is as committed. `missing`: a file new since then (all of it added).
  */
 function useOriginal(snapshot: Snapshot, file: string, text: string | undefined, diffOn: boolean): { key: string; text?: string; missing?: boolean } | undefined {
@@ -724,15 +725,15 @@ function useOriginal(snapshot: Snapshot, file: string, text: string | undefined,
   // a diff asked for is against HEAD all the same (contract IDE-132)
   const session = !!snapshot.diff?.session && !diffOn;
   const sha = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.sha : undefined));
-  const listed = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files.find((f) => f.path === file) : undefined));
-  const ask = !comparing && !session && !!sha && !!listed;
+  const against = useFileChange(snapshot, file)?.diff;
+  const ask = !comparing && !session && !!against;
   // asked again when the commit changes, or when git's counts for the file do (a pull, a revert)
-  const key = `${snapshot.rootDir}|${sha}|${file}|${listed ? `${listed.status}${listed.additions}/${listed.deletions}` : ""}`;
+  const key = against?.key ?? `${snapshot.rootDir}|${sha}|${file}|`;
   const [base, setBase] = useState<{ key: string; text?: string; missing?: boolean }>();
   useEffect(() => {
-    if (!ask || !sha || originals.has(key)) return;
+    if (!ask || !against || originals.has(key)) return;
     let live = true;
-    fetchSource(snapshot.rootDir, sha, listed?.from ?? file)
+    fetchSource(snapshot.rootDir, against.sha, against.from)
       .then((r) => {
         const read = { key, text: r.missing ? "" : r.text, missing: r.missing };
         if ((read.text?.length ?? 0) <= READ_CACHE_FILE_MAX) originals.set(key, read);
@@ -751,8 +752,8 @@ function useOriginal(snapshot: Snapshot, file: string, text: string | undefined,
   }, [ask, key, diffOn]);
   // a file git doesn't list is as committed (or ignored): its text on disk is the original, so the
   // bars show what you type before it's saved
-  if (comparing || session || !sha) return undefined;
-  if (!listed) return text === undefined ? undefined : { key, text };
+  if (comparing || session || (!sha && !against)) return undefined;
+  if (!against) return text === undefined ? undefined : { key, text };
   return originals.get(key) ?? (base?.key === key ? base : undefined);
 }
 

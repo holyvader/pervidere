@@ -591,6 +591,8 @@ export interface SnapshotDiff {
   edges: { added: Edge[]; removed: Edge[] };
   /** Changed files under the scanned folder (paths relative to it). */
   files: { path: string; status: "added" | "modified" | "deleted" | "renamed"; from?: string; additions: number; deletions: number }[];
+  /** The scanned folder is a folder of the repository: the changed files elsewhere in it (`../api/server.ts`). */
+  outside?: SnapshotDiff["files"];
   /**
    * Claude's changes in a conversation (the Claude panel): the working tree against the project as it
    * was when the conversation started (`at`). Shown like a comparison, but the view is still the
@@ -1324,6 +1326,8 @@ export interface GitStatus {
    */
   compared?: { ref: string; sha: string; unborn?: true };
   files: GitStatusFile[];
+  /** The project is a folder of the repository: the changed files elsewhere in it (`../api/server.ts`). Only looked at: Commit and Revert take `files`. */
+  outside?: GitStatusFile[];
   error?: string;
 }
 

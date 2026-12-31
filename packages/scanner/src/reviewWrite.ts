@@ -1,6 +1,6 @@
 import { NOT_JSON, appSent } from "@pervidere/schema/say";
 import { realpathSync } from "node:fs";
-import { isAbsolute, relative, sep } from "node:path";
+import { isAbsolute, posix, relative, sep } from "node:path";
 import { cachedStatus, folderOf } from "./gitApi.ts";
 import { repoOf } from "./git.ts";
 import { type HostTool, remoteRepo, run } from "./hostCli.ts";
@@ -20,7 +20,7 @@ export const REVIEW_BODY_MAX = 256 * 1024;
 const TEXT_MAX = 64 * 1024;
 const COMMENTS_MAX = 100;
 
-/** A comment on lines of a file (relative to the opened folder): `side` new (the head) or old (the base). */
+/** A comment on lines of a file (relative to the opened folder, `../…` elsewhere in its repository): `side` new (the head) or old (the base). */
 export interface LineComment {
   file: string;
   /** For a deleted or renamed file, its path in the base. */
@@ -55,7 +55,8 @@ const bad = (error: string): Answer => ({ status: 400, body: { error } });
 const isText = (v: unknown, max = TEXT_MAX): v is string => typeof v === "string" && v.trim().length > 0 && v.length <= max;
 const isLine = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v) && v > 0 && v < 10_000_000;
 const isSha = (v: unknown): v is string => typeof v === "string" && /^[0-9a-f]{40,64}$/.test(v);
-const isFile = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 4096 && !v.includes("\0") && !isAbsolute(v) && !v.split(/[\\/]/).includes("..");
+/** `../` only at the start (a file elsewhere in the repository; `inRepo` checks that it is in there). */
+const isFile = (v: unknown): v is string => typeof v === "string" && v.length > 0 && v.length < 4096 && !v.includes("\0") && !isAbsolute(v) && !v.replace(/^(\.\.\/)+(?=.)/, "").split(/[\\/]/).includes("..");
 /** gh thread ids (`PRRT_kw…`) and GitLab discussion ids (hex). */
 const isThreadId = (v: unknown): v is string => typeof v === "string" && /^[A-Za-z0-9_=-]{1,200}$/.test(v);
 
@@ -135,7 +136,13 @@ export function glPosition(c: LineComment, prefix: string, refs: { base_sha: str
   return { position_type: "text", base_sha: refs.base_sha, start_sha: refs.start_sha, head_sha: refs.head_sha, new_path: newPath, old_path: oldPath, ...(c.side === "new" ? { new_line: c.line } : { old_line: c.line }) };
 }
 
-export const repoPath = (prefix: string, file: string) => (prefix ? `${prefix}/${file}` : file).split(sep).join("/");
+export const repoPath = (prefix: string, file: string) => posix.normalize((prefix ? `${prefix}/${file}` : file).split(sep).join("/"));
+
+/** Whether a write's comments are all on files of the repository. */
+export function inRepo(prefix: string, w: ReviewWrite): boolean {
+  const comments = w.action === "comment" ? [w.comment] : w.action === "submit" ? w.comments : [];
+  return comments.every((c) => [c.file, c.from ?? c.file].every((f) => !/^\.\.(\/|$)/.test(repoPath(prefix, f))));
+}
 
 const GH_REPLY = `mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: { pullRequestReviewThreadId: $id, body: $body }) { comment { url } } }`;
 const GH_RESOLVE = `mutation($id: ID!) { resolveReviewThread(input: { threadId: $id }) { thread { isResolved } } }`;
@@ -156,6 +163,7 @@ export async function writeReview(target: ReviewTarget, write: ReviewWrite): Pro
   if (!status.installed) return bad(`${tool} isn't installed: comments are written through it`);
   if (!status.authed) return bad(status.error ?? `${tool} isn't logged in`);
   const prefix = folderPrefix(info.root, target.path);
+  if (!inRepo(prefix, write)) return bad("Invalid file");
   try {
     return { status: 200, body: { ok: true, ...(tool === "gh" ? await viaGh(info.root, remote, target.number, prefix, write) : await viaGlab(info.root, remote, target.number, prefix, write)) } };
   } catch (e) {

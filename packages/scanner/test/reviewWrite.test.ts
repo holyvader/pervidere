@@ -1,6 +1,6 @@
 import { appSent } from "@pervidere/schema/say";
 import { describe, expect, test } from "bun:test";
-import { ghComment, glPosition, parseReviewWrite } from "../src/reviewWrite.ts";
+import { ghComment, glPosition, inRepo, parseReviewWrite } from "../src/reviewWrite.ts";
 
 const sha = "a".repeat(40);
 const base = { path: "/repo", provider: "github", number: 7 };
@@ -17,7 +17,8 @@ describe("review writes", () => {
   test("bad input is refused before any CLI runs", () => {
     expect(parseReviewWrite("delete", base)).toBe("Unknown action");
     expect(parseReviewWrite("general", { ...base, provider: "bitbucket", body: "x" })).toBe(appSent("provider", "github or gitlab"));
-    expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "../etc/passwd" }, commit: sha })).toBe("Invalid file");
+    expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "src/../../etc/passwd" }, commit: sha })).toBe("Invalid file");
+    expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "../" }, commit: sha })).toBe("Invalid file");
     expect(parseReviewWrite("comment", { ...base, comment: { ...line, file: "/etc/passwd" }, commit: sha })).toBe("Invalid file");
     expect(parseReviewWrite("comment", { ...base, comment: line, commit: "HEAD" })).toBe(appSent("commit", "the head's sha"));
     expect(parseReviewWrite("comment", { ...base, comment: { ...line, startLine: 9 }, commit: sha })).toBe("Invalid startLine");
@@ -32,4 +33,13 @@ describe("review writes", () => {
     expect(glPosition({ file: "new.ts", from: "old.ts", line: 2, side: "new", body: "x" }, "", refs)).toEqual({ position_type: "text", ...refs, new_path: "new.ts", old_path: "old.ts", new_line: 2 });
     expect(glPosition({ file: "a.ts", line: 2, side: "old", body: "x" }, "", refs)).toMatchObject({ old_line: 2 });
   });
+});
+
+test("GIT-8 a comment on a file elsewhere in the repository is written there, never above the repository", () => {
+  const comment = { file: "../api/server.ts", line: 1, side: "new" as const, body: "b" };
+  expect(parseReviewWrite("comment", { path: "/repo/web", provider: "gitlab", number: 1, comment, commit: "a".repeat(40) })).toMatchObject({ write: { comment } });
+  expect(ghComment(comment, "web").path).toBe("api/server.ts");
+  const at = (prefix: string, file: string, from?: string) => inRepo(prefix, { action: "comment", commit: "a", comment: { ...comment, file, ...(from ? { from } : {}) } });
+  expect([at("web", "../api/server.ts"), at("web", "a.ts"), at("", "a.ts")]).toEqual([true, true, true]);
+  expect([at("web", "../../x.ts"), at("", "../x.ts"), at("web", "a.ts", "../../x.ts")]).toEqual([false, false, false]);
 });

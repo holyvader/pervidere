@@ -14,4 +14,8 @@ html[data-shape] .pv-notice[data-kind="failed"]::before { clip-path: none; backg
 .pv-notice__text code { font-family: var(--chakra-fonts-mono); font-size: 0.96em; }
 .pv-notice__action { all: unset; flex: none; padding: 3px 6px; border-radius: var(--chakra-radii-l1); color: var(--chakra-colors-accent-fg); font-weight: 600; white-space: nowrap; cursor: pointer; }
 .pv-notice__action:hover { background: var(--chakra-colors-bg-emphasized); }
+/* on a failure the action is red too: darker on a light card, so it reads (4.5 : 1) */
+.pv-notice[data-kind="failed"] .pv-notice__action { color: color-mix(in srgb, var(--kind) 65%, var(--chakra-colors-fg)); }
+.dark .pv-notice[data-kind="failed"] .pv-notice__action { color: var(--kind); }
+.pv-notice[data-kind="failed"] .pv-notice__action:hover { background: color-mix(in srgb, var(--kind) 18%, transparent); }
 .pv-notice__action:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); }

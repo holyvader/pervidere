@@ -11,11 +11,16 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.180
+## 0.8.181
 - Better: Messages at the bottom of the window follow your theme's colours and shape (#303)
   The icon says whether something was done, is worth knowing, needs care or failed; a failure's whole card is red.
   The four colours are yours to set in the theme editor, under Notifications. Right-click a message to copy it.
   Copying something no longer shows a message, unless it didn't work.
+
+## 0.8.180
+- Better: All changes and Compare show every changed file of the repository when you opened a folder inside it (#302)
+  Comments on those files in a pull or merge request are shown too, and you can write them.
+  The Changes list keeps to the open folder, as Commit and Revert do, and says how many files changed outside it.
 
 ## 0.8.179
 - Fixed: A new worktree of a trusted project no longer asks if you trust it (#301)

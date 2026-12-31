@@ -51,6 +51,13 @@ export function ChangesView() {
   const mine = !!snapshot && dir === snapshot.rootDir;
   const files = useMemo(() => (mine ? (status?.files ?? []) : []), [mine, status]);
   useEffect(() => void refreshGitStatus(), []);
+  // the project is a folder of the repository: what changed elsewhere in it is only in All changes (IDE-207)
+  const elsewhere = mine ? (status?.outside?.length ?? 0) : 0;
+  const elsewhereNote = elsewhere > 0 && (
+    <button type="button" className="pv-scm__note pv-scm__elsewhere" data-menu="" onClick={openAllChanges} title="Changed files of this repository that aren't in the open folder. Commit and Revert leave them alone.">
+      {plural(elsewhere)} changed outside this folder: see All changes
+    </button>
+  );
   const ref = status?.compared?.ref;
   // a commit takes uncommitted changes: against the base branch the list also holds the branch's commits,
   // so the buttons show whenever the project is in git (the dialog reads the changes against HEAD itself)
@@ -66,7 +73,7 @@ export function ChangesView() {
   const toggle = (path: string) => setPicked((p) => (p.has(path) ? new Set([...p].filter((x) => x !== path)) : new Set([...p, path])));
   // off the rows and buttons: what the panel offers
   const panelMenu = (): MenuEntry[] => [
-    { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length, onSelect: openAllChanges },
+    { type: "item", value: "all-changes", label: "Show all changes", icon: <IconViewDiagram size={I} />, disabled: !files.length && !elsewhere, onSelect: openAllChanges },
     { type: "item", value: "commit", label: `${commitWord}…`, icon: <IconCommit size={I} />, disabled: !canCommit, onSelect: later(() => commit()) },
     { type: "item", value: "commit-push", label: `${commitWord} and push…`, icon: <IconPush size={I} />, disabled: !canCommit, onSelect: later(() => commit(true)) },
     // F17: the changed files' linked tests in one run
@@ -101,7 +108,10 @@ export function ChangesView() {
           ) : error ? (
             <div className="pv-scm__note">{error}</div>
           ) : !files.length ? (
-            <div className="pv-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
+            <>
+              <div className="pv-scm__note">{status?.compared?.unborn ? "No commit yet, and no files to commit." : `No changes ${elsewhere ? "in this folder " : ""}against ${ref === "HEAD" ? "the last commit" : ref}.`}</div>
+              {elsewhereNote}
+            </>
           ) : (
             <>
             <ChangeActions word={commitWord} commit={commit} canCommit={canCommit} />
@@ -137,6 +147,7 @@ export function ChangesView() {
                 );
               })}
             </div>
+            {elsewhereNote}
             </>
           )}
         </div>

@@ -30,6 +30,7 @@ describe("the app's messages", () => {
     for (const k of KINDS) expect(css).toContain(`notice-${k}-solid`);
     expect(css.match(/\[data-kind="(\w+)"\][^{]*\{[^}]*(?:background|border-color):/g)!.every((m) => m.includes("failed"))).toBe(true);
     expect(css).toMatch(/\[data-kind="failed"\]::before/);
+    expect(css).toMatch(/\.dark \.pv-notice\[data-kind="failed"\] \.pv-notice__action \{ color: var\(--kind\)/);
   });
 
   test("LOOK-R45 one place for every view", async () => {
@@ -42,7 +43,11 @@ describe("the app's messages", () => {
       const d = themes.noticeDefaults(base);
       const { background, text } = base.colors;
       for (const k of themes.NOTICE_COLOR_KEYS) expect([base.id, k, contrast(d[k], background) >= 3]).toEqual([base.id, k, true]);
-      expect([base.id, contrast(text, base.mode === "dark" ? mix(background, mix("#000000", d.noticeFailed, 0.35), 0.75) : mix(background, d.noticeFailed, 0.2)) >= 4.5]).toEqual([base.id, true]);
+const dark = base.mode === "dark";
+      const card = dark ? mix(background, mix("#000000", d.noticeFailed, 0.35), 0.75) : mix(background, d.noticeFailed, 0.2);
+      // its words, and its action, which is red too
+      expect([base.id, contrast(text, card) >= 4.5]).toEqual([base.id, true]);
+      expect([base.id, contrast(dark ? d.noticeFailed : mix(text, d.noticeFailed, 0.65), card) >= 4.5]).toEqual([base.id, true]);
       expect(themes.noticeTokens(base)).toEqual({});
     }
     expect(themes.noticeDefaults(themes.BUILT_IN_THEMES.find((t) => t.mode === "dark")!).noticeDone).toBe(oklch(...NOTICE_TONES.dark.done));

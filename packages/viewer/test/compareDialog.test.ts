@@ -2,7 +2,7 @@ import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import type { LoopGraph, Snapshot } from "@pervidere/schema";
 import { FIRST_LINES } from "../src/components/git/ChangesCode.tsx";
-import { isLockFile, projectFiles, takeOff, withoutWhitespace } from "../src/lib/allChanges.ts";
+import { absolutePath, everyFile, isLockFile, projectFiles, takeOff, withoutWhitespace } from "../src/lib/allChanges.ts";
 import { changedLines } from "../src/lib/changedElements.ts";
 import { diffLines, firstRows } from "../src/lib/lineDiff.ts";
 import { validateLoop } from "../src/lib/loopGraph.ts";
@@ -57,6 +57,18 @@ describe("long diffs", () => {
   });
 });
 
+describe("a project in a folder of its repository", () => {
+  test("IDE-207 the repository's files are listed with the project's, a moved one once", () => {
+    const f = (path: string, from?: string) => ({ path, ...(from ? { from } : {}) });
+    expect(everyFile([f("a.ts"), f("gone.ts")], [f("../api/s.ts"), f("../lib/gone.ts", "gone.ts")]).map((x) => x.path)).toEqual(["a.ts", "../api/s.ts", "../lib/gone.ts"]);
+    expect(absolutePath("/repo/web/", "../api/s.ts")).toBe("/repo/api/s.ts");
+    expect(absolutePath("/repo/web", "src/a.ts")).toBe("/repo/web/src/a.ts");
+  });
+  test("IDE-207 an assistant's comment on such a file is taken, one with .. further in isn't", () => {
+    expect(parseSuggestions('[{"file":"../api/s.ts","line":1,"body":"x"},{"file":"a/../../s.ts","line":1,"body":"x"}]').map((c) => c.file)).toEqual(["../api/s.ts"]);
+  });
+});
+
 describe("Hide whitespace changes", () => {
   const f = (path: string, additions: number, deletions: number, status: "modified" | "renamed" = "modified") => ({ path, status, additions, deletions });
   test("IDE-205 whitespace-only files leave, the others are counted without it", () => {
@@ -79,7 +91,7 @@ describe("Hide whitespace changes", () => {
 
 describe("Claude's review suggestions", () => {
   test("read from a review-comments block or plain JSON; unsafe or empty ones dropped", () => {
-    const text = 'Found two.\n```review-comments\n[{"file":"a.ts","line":3,"body":" Off by one "},{"file":"../x","line":1,"body":"no"},{"path":"b.ts","line":9,"startLine":7,"side":"old","body":"Range"},{"file":"c.ts","line":0,"body":"bad line"}]\n```';
+    const text = 'Found two.\n```review-comments\n[{"file":"a.ts","line":3,"body":" Off by one "},{"file":"a/../../x","line":1,"body":"no"},{"path":"b.ts","line":9,"startLine":7,"side":"old","body":"Range"},{"file":"c.ts","line":0,"body":"bad line"}]\n```';
     expect(parseSuggestions(text)).toEqual([
       { file: "a.ts", line: 3, side: "new", body: "Off by one" },
       { file: "b.ts", line: 9, startLine: 7, side: "old", body: "Range" },

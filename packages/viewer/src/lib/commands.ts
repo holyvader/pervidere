@@ -247,7 +247,7 @@ export function gitCommands(): Command[] {
           },
         ]
       : []),
-    ...(files > 0 ? [{ id: "git.allChanges", label: "Git: Show All Changes", run: openAllChanges }] : []),
+    ...(files > 0 || status?.outside?.length ? [{ id: "git.allChanges", label: "Git: Show All Changes", run: openAllChanges }] : []),
     ...blameCommands(),
   ];
 }

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.171
+- Fixed: The selected tab's cut edge follows your theme's accent, not the diagram's blue
+  It stayed blue in a dark theme with an accent when Diagram colours was Tinted, High contrast or Slate.
+  Selected rows and focus outlines had the same blue, and follow the accent now too.
+
 ## 0.8.170
 - Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)
   It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.

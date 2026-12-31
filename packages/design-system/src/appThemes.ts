@@ -1293,12 +1293,13 @@ const cssLines = (vars: Record<string, string>) => Object.entries(vars).map(([k,
 
 /**
  * Where an accent's selection applies: everywhere but the diagram, which keeps its palette's blue. The
- * palettes also set `selection.*` on <html>, after the theme, so these rules carry the attribute twice.
+ * palettes also set `selection.*` on <html> (`html.dark[data-palette]`, after the theme), so these rules
+ * carry the attribute three times: twice only ties with a palette in dark, and the later rule wins.
  */
 export function accentRules(theme: AppTheme): string[] {
   const vars = Object.entries(accentTokens(theme)).filter(([k]) => k.startsWith("selection."));
   if (!vars.length) return [];
-  const html = `html[data-theme="${theme.id.replace(/"/g, "")}"]`;
+  const html = `html[data-theme="${theme.id.replace(/"/g, "")}"][data-theme]`;
   return [
     `${inTokenScopes(`${html}[data-theme]`)} {\n${cssLines(Object.fromEntries(vars.map(([k, v]) => [cssVar(k), v])))}\n}`,
     ...diagramSelections(theme.mode).map(([id, own]) => `${html}${id === DEFAULT_DIAGRAM_PALETTE ? "[data-theme]" : `[data-theme][data-palette="${id}"]`} :is(.pv-canvas, .react-flow) {\n${cssLines(own)}\n}`),

@@ -125,6 +125,26 @@ describe("the accent (Interface)", () => {
   });
 });
 
+describe("the accent with a diagram palette", () => {
+  test("LOOK-R41 the theme's accent, not the diagram's blue, is on the selected tab with any diagram colours", async () => {
+    const { diagramPaletteCss } = await import("../../design-system/src/diagramPalettes.ts");
+    const { inTokenScopes } = await import("../../design-system/src/tokens.ts");
+    // classes, attributes and :is(.a, .b) weigh the same; the palettes' style comes later, so a tie is lost
+    const weight = (selector: string) => (selector.replace(/:is\([^)]*\)/g, ".x").match(/\[|\./g) ?? []).length;
+    const parts = (rule: string) => rule.slice(0, rule.indexOf(" {")).split(/, (?=html)/);
+    for (const id of ["pervidere", "pervidere-light"]) {
+      const [shell, ...canvas] = themes.accentRules(themes.BUILT_IN_THEMES.find((t) => t.id === id)!);
+      const [root, nested] = parts(shell!).map(weight);
+      for (const palette of Object.keys(diagramPaletteCss).filter((s) => !s.includes(" "))) {
+        const [pRoot, pNested] = inTokenScopes(palette).split(/, (?=html)/).map(weight);
+        expect([palette, root! > pRoot!, nested! > pNested!]).toEqual([palette, true, true]);
+      }
+      // on the diagram the palette's own blue still wins over the accent
+      for (const r of canvas) expect(weight(parts(r)[0]!)).toBeGreaterThanOrEqual(nested!);
+    }
+  });
+});
+
 describe("theme files", () => {
   test("a pasted theme becomes a new custom one; missing colours are named", () => {
     const midnight = themes.BUILT_IN_THEMES.find((t) => t.id === "midnight")!;

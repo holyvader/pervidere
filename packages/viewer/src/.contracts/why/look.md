@@ -115,3 +115,6 @@ tickets: #294
 ## LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
 Bart picked it on the canvas on 2026-12-31 (toolbar B, the steps stay in the bar) over one Add menu, and what starts a flow is called Start, not When: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
+
+## LOOK-R41 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
+Bart (2026-12-31): the selected tab's cut edge stayed "darker blue" in his own theme. The diagram colours set the selection's blue on the whole page after the theme does, with a rule as specific as the theme's in dark, so theirs won outside the diagram too.

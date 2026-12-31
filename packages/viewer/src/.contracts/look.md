@@ -45,3 +45,5 @@ LOOK-R39 a flow's connections run at right angles round the steps, never behind 
   tags: flows
 LOOK-R40 the flow editor's toolbar is one row with the kinds of steps in it, by name while there is room and as icons when there isn't; Save and Run are at its end
   tags: flows
+LOOK-R41 with any diagram colours the theme's accent is on the selected tab, the selected rows and the focus outlines; only the diagram itself keeps its own blue
+  tags: settings

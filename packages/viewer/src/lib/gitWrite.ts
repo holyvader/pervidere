@@ -202,7 +202,7 @@ async function post(route: string, body: unknown): Promise<{ status: number; bod
 
 /** The panel, the Changes poll and the top bar's chip catch up after a write. */
 function after(text: string) {
-  useExplorer.getState().notify(text);
+  useExplorer.getState().notify(text, "done");
   requestRefresh("write");
   void refreshGitStatus();
   usePluginUi.setState((s) => ({ gitTick: s.gitTick + 1 }));

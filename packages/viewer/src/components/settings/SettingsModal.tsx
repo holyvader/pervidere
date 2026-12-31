@@ -294,7 +294,7 @@ export function SettingsModal({ onLibraries }: { onLibraries: () => void }) {
   };
   const aiFirst = (mineValue: string | undefined, label: (v: string) => string) => ({ value: "", label: scope === "user" ? "Claude Code's default" : `Use my default (${mineValue ? label(mineValue) : "Claude Code's"})` });
   // the log buttons: a failure shows as a notice, the dialog stays open
-  const logAction = (run: () => Promise<void>) => void run().catch((e: unknown) => useExplorer.getState().notify(e instanceof Error ? e.message : String(e)));
+  const logAction = (run: () => Promise<void>) => void run().catch((e: unknown) => useExplorer.getState().notify(e instanceof Error ? e.message : String(e), "failed"));
   const { setShowAssets, setAnimateEdges, setConfirmAbove, setAddWithFile, setBigFile, setLayoutMode, setSettingsOpen } = useExplorer.getState();
 
   const open = useExplorer((s) => s.settingsOpen);

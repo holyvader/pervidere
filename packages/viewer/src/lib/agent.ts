@@ -321,7 +321,7 @@ export function followRefresh(e: Extract<AgentEvent, { type: "refresh" }>): Prom
           if (glide && files.size) lastGlide = now;
           if (useExplorer.getState().snapshotName === file) freshTick(ids, [...files]);
         } catch (err) {
-          useExplorer.getState().notify(`Couldn't show ${aiName()}'s changes: ${(err as Error).message}`);
+          useExplorer.getState().notify(`Couldn't show ${aiName()}'s changes: ${(err as Error).message}`, "failed");
         }
       }
       loading = undefined;
@@ -1091,11 +1091,11 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (inTerminal(key)) {
       // one conversation, two writers would split it. What you ask from elsewhere is written there for you to send
       if (!over.target && !over.engine && !over.agent && !over.skill) chatTerminalHooks.write(withRefs(text, over.refs ?? []));
-      else useExplorer.getState().notify(`This chat is open in the terminal: go back to Chat in ${aiName()}'s panel first`);
+      else useExplorer.getState().notify(`This chat is open in the terminal: go back to Chat in ${aiName()}'s panel first`, "warning");
       return stopped;
     }
     if (over.engine ? !useAssistants.getState().on.includes(over.engine) : !currentEngine()) {
-      useExplorer.getState().notify(`${over.engine ? nameOf(over.engine) : "Every assistant"} is off: turn it on in Settings › Plugins`);
+      useExplorer.getState().notify(`${over.engine ? nameOf(over.engine) : "Every assistant"} is off: turn it on in Settings › Plugins`, "warning");
       return stopped;
     }
     // a reloaded page takes its running turns back first: a message sent meanwhile would be refused
@@ -1266,7 +1266,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     const c = threadHooks.get(key.root, key.thread);
     const q = c.queue?.find((m) => m.id === id);
     if (!q) return;
-    if (!turnRunning(key.root, key.thread) && folderHolder(key)) return useExplorer.getState().notify("Another chat is working in this folder: stop it, or do this in a new worktree");
+    if (!turnRunning(key.root, key.thread) && folderHolder(key)) return useExplorer.getState().notify("Another chat is working in this folder: stop it, or do this in a new worktree", "warning");
     // first in line, and sent even though the turn ends stopped
     threadHooks.update(key.root, key.thread, (s) => ({ queue: [q, ...(dropQueued(s.queue, id) ?? [])] }));
     sendNow.add(`${key.root}\n${key.thread}`);
@@ -1313,7 +1313,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     // (a new list also when it's all attached already, but not when there was nothing to attach: the tour's step tells by it)
     set((s) => ({ refs: found.length ? [...s.refs, ...add] : s.refs, focusToken: s.focusToken + 1 }));
     if (!get().open) get().setOpen(true);
-    if (!add.length && !get().refs.length) useExplorer.getState().notify(`${aiName()} can't open that (a library, or a deleted file)`);
+    if (!add.length && !get().refs.length) useExplorer.getState().notify(`${aiName()} can't open that (a library, or a deleted file)`, "warning");
   },
 
   attachLines: (file, from, to) => {
@@ -1332,7 +1332,7 @@ export const useAgent = create<AgentState>((set, get) => ({
     if (!list.length) return;
     const named = list.map((f) => ({ f, name: (f as File).name || "pasted", size: f.size }));
     const { take, refused } = fitAttachments([...get().files, ...Array.from({ length: get().filesReading }, () => ({ size: 0 }))], named);
-    if (refused.length) useExplorer.getState().notify(refused.length === 1 ? `Not attached: ${refused[0]}` : `Not attached (${refused.length}): ${refused.join("; ")}`);
+    if (refused.length) useExplorer.getState().notify(refused.length === 1 ? `Not attached: ${refused[0]}` : `Not attached (${refused.length}): ${refused.join("; ")}`, "failed");
     if (!take.length) return;
     if (!get().open) get().setOpen(true);
     set((s) => ({ filesReading: s.filesReading + take.length }));
@@ -1341,7 +1341,7 @@ export const useAgent = create<AgentState>((set, get) => ({
         const file = await readAttachment(f, name);
         set((s) => ({ files: [...s.files, file], focusToken: s.focusToken + 1 }));
       } catch (e) {
-        useExplorer.getState().notify(`Couldn't read ${name}: ${(e as Error).message}`);
+        useExplorer.getState().notify(`Couldn't read ${name}: ${(e as Error).message}`, "failed");
       } finally {
         set((s) => ({ filesReading: Math.max(0, s.filesReading - 1) }));
       }

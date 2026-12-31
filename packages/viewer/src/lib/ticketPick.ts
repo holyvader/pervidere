@@ -203,7 +203,7 @@ export function askAttach(b: BranchAt) {
       const r = await linkBranch(b.via, b.branch, issue);
       if (r.error) return r;
       reread();
-      useExplorer.getState().notify(`Attached ${issue.kicker} to ${b.branch}`);
+      useExplorer.getState().notify(`Attached \`${issue.kicker}\` to \`${b.branch}\``, "done");
       return {};
     },
   });
@@ -213,13 +213,13 @@ export function askAttach(b: BranchAt) {
 export async function detachTicket(b: BranchAt & { issue: BranchIssue }) {
   const { notify } = useExplorer.getState();
   const r = await linkBranch(b.via, b.branch);
-  if (r.error) return notify(`Couldn't detach ${b.issue.kicker}: ${r.error}`);
+  if (r.error) return notify(`Couldn't detach ${b.issue.kicker}: ${r.error}`, "failed");
   reread();
-  notify(`Detached ${b.issue.kicker} from ${b.branch}`, {
+  notify(`Detached \`${b.issue.kicker}\` from \`${b.branch}\``, "done", {
     label: "Undo",
     run: () =>
       void linkBranch(b.via, b.branch, b.issue).then((u) => {
-        if (u.error) notify(`Couldn't attach ${b.issue.kicker} again: ${u.error}`);
+        if (u.error) notify(`Couldn't attach ${b.issue.kicker} again: ${u.error}`, "failed");
         reread();
       }),
   });

@@ -476,7 +476,7 @@ e2e/gitInit.ts          Initialize Git Repository (own server on 5249, a fixture
 - Assets (`asset` modules, old `asset:` externals) are hidden unless the toolbar's Assets toggle is
   on (`showAssets`, localStorage `pervidere.showAssets`): `isFiltered` applies everywhere the library
   filter does.
-- Errors go to `notify()` (a notice over the canvas): `alert()` doesn't work in the app's web view.
+- Messages go to `notify(text, kind, action?)`: `done`, `info`, `warning` or `failed` (required; one card at the bottom of the main area, LOOK-R45); names in `backticks` are drawn as code. A copy that worked says nothing (LOOK-R46). Errors are `failed`: `alert()` doesn't work in the app's web view.
 
 ## Scanning from the UI
 - `lib/scanJob.ts` `startScan` reads the NDJSON stream into the store's `scan` state, so it outlives

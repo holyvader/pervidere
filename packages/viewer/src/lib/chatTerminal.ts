@@ -1,7 +1,7 @@
 import type { AgentEngine, ProposedEdit, TerminalInfo } from "@pervidere/schema";
 import { create } from "zustand";
 import { screenKey, useThreads } from "./threads.ts";
-import { showCode, useExplorer } from "../store.ts";
+import { showCode, useExplorer, type NoticeKind } from "../store.ts";
 import { type AgentItem, chatTerminalHooks, type Conversation, drainQueue, engineOf, ensureHistory, loopHere, sessionOf, threadHooks, turnRunning, useAgent } from "./agent.ts";
 import type { AgentRef } from "./agentRefs.ts";
 import { nameOf } from "./assistants.ts";
@@ -33,7 +33,7 @@ export function useShownChat() {
   return root ? screenKey() : undefined;
 }
 
-const notify = (text: string) => useExplorer.getState().notify(text);
+const notify = (text: string, kind: NoticeKind) => useExplorer.getState().notify(text, kind);
 
 type Kept = Pick<Conversation, "sessionId" | "engine">;
 /** Said in the chat about what isn't in it. */
@@ -79,7 +79,7 @@ const starting = new Set<string>();
 export async function openInTerminal(root: string, thread: string): Promise<void> {
   const key = `${root}\n${thread}`;
   if (terminalOf(root, thread) || starting.has(key)) return;
-  if (turnRunning(root, thread) || loopHere(useAgent.getState(), { root, thread })) return notify("It is working in this chat: stop it, or wait until it's done");
+  if (turnRunning(root, thread) || loopHere(useAgent.getState(), { root, thread })) return notify("It is working in this chat: stop it, or wait until it's done", "warning");
   starting.add(key);
   followChats(true);
   try {
@@ -93,7 +93,7 @@ export async function openInTerminal(root: string, thread: string): Promise<void
     useAgent.getState().showHistory(false);
     wishFocus(t.id);
   } catch (e) {
-    notify((e as Error).message);
+    notify((e as Error).message, "failed");
   } finally {
     starting.delete(key);
   }
@@ -130,7 +130,7 @@ export async function leaveTerminal(root: string, thread: string): Promise<void>
     useTerminals.setState((s) => ({ terminals: s.terminals.filter((x) => x.id !== t.id), edits: Object.fromEntries(Object.entries(s.edits).filter(([id]) => id !== t.id)), ...(s.closing?.id === t.id ? { closing: undefined } : {}) }));
     back(t, !!r.kept || !!t.assistant!.kept);
   } catch (e) {
-    notify((e as Error).message);
+    notify((e as Error).message, "failed");
   } finally {
     leaving.delete(t.id);
   }
@@ -152,7 +152,7 @@ chatTerminalHooks.write = (text) => {
   const t = key && terminalOf(key.root, key.thread);
   if (!t || t.exitCode !== undefined) return;
   // (it waits for a yes or no: what's typed now would be the answer)
-  if (useTerminals.getState().edits[t.id]?.length) return notify(`Answer the edit in ${useTerminals.getState().edits[t.id]![0]!.file} first`);
+  if (useTerminals.getState().edits[t.id]?.length) return notify(`Answer the edit in ${useTerminals.getState().edits[t.id]![0]!.file} first`, "warning");
   chatHooks.paste(t.id, text);
   wishFocus(t.id);
 };
@@ -203,7 +203,7 @@ export async function answerEdit(w: WaitingEdit, text: string | undefined) {
     await post("answer", { id: w.terminal.id, edit: w.edit.id, text: text ?? null });
     wishFocus(w.terminal.id);
   } catch (e) {
-    notify((e as Error).message);
+    notify((e as Error).message, "failed");
   }
 }
 

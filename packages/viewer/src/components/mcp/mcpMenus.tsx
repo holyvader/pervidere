@@ -32,7 +32,7 @@ export function openMcpFile(file: string, shown: string) {
   if (inProject) {
     useExplorer.getState().setSettingsOpen(false);
     openPlainFile(shown);
-  } else if (canRevealFiles()) void revealFile(file).catch((e: Error) => useExplorer.getState().notify(e.message));
+  } else if (canRevealFiles()) void revealFile(file).catch((e: Error) => useExplorer.getState().notify(e.message, "failed"));
   else copyText(file, "the path");
 }
 export const fileActionLabel = (shown: string) => (!shown.startsWith("~") && !shown.startsWith("/") ? "Open the file" : canRevealFiles() ? REVEAL_LABEL : "Copy the file's path");

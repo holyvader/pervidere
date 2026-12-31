@@ -128,7 +128,7 @@ function evict() {
   const list = [...slots.values()].map((s) => ({ rootDir: s.rootDir, lastShown: s.lastShown, unsaved: Object.keys(s.shown.code.dirty ?? {}).length, heavy: weight(s) === 2 }));
   const gone = pickEviction(list, MAX_LIVE_SLOTS, busyRoots.get());
   if (gone) slots.delete(gone);
-  else if (list.reduce((n, s) => n + (s.heavy ? 2 : 1), 0) > MAX_LIVE_SLOTS) useExplorer.getState().notify("Too many projects in memory: save or close one");
+  else if (list.reduce((n, s) => n + (s.heavy ? 2 : 1), 0) > MAX_LIVE_SLOTS) useExplorer.getState().notify("Too many projects in memory: save or close one", "warning");
 }
 
 /** A kept project back on screen as it was left (code state first, then the explorer's), in the view the window shows now. */
@@ -182,7 +182,7 @@ export function acceptBackground(snap: Snapshot, name: string): boolean {
 export async function switchTo(rootDir: string) {
   const cur = useExplorer.getState().snapshot?.rootDir;
   if (rootDir === cur) return;
-  if (goingFolders.has(rootDir)) return useExplorer.getState().notify("This thread is being discarded");
+  if (goingFolders.has(rootDir)) return useExplorer.getState().notify("This thread is being discarded", "warning");
   if (cur && slots.has(rootDir)) {
     leave(cur);
     enter(rootDir);

@@ -206,7 +206,7 @@ export async function showSnapshot(id: string, pick = false, quiet = false, pkgH
       useCoverage.setState({ summaries, picked: Object.fromEntries(Object.entries(s.picked).filter(([k]) => k !== known)) });
       return;
     }
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 
@@ -397,7 +397,7 @@ export async function clearCoverage() {
   try {
     await postJson("/coverage/delete", { snapshot: "all" });
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
     return;
   }
   useCoverage.setState({ summaries: {}, picked: {}, snapshots: [], files: {} });
@@ -411,7 +411,7 @@ export async function deleteSnapshot(id: string) {
   try {
     await postJson("/coverage/delete", { snapshot: id });
   } catch (e) {
-    return useExplorer.getState().notify((e as Error).message);
+    return useExplorer.getState().notify((e as Error).message, "failed");
   }
   const s = useCoverage.getState();
   const shown = Object.values(s.summaries).find((x) => x.snapshot.id === id);
@@ -435,7 +435,7 @@ export async function pinSnapshot(id: string, name: string | null) {
       summaries: Object.fromEntries(Object.entries(s.summaries).map(([k, v]) => [k, v.snapshot.id === id ? { ...v, snapshot: info } : v])),
     });
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 

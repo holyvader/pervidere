@@ -430,7 +430,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
     if (!view || !writable) return;
     const doc = view.state.doc;
     const edit = revertEdit(hunk, doc.toString().split("\n"));
-    if (!edit) return void useExplorer.getState().notify("The file changed since: save it, then compare again");
+    if (!edit) return void useExplorer.getState().notify("The file changed since: save it, then compare again", "warning");
     const text = edit.lines.join("\n");
     const change =
       edit.to >= edit.from
@@ -465,7 +465,7 @@ export function Editor({ snapshot, file, rev, side, focused }: { snapshot: Snaps
       void navigator.clipboard
         ?.readText()
         .then((text) => v && text && v.dispatch(v.state.replaceSelection(text), { userEvent: "input.paste", scrollIntoView: true }))
-        .catch(() => useExplorer.getState().notify(`Pasting needs clipboard access: ${keyHint("paste")} works without it`));
+        .catch(() => useExplorer.getState().notify(`Pasting needs clipboard access: ${keyHint("paste")} works without it`, "warning"));
     },
     selectAll: () => {
       const v = viewRef.current;
@@ -743,7 +743,7 @@ function useOriginal(snapshot: Snapshot, file: string, text: string | undefined,
       .catch((e: Error) => {
         if (!live) return;
         setBase({ key });
-        if (diffOn) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`);
+        if (diffOn) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`, "failed");
       });
     return () => {
       live = false;

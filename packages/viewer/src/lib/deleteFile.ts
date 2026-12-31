@@ -30,7 +30,7 @@ export async function confirmDelete() {
   const r = await deleteCodeFile(s.rootDir, n.filePath).catch((e: Error) => ({ deleted: false, error: e.message, trashed: false }));
   cancelDelete();
   if (!r.deleted) {
-    st.notify(`Couldn't delete ${n.name}: ${r.error ?? "unknown error"}`);
+    st.notify(`Couldn't delete ${n.name}: ${r.error ?? "unknown error"}`, "failed");
     return;
   }
   dropFile(n.filePath);
@@ -40,7 +40,7 @@ export async function confirmDelete() {
     st.inspect(undefined);
     st.select(undefined);
   }
-  st.notify(r.trashed ? `${n.name} moved to the Trash` : `${n.name} deleted`);
+  st.notify(r.trashed ? `${n.name} moved to the Trash` : `${n.name} deleted`, "done");
   if (!st.watchFiles) {
     const { read } = await import("./projects.ts");
     void read(s.rootDir, {}, true);

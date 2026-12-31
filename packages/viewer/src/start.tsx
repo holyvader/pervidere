@@ -59,7 +59,7 @@ if (import.meta.env.DEV)
 
 // errors outside rendering (event handlers, promises): a notice, not silence
 watchRefusals();
-watchUncaughtErrors((message) => useExplorer.getState().notify(message));
+watchUncaughtErrors((message) => useExplorer.getState().notify(message, "failed"));
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>

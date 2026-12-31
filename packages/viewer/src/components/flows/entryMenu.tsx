@@ -37,7 +37,7 @@ export function giveEntries(kind: "agent" | "skill", e: AgentDef | SkillDef, dis
   const { source } = e;
   const give = (to: AgentEngine) => {
     const say = useExplorer.getState().notify;
-    void usePlaceLibrary.getState().copyTo(kind, e.id ?? e.name, source, to).then((left) => say(copiedText(shownName(e), to, left)), (err: Error) => say(err.message));
+    void usePlaceLibrary.getState().copyTo(kind, e.id ?? e.name, source, to).then((left) => say(copiedText(shownName(e), to, left), left ? "warning" : "done"), (err: Error) => say(err.message, "failed"));
   };
   return useAssistants.getState().on.filter((x) => x !== engine).map((to) => ({ type: "item", value: `to-${to}`, label: `Add to ${ENGINE_NAME[to]}`, disabled: disabled || !!e.invalid, onSelect: () => give(to) }));
 }

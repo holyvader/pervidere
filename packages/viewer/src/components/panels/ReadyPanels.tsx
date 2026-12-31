@@ -16,7 +16,7 @@ import "./panels.css";
  * is dimmed until Jira or Linear is on, and says so.
  */
 export const NEEDS_TICKETS = "Needs Jira or Linear turned on in Settings › Plugins";
-const add = (id: string, scope: LibraryScope) => void addReady(id, scope).then((wrong) => wrong && useExplorer.getState().notify(wrong));
+const add = (id: string, scope: LibraryScope) => void addReady(id, scope).then((wrong) => wrong && useExplorer.getState().notify(wrong, "failed"));
 
 /** A card's menu: Add · Add for me │ Copy ▸ */
 export function readyMenu(r: ReadyPanel, usable = readyUsable(r)): MenuEntry[] {

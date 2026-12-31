@@ -192,8 +192,7 @@ export function PluginsSettings() {
   }, [loading, list]);
   const copy = () => {
     if (!list) return;
-    void navigator.clipboard?.writeText(list.dir);
-    useExplorer.getState().notify("Copied the plugins folder's path");
+    void navigator.clipboard?.writeText(list.dir).catch(() => useExplorer.getState().notify("Couldn't copy the plugins folder's path", "failed"));
   };
   const reload = async () => {
     await load();

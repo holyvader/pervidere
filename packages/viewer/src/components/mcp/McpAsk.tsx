@@ -32,7 +32,7 @@ export function McpAsk() {
     void useMcp
       .getState()
       .use(name, use)
-      .then((e) => e && useExplorer.getState().notify(e));
+      .then((e) => e && useExplorer.getState().notify(e, "failed"));
   const settings = () => useExplorer.getState().setSettingsOpen(true, "MCP servers");
   return (
     <Box

@@ -323,7 +323,7 @@ export function App() {
     return startFlowTriggers();
   }, []);
   // the desktop app's own updates (the web version has none)
-  useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m)), []);
+  useEffect(() => startAppUpdates((m) => useExplorer.getState().notify(m, "failed")), []);
   // What's new once per new version (Welcome opens with it), its first entry unfolded
   useEffect(() => startWhatsNew(APP_VERSION, (since) => whatsNewItems(RELEASES, RELEASE_COMMITS, since, APP_VERSION!, "changelog")[0]?.key), []);
   // Changed lines (F17): the lens's changed lines kept current
@@ -510,7 +510,6 @@ export function App() {
           <Box flex="1" minW="0" position="relative" display="flex" data-lite-mode={lite || undefined}>
           <Flex flex="1" direction="column" minW="0" style={pluginSpace ? OUT_OF_SIGHT : undefined} inert={!!pluginSpace || undefined} aria-hidden={pluginSpace ? true : undefined} onFocus={(e) => rememberMainFocus(e.target)}>
           <Box flex="1" position="relative" minW="0" minH="0" bg="canvas.bg" overflow="hidden">
-            {!pluginSpace && <Notice />}
             {loading ? (
               <Flex h="full" align="center" justify="center" data-loading-screen="">
                 <Spinner size="lg" label="Loading the project" />
@@ -600,8 +599,6 @@ export function App() {
               <ErrorBoundary area="Plugin workspace" kind="view" resetKeys={[pluginSpace?.view]} recovery={RECOVERY.panel}>
                 <PluginWorkspace />
               </ErrorBoundary>
-              {/* the window's messages stay over the workspace, as over any view */}
-              {inPlugin && <Notice />}
             </Box>
           )}
           {snapshot && !loading && testsMounted && (
@@ -610,7 +607,6 @@ export function App() {
               <ErrorBoundary area="Tests" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.tests}>
                 <TestsWorkspace />
               </ErrorBoundary>
-              {inTests && <Notice />}
             </Box>
           )}
           {snapshot && !loading && contractsMounted && (
@@ -619,7 +615,6 @@ export function App() {
               <ErrorBoundary area="Contracts" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.contracts}>
                 <ContractsWorkspace />
               </ErrorBoundary>
-              {inContracts && <Notice />}
             </Box>
           )}
           {snapshot && !loading && flowsMounted && (
@@ -628,7 +623,6 @@ export function App() {
               <ErrorBoundary area="Flows" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.loops}>
                 <FlowsWorkspace />
               </ErrorBoundary>
-              {inFlows && <Notice />}
             </Box>
           )}
           {snapshot && !loading && gitMounted && (
@@ -637,7 +631,6 @@ export function App() {
               <ErrorBoundary area="Git" kind="view" resetKeys={[snapshot.rootDir]} recovery={RECOVERY.gitlog}>
                 <GitPanel active={inGit} />
               </ErrorBoundary>
-              {inGit && <Notice />}
             </Box>
           )}
           {/* Claude's dock mode: its message box over whichever main view */}
@@ -646,6 +639,8 @@ export function App() {
               <ClaudeLite />
             </ErrorBoundary>
           )}
+          {/* the app's messages: one place for every main view, the workspaces included */}
+          <Notice />
           {/* the Tour of Pervidere, in every view and with no project too: in this column, so it never covers a sidebar */}
           <ErrorBoundary area="Tour" kind="panel" resetKeys={[snapshot]} recovery={RECOVERY.intro}>
             <IntroCard loading={loading} />

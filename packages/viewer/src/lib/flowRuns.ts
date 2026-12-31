@@ -1,6 +1,6 @@
 import { flowStarts, type FlowEventKind, INSTALL_SCRIPT, type LibraryScope, type LoopGraph, type SetupInfo } from "@pervidere/schema";
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { useExplorer, type NoticeKind } from "../store.ts";
 import { type AgentItem, ensureHistory, threadHooks, useAgent } from "./agent.ts";
 import { canRun, runGraph, runScriptIn, stopLoop, useLoop } from "./agentLoop.ts";
 import { runView, tellApart } from "./attention.ts";
@@ -194,14 +194,14 @@ export function folderBusy(root: string): boolean {
  * couldn't start (the app says why).
  */
 export async function startRun(root: string, graph: LoopGraph, scope: LibraryScope, where: FlowPlace, event?: FlowEvent): Promise<FlowRun | undefined> {
-  const notify = (text: string) => useExplorer.getState().notify(text);
-  if (useLoop.getState().running) return void notify("Another flow is running. One flow runs at a time: stop it or wait for it to end.");
-  if (event?.dirty && where === "copy" && publishesWork(graph, flowStarts(graph))) return void notify(`${shownName(graph)} didn't start. ${PUBLISHES}`);
+  const notify = (text: string, kind: NoticeKind) => useExplorer.getState().notify(text, kind);
+  if (useLoop.getState().running) return void notify("Another flow is running. One flow runs at a time: stop it or wait for it to end.", "warning");
+  if (event?.dirty && where === "copy" && publishesWork(graph, flowStarts(graph))) return void notify(`${shownName(graph)} didn't start. ${PUBLISHES}`, "warning");
   let rec: Awaited<ReturnType<typeof createFlowThread>>;
   try {
     rec = await createFlowThread(root, graph.name, where === "copy", event?.dirty);
   } catch (e) {
-    return void notify(`${shownName(graph)} didn't start: ${(e as Error).message}`);
+    return void notify(`${shownName(graph)} didn't start: ${(e as Error).message}`, "failed");
   }
   const run: FlowRun = { id: rec.id, flow: graph.name, ...(graph.title ? { title: graph.title } : {}), scope, why: event?.title ?? "You ran it", plan: planOf(graph), ...(event ? {} : { byHand: true as const }), at: Date.now(), state: "running", where, ...(rec.branch ? { branch: rec.branch } : {}) };
   putRuns(root, (runs) => [run, ...runs]);
@@ -259,7 +259,7 @@ export async function runNow(root: string, graph: LoopGraph, scope: LibraryScope
   const where = useFlowRuns.getState().place[flowId(root, scope, graph.name)];
   useLoopEditor.getState().close();
   if (!where) return askPlace({ root, graph, scope });
-  if (where === "project" && folderBusy(root)) return useExplorer.getState().notify(`${shownName(graph)} works in the project folder, and an assistant is working there now: run it when it's done.`);
+  if (where === "project" && folderBusy(root)) return useExplorer.getState().notify(`${shownName(graph)} works in the project folder, and an assistant is working there now: run it when it's done.`, "warning");
   await startRun(root, graph, scope, where);
 }
 

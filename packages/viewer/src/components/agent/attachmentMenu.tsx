@@ -55,9 +55,8 @@ export async function copyImage(f: AgentFile) {
       png = await new Promise<Blob>((ok, fail) => c.toBlob((b) => (b ? ok(b) : fail(new Error("no image"))), "image/png"));
     }
     await navigator.clipboard.write([new ClipboardItem({ "image/png": png })]);
-    useExplorer.getState().notify("Copied the image");
   } catch {
-    useExplorer.getState().notify("Couldn't copy the image");
+    useExplorer.getState().notify("Couldn't copy the image", "failed");
   }
 }
 

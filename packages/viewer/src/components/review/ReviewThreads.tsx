@@ -65,7 +65,7 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
               ...(t.path ? [{ type: "item" as const, value: "copy-where", label: "Copy path:line", onSelect: () => copyText(`${t.path}${t.line ? `:${t.line}` : ""}`, "path and line") }] : []),
               ...(link ? [{ type: "item" as const, value: "copy-link", label: "Copy link", onSelect: () => copyText(link, "the link") }] : []),
             ],
-            link ? [{ type: "item", value: "open-host", label: `Open on ${hostName(link)}`, onSelect: () => void openRequestPage(link).catch((er: Error) => useExplorer.getState().notify(er.message)) }] : [],
+            link ? [{ type: "item", value: "open-host", label: `Open on ${hostName(link)}`, onSelect: () => void openRequestPage(link).catch((er: Error) => useExplorer.getState().notify(er.message, "failed")) }] : [],
           ),
         );
       }}
@@ -143,7 +143,7 @@ export function ReviewThreadView({ thread: t, where, actions, flash }: { thread:
           <button
             type="button"
             className="pv-thread__link"
-            onClick={() => void openRequestPage(link).catch((e: Error) => useExplorer.getState().notify(e.message))}
+            onClick={() => void openRequestPage(link).catch((e: Error) => useExplorer.getState().notify(e.message, "failed"))}
           >
             Open on {hostName(link)} ↗
           </button>

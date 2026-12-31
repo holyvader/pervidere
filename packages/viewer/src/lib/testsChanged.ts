@@ -12,6 +12,6 @@ export function runChangedTests(mode: TestRunMode = "run", files?: readonly stri
     const src = covDiffSource();
     return "disabled" in src ? [] : src.files.map((f) => f.path);
   })();
-  if (!list.length) return void useExplorer.getState().notify("No changes to run tests for");
+  if (!list.length) return void useExplorer.getState().notify("No changes to run tests for", "info");
   return runChangedFiles(list, mode);
 }

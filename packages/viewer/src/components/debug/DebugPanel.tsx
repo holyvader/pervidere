@@ -471,7 +471,7 @@ function consoleLinkAt(target: EventTarget): { file: string; line: number; col?:
 function openConsoleLink(at: { file: string; line: number; col?: number }) {
   const root = useExplorer.getState().snapshot?.rootDir;
   const rel = scriptLinkFile(at.file, root, root);
-  if (!rel) return useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`);
+  if (!rel) return useExplorer.getState().notify(`${at.file} is outside the project: the Code view opens the project's own files`, "warning");
   showCode();
   openCode({ file: rel, line: at.line, ...(at.col ? { col: at.col } : {}) });
 }

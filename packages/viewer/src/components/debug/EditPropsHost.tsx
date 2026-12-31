@@ -44,14 +44,14 @@ export function EditPropsHost() {
     const name = snapshot?.nodes[req.id]?.name ?? "It";
     if (typeof why === "string") {
       usePreviewDebug.setState({ editFor: undefined });
-      useExplorer.getState().notify(`${name}: ${why}`);
+      useExplorer.getState().notify(`${name}: ${why}`, "warning");
       return;
     }
     if (why === true) return;
     const t = setTimeout(() => {
       if (usePreviewDebug.getState().editFor !== req) return;
       usePreviewDebug.setState({ editFor: undefined });
-      useExplorer.getState().notify(`${name} isn't on the page in the Live preview: open the page that shows it, then Edit props again`);
+      useExplorer.getState().notify(`${name} isn't on the page in the Live preview: open the page that shows it, then Edit props again`, "warning");
     }, Math.max(0, req.at + WAIT_MS - Date.now()));
     return () => clearTimeout(t);
   }, [req, why, snapshot]);

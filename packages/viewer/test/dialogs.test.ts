@@ -59,7 +59,7 @@ describe("LOOK-R46 a dialog's size", () => {
 test("LOOK-R45 what a dialog shows scrolls inside it, so its buttons are always in view", () => {
   expect(modal).toContain('scrollBehavior="inside"');
   expect(modal).toMatch(/<Dialog\.Footer flexShrink=\{0\}/);
-  expect(modal.match(/export function ModalActions[\s\S]*/)![0]).toContain('position="sticky" bottom="0"');
+  expect(modal.match(/export function ModalActions[\s\S]*/)![0]).toContain('position="sticky" bottom="-6"');
   // the theme editor's bar is beside what scrolls, not in it
   const editor = files.find((x) => x.f.endsWith("settings/ThemeSettings.tsx"))!.text.match(/export function ThemeEditor[\s\S]*?\n}\n/)![0];
   expect(editor).toMatch(/\n {6}<\/Box>\n {6}<Flex data-dialog-actions=""/);

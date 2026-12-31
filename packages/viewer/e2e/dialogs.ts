@@ -143,6 +143,29 @@ async function run(mode: "dark" | "light") {
   await dialog.getByRole("button", { name: "Editor", exact: true }).click();
   await dialog.locator('[data-setting="keymap"]').waitFor();
   check(!(await ask.isVisible()), `IDE-207 ${mode}: with nothing changed, nothing is asked`);
+  await page.keyboard.press("Escape");
+  await dialog.waitFor({ state: "hidden" });
+
+  // a form inside a dialog's body, in a small window
+  await page.setViewportSize({ width: 1100, height: 520 });
+  await page.keyboard.press("Control+Shift+P");
+  await page.keyboard.type("backends");
+  await page.locator(".pv-quickopen").getByText("Backends in Other Repositories").first().click();
+  const backends = page.getByRole("dialog").last();
+  await backends.getByRole("button", { name: /Add/ }).first().click();
+  const bar = backends.locator("[data-dialog-actions]");
+  const body = backends.locator(".chakra-dialog__body");
+  const flush = async () => {
+    await settle();
+    const [d, b] = [(await backends.boundingBox())!, (await bar.boundingBox())!];
+    return Math.abs(d.y + d.height - b.y - b.height) <= 2;
+  };
+  await backends.getByText("contracts-app").waitFor(); // the folder's list is read
+  const scrolls = await body.evaluate((e) => e.scrollHeight > e.clientHeight + 20);
+  const start = await flush();
+  await shot("form");
+  await body.evaluate((e) => e.scrollTo(0, e.scrollHeight));
+  check(scrolls && start && (await flush()), `LOOK-R45 ${mode}: a form's buttons stand at the dialog's bottom edge, scrolled or not`);
   await page.close();
 }
 

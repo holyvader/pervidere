@@ -114,7 +114,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
  */
 export function ModalActions({ children }: { children: ReactNode }) {
   return (
-    <Flex data-dialog-actions="" position="sticky" bottom="0" zIndex="1" mx="-6" mb="-6" mt="4" px="6" py="3" gap="2" align="center" justify="flex-end" flexShrink={0} bg="bg.panel" borderTopWidth="1px" borderColor="border.muted">
+    <Flex data-dialog-actions="" position="sticky" bottom="-6" zIndex="1" mx="-6" mb="-6" mt="4" px="6" py="3" gap="2" align="center" justify="flex-end" flexShrink={0} bg="bg.panel" borderTopWidth="1px" borderColor="border.muted">
       {children}
     </Flex>
   );

@@ -1,6 +1,6 @@
 /*
  * Before Settings closes or shows another section, what is open in it may ask first (the theme editor's
- * unsaved changes, IDE-207). Apart from lib/themeDraft.ts, so the store needs nothing of the design system.
+ * unsaved changes, IDE-208). Apart from lib/themeDraft.ts, so the store needs nothing of the design system.
  */
 type Guard = (go: () => void) => void;
 let guard: Guard | undefined;

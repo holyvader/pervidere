@@ -196,7 +196,7 @@ function ClaudeBox({ comparison, snapshot, threads, menuHost }: { comparison: Co
   ];
   const importSuggestions = async () => {
     setNote(undefined);
-    const known = new Set([...(snapshot.diff?.files ?? []).map((f) => f.path), ...Object.values(snapshot.nodes).map((n) => n.filePath)]);
+    const known = new Set([...[...(snapshot.diff?.files ?? []), ...(snapshot.diff?.outside ?? [])].map((f) => f.path), ...Object.values(snapshot.nodes).map((n) => n.filePath)]);
     const list = (await suggestionsFor(comparison)).filter((c) => known.has(c.file));
     for (const c of list) addDraft(c, true);
     setNote({ text: list.length ? `${list.length} ${list.length === 1 ? "suggestion" : "suggestions"} added as pending comments: edit, then Submit review.` : `No suggestions from ${ai} yet (a Review MR run, or an answer with a review-comments block).` });

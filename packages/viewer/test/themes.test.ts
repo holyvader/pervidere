@@ -300,7 +300,7 @@ describe("the chosen theme", () => {
     expect(store.get("pervidere.customThemes")).toBe(stored);
   });
 
-  test("IDE-207 an edit shows at once, is stored by Save alone, and Don't save puts the theme back", () => {
+  test("IDE-208 an edit shows at once, is stored by Save alone, and Don't save puts the theme back", () => {
     themes.applyStoredAppTheme();
     const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "midnight")!, "Mine");
     themes.saveCustomTheme(t);
@@ -320,7 +320,7 @@ describe("the chosen theme", () => {
     expect(JSON.parse(store.get("pervidere.themeBoot")!)).toEqual({ mode: "dark", bg: t.colors.sidebar });
   });
 
-  test("IDE-207 leaving with changes asks and goes on after the answer; without any it goes at once", () => {
+  test("IDE-208 leaving with changes asks and goes on after the answer; without any it goes at once", () => {
     themes.applyStoredAppTheme();
     const t = themes.duplicateTheme(themes.BUILT_IN_THEMES.find((x) => x.id === "snow")!, "Mine");
     themes.saveCustomTheme(t);

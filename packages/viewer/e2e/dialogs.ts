@@ -1,7 +1,7 @@
 /**
  * Dialogs in the browser: Settings is dragged wider and taller, keeps its size and gets it back
- * (LOOK-R46); the theme editor's buttons stay in view whatever is scrolled and however small it is
- * (LOOK-R45), and leaving it with changes asks (IDE-207).
+ * (LOOK-R48); the theme editor's buttons stay in view whatever is scrolled and however small it is
+ * (LOOK-R47), and leaving it with changes asks (IDE-208).
  *
  *   bun packages/viewer/e2e/dialogs.ts        SHOTS=<folder> keeps pictures
  */
@@ -48,32 +48,32 @@ async function run(mode: "dark" | "light") {
   const was = await size();
   await drag("right", 120, 0);
   let now = await size();
-  check(near(now.w, was.w + 240) && now.h === was.h && near(now.x, was.x - 120), `LOOK-R46 ${mode}: the right edge follows the pointer, the dialog stays in the middle (${was.w} → ${now.w})`);
+  check(near(now.w, was.w + 240) && now.h === was.h && near(now.x, was.x - 120), `LOOK-R48 ${mode}: the right edge follows the pointer, the dialog stays in the middle (${was.w} → ${now.w})`);
   await drag("bottom", 0, 80);
   now = await size();
-  check(near(now.h, was.h + 80), `LOOK-R46 ${mode}: the bottom edge changes the height (${was.h} → ${now.h})`);
+  check(near(now.h, was.h + 80), `LOOK-R48 ${mode}: the bottom edge changes the height (${was.h} → ${now.h})`);
   await drag("bottom", 0, 900);
   now = await size();
-  check(now.h <= 860 - 80, `LOOK-R46 ${mode}: never past the window (${now.h})`);
+  check(now.h <= 860 - 80, `LOOK-R48 ${mode}: never past the window (${now.h})`);
   await drag("bottom-left", 60, -200);
   const kept = await size();
-  check(near(kept.w, was.w + 120) && near(kept.h, now.h - 200), `LOOK-R46 ${mode}: a corner changes both (${kept.w} × ${kept.h})`);
+  check(near(kept.w, was.w + 120) && near(kept.h, now.h - 200), `LOOK-R48 ${mode}: a corner changes both (${kept.w} × ${kept.h})`);
   await page.reload();
   await ready();
   await page.keyboard.press("Control+,");
   now = await size();
-  check(now.w === kept.w && now.h === kept.h, `LOOK-R46 ${mode}: kept after a reload (${now.w} × ${now.h})`);
+  check(now.w === kept.w && now.h === kept.h, `LOOK-R48 ${mode}: kept after a reload (${now.w} × ${now.h})`);
   const right = dialog.getByRole("separator", { name: /^Dialog width/ });
   await right.press("ArrowLeft");
   now = await size();
-  check(near(now.w, kept.w - 24), `LOOK-R46 ${mode}: the arrow keys change it (${now.w})`);
+  check(near(now.w, kept.w - 24), `LOOK-R48 ${mode}: the arrow keys change it (${now.w})`);
   await right.press("Shift+F10");
   await page.getByRole("menuitem", { name: /^Reset the height/ }).click();
   now = await size();
-  check(now.h === was.h, `LOOK-R46 ${mode}: its menu resets the height (${now.h})`);
+  check(now.h === was.h, `LOOK-R48 ${mode}: its menu resets the height (${now.h})`);
   await right.dblclick();
   now = await size();
-  check(now.w === was.w, `LOOK-R46 ${mode}: a double-click resets the width (${now.w})`);
+  check(now.w === was.w, `LOOK-R48 ${mode}: a double-click resets the width (${now.w})`);
 
   // the theme editor
   await dialog.getByRole("button", { name: /^New theme/ }).click();
@@ -92,9 +92,9 @@ async function run(mode: "dark" | "light") {
   await scroll.evaluate((e) => e.scrollTo(0, e.scrollHeight));
   const end = await inView();
   await scroll.evaluate((e) => e.scrollTo(0, 0));
-  check(top && end, `LOOK-R45 ${mode}: the editor's buttons are in view at the top and at the end of its settings`);
+  check(top && end, `LOOK-R47 ${mode}: the editor's buttons are in view at the top and at the end of its settings`);
   await drag("bottom-right", -120, -300);
-  check(await inView(), `LOOK-R45 ${mode}: and in a small dialog`);
+  check(await inView(), `LOOK-R47 ${mode}: and in a small dialog`);
   await shot("small");
   await dialog.locator('.pv-dialog-edge[data-edge="bottom-right"]').dblclick({ position: { x: 24, y: 24 } });
 
@@ -105,44 +105,44 @@ async function run(mode: "dark" | "light") {
   const shown = () => page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--chakra-colors-fg").trim());
   const wasShown = await shown();
   await change("#ff8800");
-  check((await shown()) !== wasShown && (await stored()) === first && (await dialog.getByText("Not saved").isVisible()), `IDE-207 ${mode}: a change shows at once and isn't stored`);
+  check((await shown()) !== wasShown && (await stored()) === first && (await dialog.getByText("Not saved").isVisible()), `IDE-208 ${mode}: a change shows at once and isn't stored`);
   await shot("bar");
   await dialog.getByRole("button", { name: "Editor", exact: true }).click();
   await ask.waitFor();
   await settle();
   await shot("ask");
   await ask.getByText(/haven’t saved/).click({ button: "right" });
-  check((await page.getByRole("menuitem").allInnerTexts()).join() === "Save,Keep editing,Don’t save", `IDE-207 ${mode}: the question has a right-click menu`);
+  check((await page.getByRole("menuitem").allInnerTexts()).join() === "Save,Keep editing,Don’t save", `IDE-208 ${mode}: the question has a right-click menu`);
   await page.getByRole("menuitem", { name: "Keep editing" }).click();
   await ask.waitFor({ state: "hidden" });
-  check((await text.inputValue()) === "#ff8800", `IDE-207 ${mode}: another section asks; Keep editing stays`);
+  check((await text.inputValue()) === "#ff8800", `IDE-208 ${mode}: another section asks; Keep editing stays`);
   await page.keyboard.press("Escape");
   await ask.waitFor();
-  check(await page.locator("[data-theme-scroll]").isVisible(), `IDE-207 ${mode}: closing Settings asks`);
+  check(await page.locator("[data-theme-scroll]").isVisible(), `IDE-208 ${mode}: closing Settings asks`);
   await page.keyboard.press("Escape");
   await ask.waitFor({ state: "hidden" });
-  check(await save.isVisible(), `IDE-207 ${mode}: Escape on the question keeps editing`);
+  check(await save.isVisible(), `IDE-208 ${mode}: Escape on the question keeps editing`);
   await settle();
   await dialog.getByRole("textbox", { name: "Find a setting" }).fill("density");
   await ask.getByRole("button", { name: "Don’t save" }).click();
   await dialog.locator('[data-setting="density"]').waitFor();
-  check((await shown()) === wasShown && (await stored()) === first, `IDE-207 ${mode}: a search asks; Don’t save puts the colours back and goes on to the search`);
+  check((await shown()) === wasShown && (await stored()) === first, `IDE-208 ${mode}: a search asks; Don’t save puts the colours back and goes on to the search`);
   await dialog.getByRole("button", { name: /^Appearance/ }).click();
   await dialog.getByRole("button", { name: /^Edit / }).last().click();
   await change("#ff8800");
   await dialog.getByRole("button", { name: "Close" }).click();
   await ask.getByRole("button", { name: "Save", exact: true }).click();
   await dialog.waitFor({ state: "hidden" });
-  check((await stored()) === "#ff8800", `IDE-207 ${mode}: Save stores them and closes Settings`);
+  check((await stored()) === "#ff8800", `IDE-208 ${mode}: Save stores them and closes Settings`);
   await page.keyboard.press("Control+,");
   await dialog.getByRole("button", { name: /^Edit / }).last().click();
   await change("#00aa88");
   await dialog.getByRole("button", { name: "Cancel", exact: true }).click();
-  check((await stored()) === "#ff8800" && !(await ask.isVisible()), `IDE-207 ${mode}: Cancel drops them without a question`);
+  check((await stored()) === "#ff8800" && !(await ask.isVisible()), `IDE-208 ${mode}: Cancel drops them without a question`);
   await dialog.getByRole("button", { name: /^Edit / }).last().click();
   await dialog.getByRole("button", { name: "Editor", exact: true }).click();
   await dialog.locator('[data-setting="keymap"]').waitFor();
-  check(!(await ask.isVisible()), `IDE-207 ${mode}: with nothing changed, nothing is asked`);
+  check(!(await ask.isVisible()), `IDE-208 ${mode}: with nothing changed, nothing is asked`);
   await page.keyboard.press("Escape");
   await dialog.waitFor({ state: "hidden" });
 
@@ -165,7 +165,7 @@ async function run(mode: "dark" | "light") {
   const start = await flush();
   await shot("form");
   await body.evaluate((e) => e.scrollTo(0, e.scrollHeight));
-  check(scrolls && start && (await flush()), `LOOK-R45 ${mode}: a form's buttons stand at the dialog's bottom edge, scrolled or not`);
+  check(scrolls && start && (await flush()), `LOOK-R47 ${mode}: a form's buttons stand at the dialog's bottom edge, scrolled or not`);
   await page.close();
 }
 

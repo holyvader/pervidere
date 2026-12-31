@@ -3,6 +3,7 @@ import { join, relative, sep } from "node:path";
 import type { Snapshot, SnapshotDiff } from "@pervidere/schema";
 import { diffSnapshots } from "./diff.ts";
 import { changedFiles, commitInfo, exportCommit, fetchBranch, fetchRequest, forkPoint, GitError, isBranchName, readOnlyGit, repoOf, resolveRef, splitFrom } from "./git.ts";
+import { fromRepo, isOutside } from "./repoPath.ts";
 import { addTypes, type ScanOptions, scanStructure } from "./scan.ts";
 
 export interface DiffScanOptions extends ScanOptions {
@@ -92,12 +93,10 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
   const base = await scanStructure(at(baseTree), { ...scanOpts, analysisRoot: baseTree, types: false, onCount: undefined });
   const head = await scanStructure(at(headTree), { ...scanOpts, analysisRoot: opts.worktree ? opts.analysisRoot : headTree, types: false });
 
-  // changed files under the scanned folder, relative to it
-  const prefix = sub ? `${sub}/` : "";
-  const inside = (p: string) => !prefix || p.startsWith(prefix);
-  const files = changes
-    .filter((f) => inside(f.path) || (f.from && inside(f.from)))
-    .map(({ untracked: _u, ...f }) => ({ ...f, path: f.path.slice(prefix.length), from: f.from?.slice(prefix.length) }));
+  // changed files as the scanned folder names them; the rest of the repository's apart (GIT-8)
+  const listed = changes.map(({ untracked: _u, ...f }) => ({ ...f, path: fromRepo(sub, f.path), ...(f.from ? { from: fromRepo(sub, f.from) } : {}) }));
+  const files = listed.filter((f) => !isOutside(f.path));
+  const outside = listed.filter((f) => isOutside(f.path));
 
   const sides = {
     base: { ref: baseRef, sha: baseTip, subject: baseInfo.subject },
@@ -115,7 +114,7 @@ async function diffSnapshot(input: string, opts: DiffScanOptions): Promise<Snaps
 
   // paths stay the exported copy's (what the head has), even when the head is the checked-out
   // commit: a comparison never reads (or opens) the checkout's files, uncommitted edits and all
-  const finish = (s: Snapshot, d: SnapshotDiff): Snapshot => ({ ...s, rootDir: dir, diff: d });
+  const finish = (s: Snapshot, d: SnapshotDiff): Snapshot => ({ ...s, rootDir: dir, diff: outside.length ? { ...d, outside } : d });
   const structure = finish(head.snapshot, diff);
   onStructure?.(structure);
   if (opts.types === false) return structure;

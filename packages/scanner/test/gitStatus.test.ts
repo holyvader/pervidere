@@ -51,6 +51,18 @@ describe("Changes view: git status", () => {
     expect(s.compared?.ref).toBe("HEAD");
     expect(s.files.map((f) => `${f.status} ${f.path}`)).toEqual(["modified src/App.tsx", "untracked src/New.tsx", "deleted src/Old.tsx", "modified src/Space.tsx"]);
     expect(s.files[0]).toMatchObject({ additions: 2, deletions: 1 });
+  });
+
+  test("GIT-8 what changed elsewhere in the repository comes apart; the repository opened itself has it among its own", async () => {
+    const s = await gitStatus(web);
+    expect(s.outside).toEqual([{ path: "../api/server.ts", status: "modified", additions: 1, deletions: 1 }]);
+    const whole = await gitStatus(repo);
+    expect(whole.outside).toBeUndefined();
+    expect(whole.files.map((f) => f.path)).toContain("api/server.ts");
+  });
+
+  test("the branch is the repository's", async () => {
+    const s = await gitStatus(web);
     expect(s.repo?.branch).toBe("feat/x");
   });
 

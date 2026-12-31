@@ -1,6 +1,6 @@
 import { hasControlChar } from "@pervidere/schema/plugins";
 import { realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve, sep } from "node:path";
+import { isAbsolute, posix, relative, resolve, sep } from "node:path";
 
 /* A project's file as its repository names it. */
 
@@ -21,3 +21,9 @@ export function repoPath(projectDir: string, repoRoot: string, file: string): st
   if (rel.startsWith("..") || isAbsolute(rel)) return undefined;
   return rel.split(sep).join("/") || ".";
 }
+
+/** The other way: a repo-relative path as the project in the folder `sub` ("" for the root) names it, `../…` when it's elsewhere in the repository. */
+export const fromRepo = (sub: string, path: string): string => (sub ? posix.relative(sub, path) : path);
+
+/** Elsewhere in the repository than the project's folder (a path as `fromRepo` gives it). */
+export const isOutside = (path: string): boolean => path.startsWith("../");

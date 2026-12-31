@@ -29,8 +29,8 @@ import { compareElementMenu, type CompareFilter, type CompareMenuContext, compar
 import { CompareFileList, CompareHeader } from "./CompareRunsParts.tsx";
 import { CoverageCompare } from "./CoverageCompare.tsx";
 import type { CoverageSummary } from "@pervidere/schema/coverage";
-import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, takeOff, withoutWhitespace, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
-import { type ChangedElement, type ChangedLines, changedDeclarations, type ElementChange, fileNodeOf, loadFileLines, type RemovedDeclaration } from "../../lib/changedElements.ts";
+import { type ChangesHistory, type ChangesPlace, type ChangesScope, type ChangesViewKind, filesByFolder, isProjectElement, goBackIn, goForwardIn, pickOrder, pushPlace, sameScope, stepPick, wasRenderedIn, wasUsedIn, groupSharedLayouts, hangGone, takeOff, everyFile, isOutside, withoutWhitespace, oldSpot, type OldSpot, placeByOld } from "../../lib/allChanges.ts";
+import { type ChangedElement, type ChangedLines, changedDeclarations, eachAtMost, type ElementChange, fileNodeOf, loadFileLines, READS_AT_ONCE, type RemovedDeclaration } from "../../lib/changedElements.ts";
 import { formatCondition } from "../../lib/conditions.ts";
 import { displayName } from "../../lib/displayName.ts";
 import { KIND_META } from "../../lib/kinds.tsx";
@@ -160,7 +160,7 @@ function worktreeSource(snapshot: Snapshot, index: GraphIndex, status: GitStatus
 function comparisonSource(snapshot: Snapshot, index: GraphIndex): ChangesSource | undefined {
   const d = snapshot.diff;
   if (!d) return undefined;
-  const files: GitStatusFile[] = d.files.map((f) => ({ path: f.path, status: f.status, ...(f.from ? { from: f.from } : {}), additions: f.additions, deletions: f.deletions }));
+  const files: GitStatusFile[] = everyFile(d.files, d.outside).map((f) => ({ path: f.path, status: f.status, ...(f.from ? { from: f.from } : {}), additions: f.additions, deletions: f.deletions }));
   return { snapshot, index, base: d.compared, head: d.head.worktree ? "worktree" : d.head.sha, files, key: `${snapshot.rootDir}|${d.compared}|${d.head.sha}|${files.length}`, diff: d };
 }
 
@@ -172,15 +172,13 @@ function useAllChanges(src: ChangesSource, hideWhitespace: boolean, keep: Readon
   const [loaded, setLoaded] = useState<{ key: string; lines: Map<string, ChangedLines> }>();
   useEffect(() => {
     let live = true;
-    void Promise.all(
-      every.map(async (f) => {
-        try {
-          return [f.path, await loadFileLines(snapshot.rootDir, sha, f, head)] as const;
-        } catch {
-          return [f.path, { added: new Set<number>(), touched: new Set<number>() } as ChangedLines] as const;
-        }
-      }),
-    ).then((entries) => live && setLoaded({ key, lines: new Map(entries) }));
+    const read = new Map<string, ChangedLines>();
+    // a few at a time: a repository's changes can be many, and the browser has six connections
+    void eachAtMost(every, READS_AT_ONCE, async (f) => {
+      if (!live) return;
+      const lines = await loadFileLines(snapshot.rootDir, sha, f, head).catch((): ChangedLines => ({ added: new Set(), touched: new Set() }));
+      read.set(f.path, lines);
+    }).then(() => live && setLoaded({ key, lines: new Map(every.flatMap((f) => (read.has(f.path) ? [[f.path, read.get(f.path)!] as const] : []))) }));
     return () => {
       live = false;
     };
@@ -250,7 +248,7 @@ export function ChangesModal() {
   const snapshot = useExplorer((s) => s.snapshot);
   const index = useExplorer((s) => s.index);
   const status = useGitStatusSnapshot();
-  const statusFiles = status?.files;
+  const statusFiles = useMemo(() => status && everyFile(status.files, status.outside), [status]);
   const wt = useMemo(() => (snapshot && index ? worktreeSource(snapshot, index, status, statusFiles ?? []) : undefined), [snapshot, index, status, statusFiles]);
   const cmpSnap = comparison?.snapshot;
   const cmpIndex = comparison?.index;
@@ -334,7 +332,8 @@ function compareDescription(c: Comparison): string {
   if (!d) return `Reading ${c.label}…`;
   const by = d.head.request?.author ? `by ${d.head.request.author} · ` : "";
   const base = d.base.ref.replace(/^origin\//, "");
-  return `${by}into ${base} · ${d.against === "merge-base" ? "since it branched off" : "against the base's tip"} · ${d.files.length} ${d.files.length === 1 ? "file" : "files"} · read only`;
+  const n = everyFile(d.files, d.outside).length;
+  return `${by}into ${base} · ${d.against === "merge-base" ? "since it branched off" : "against the base's tip"} · ${n} ${n === 1 ? "file" : "files"} · read only`;
 }
 
 /** A comparison's buttons in the window's header: read it again, run it, open it on its host. */
@@ -456,7 +455,7 @@ function AllChanges({ src, comparison }: { src: ChangesSource; comparison?: Comp
   const covOn = covWanted && !covReason;
   const cov = useChangesCoverage(snapshot, lines, covOn);
   const busy = useTests((s) => s.run?.status === "running" || !!s.starting);
-  const runChangedNow = () => void runChangedFiles(files.filter((f) => f.status !== "deleted").map((f) => f.path));
+  const runChangedNow = () => void runChangedFiles(files.filter((f) => f.status !== "deleted" && !isOutside(f.path)).map((f) => f.path));
   const [flash, setFlash] = useState<string>();
   const review = useMemo<CodeReview | undefined>(
     () =>
@@ -909,7 +908,7 @@ function ChangedFilesTree({
       </button>
       {folders.map(([dir, of]) => (
         <div key={dir} role="group" aria-label={dir || "project root"}>
-          <FolderRow dir={dir} open={!closed.has(`dir:${dir}`)} onFlip={() => flip(`dir:${dir}`)} />
+          <FolderRow dir={dir} rootDir={snapshot.rootDir} open={!closed.has(`dir:${dir}`)} onFlip={() => flip(`dir:${dir}`)} />
           {!closed.has(`dir:${dir}`) && of.map((f) => {
             const els = (inside && byFile?.get(f.path)) || [];
             const gone = (inside && removed?.get(f.path)) || [];

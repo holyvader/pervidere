@@ -12,10 +12,10 @@ const src = join(import.meta.dir, "../src");
 const files = await Promise.all([...new Bun.Glob("**/*.tsx").scanSync(src)].map(async (f) => ({ f, text: await Bun.file(join(src, f)).text() })));
 const modal = await Bun.file(join(import.meta.dir, "../../design-system/src/components/Modal.tsx")).text();
 
-describe("LOOK-R46 a dialog's size", () => {
+describe("LOOK-R48 a dialog's size", () => {
   const from = { w: 900, h: 600 };
   const max = { w: 1400, h: 780 };
-  test("LOOK-R46 an edge stays under the pointer, a corner changes both, and it ends at the window", () => {
+  test("LOOK-R48 an edge stays under the pointer, a corner changes both, and it ends at the window", () => {
     expect(resizeDialog({}, from, "right", 50, 99, max)).toEqual({ w: 1000 });
     expect(resizeDialog({ h: 500 }, from, "left", -50, 0, max)).toEqual({ w: 1000, h: 500 });
     expect(resizeDialog({ w: 800 }, from, "bottom", 50, 40, max)).toEqual({ w: 800, h: 640 });
@@ -23,7 +23,7 @@ describe("LOOK-R46 a dialog's size", () => {
     expect(resizeDialog({}, from, "bottom-right", 5000, 5000, max)).toEqual(max);
     expect(resizeDialog({}, from, "bottom-right", -5000, -5000, max)).toEqual({ w: 420, h: 240 });
   });
-  test("LOOK-R46 it is kept for each dialog, and forgotten once reset", () => {
+  test("LOOK-R48 it is kept for each dialog, and forgotten once reset", () => {
     storeDialogSize("settings", { w: 1000 });
     storeDialogSize("clone", { w: 700, h: 500 });
     expect(readDialogSize("settings")).toEqual({ w: 1000, h: undefined });
@@ -34,7 +34,7 @@ describe("LOOK-R46 a dialog's size", () => {
     store.set("pervidere.dialogSizes", "junk");
     expect(readDialogSize("settings")).toEqual({ w: undefined, h: undefined });
   });
-  test("LOOK-R46 an edge's menu resets the one or the other", () => {
+  test("LOOK-R48 an edge's menu resets the one or the other", () => {
     let set: object | undefined;
     const menu = dialogSizeMenu({ w: 1000, h: 500 }, (s) => (set = s));
     expect(menu.map((m) => [m.label, m.disabled])).toEqual([["Reset the width", false], ["Reset the height", false]]);
@@ -42,7 +42,7 @@ describe("LOOK-R46 a dialog's size", () => {
     expect(set).toEqual({ h: 500 });
     expect(dialogSizeMenu({}, () => {}).every((m) => m.disabled)).toBe(true);
   });
-  test("LOOK-R46 every dialog but a small question can be resized, each under its own name", () => {
+  test("LOOK-R48 every dialog but a small question can be resized, each under its own name", () => {
     const names: string[] = [];
     const without: string[] = [];
     for (const { f, text } of files)
@@ -56,7 +56,7 @@ describe("LOOK-R46 a dialog's size", () => {
   });
 });
 
-test("LOOK-R45 what a dialog shows scrolls inside it, so its buttons are always in view", () => {
+test("LOOK-R47 what a dialog shows scrolls inside it, so its buttons are always in view", () => {
   expect(modal).toContain('scrollBehavior="inside"');
   expect(modal).toMatch(/<Dialog\.Footer flexShrink=\{0\}/);
   expect(modal.match(/export function ModalActions[\s\S]*/)![0]).toContain('position="sticky" bottom="-6"');

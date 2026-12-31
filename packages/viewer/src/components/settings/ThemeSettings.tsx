@@ -736,7 +736,7 @@ export function ThemeEditor({ id, onDone, onEdit }: { id: string; onDone: (messa
   );
 }
 
-/** Leaving the editor with changes that aren't saved: another section, a search, closing Settings (IDE-207). */
+/** Leaving the editor with changes that aren't saved: another section, a search, closing Settings (IDE-208). */
 function LeaveQuestion({ label }: { label: string }) {
   const stay = useRef<HTMLButtonElement>(null);
   return (

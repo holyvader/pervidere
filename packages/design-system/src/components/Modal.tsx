@@ -32,12 +32,12 @@ export interface ModalProps {
   stays?: boolean;
   /**
    * Its edges can be dragged, and its width and height are kept under this name. Every dialog has one
-   * but a small question (LOOK-R46).
+   * but a small question (LOOK-R48).
    */
   resizeId?: string;
 }
 
-/** The one dialog frame: title, what it is about beside it, its tools and Close at the end, a line under them (LOOK-R36). What it shows scrolls between them and the buttons, always in view (LOOK-R45). */
+/** The one dialog frame: title, what it is about beside it, its tools and Close at the end, a line under them (LOOK-R36). What it shows scrolls between them and the buttons, always in view (LOOK-R47). */
 export function Modal({ open, onOpenChange, title, description, children, footer, size = "lg", initialFocusEl, finalFocusEl, flush, height, headerActions, onContextMenu, stays, resizeId }: ModalProps) {
   const content = useRef<HTMLDivElement>(null);
   const [own, setOwn] = useDialogSize(resizeId);
@@ -110,7 +110,7 @@ export function Modal({ open, onOpenChange, title, description, children, footer
 
 /**
  * The buttons of a form inside a dialog's body (one that comes and goes, so it can't be the dialog's
- * `footer`): the body's last thing, held at its bottom edge while the rest scrolls (LOOK-R45).
+ * `footer`): the body's last thing, held at its bottom edge while the rest scrolls (LOOK-R47).
  */
 export function ModalActions({ children }: { children: ReactNode }) {
   return (

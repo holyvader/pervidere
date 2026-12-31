@@ -3,7 +3,7 @@ import { IconAgent, IconBack, IconCode, IconCodeDiff, IconComment, IconCopy, Ico
 import type { Snapshot } from "@pervidere/schema";
 import type { ReactNode } from "react";
 import { CALLERS } from "../../graph/callTree.ts";
-import type { ChangesScope, ChangesViewKind } from "../../lib/allChanges.ts";
+import { absolutePath, isOutside, type ChangesScope, type ChangesViewKind } from "../../lib/allChanges.ts";
 import { openCode } from "../../lib/codeEditor.ts";
 import { closeCompareDialog } from "../../lib/compareDialog.ts";
 import { displayName } from "../../lib/displayName.ts";
@@ -61,7 +61,7 @@ export interface ChangesMenuContext {
 
 const baseName = (p: string) => p.slice(p.lastIndexOf("/") + 1);
 
-/** A file in the main window's Code view (the window closes). */
+/** A file in the main window's Code view (the window closes). Not for one elsewhere in the repository: Code opens the project's own. */
 export function openInMainCode(file: string, line = 1) {
   closeCompareDialog();
   showCode();
@@ -69,7 +69,7 @@ export function openInMainCode(file: string, line = 1) {
 }
 
 function pathCopy(snapshot: Snapshot, path: string, line?: number): MenuEntry {
-  const abs = `${snapshot.rootDir.replace(/\/$/, "")}/${path}`;
+  const abs = absolutePath(snapshot.rootDir, path);
   return {
     type: "submenu",
     value: "copy",
@@ -102,7 +102,7 @@ export function elementEntries(ctx: ChangesMenuContext, id: string): MenuEntry[]
     ],
     [
       ...(showIn.length ? [{ type: "submenu" as const, value: "show-in", label: "Show in", icon: <IconViewOptions size={I} />, entries: showIn.map((v) => ({ type: "item" as const, value: `in:${v.value}`, label: v.label, icon: v.icon, onSelect: () => ctx.showIn(id, v.value) })) }] : []),
-      ...(ctx.worktree && path ? [{ type: "item" as const, value: "main-code", label: "Open in Code", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, n.loc?.line ?? 1) }] : []),
+      ...(ctx.worktree && path && !isOutside(path) ? [{ type: "item" as const, value: "main-code", label: "Open in Code", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, n.loc?.line ?? 1) }] : []),
     ],
     [copySubmenu([id]) ?? pathCopy(ctx.snapshot, path, n.loc?.line)],
     n.kind !== "external"
@@ -140,7 +140,7 @@ export function fileEntries(ctx: ChangesMenuContext, path: string, extra: MenuEn
         icon: <IconViewOptions size={I} />,
         entries: ctx.views.filter((v) => v.value !== ctx.view && v.value !== "preview").map((v) => ({ type: "item" as const, value: `in:${v.value}`, label: v.label, icon: v.icon, onSelect: () => ctx.go({ scope: { kind: "file", path }, view: v.value }) })),
       },
-      ...(ctx.worktree ? [{ type: "item" as const, value: "main-code", label: "Open in Code", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path) }] : []),
+      ...(ctx.worktree && !isOutside(path) ? [{ type: "item" as const, value: "main-code", label: "Open in Code", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path) }] : []),
     ],
     [pathCopy(ctx.snapshot, path)],
   );
@@ -245,7 +245,7 @@ function lineEntries(ctx: ChangesMenuContext, row: HTMLElement, path: string): M
       ...(line ? [{ type: "item" as const, value: "copy-pl", label: b ? "Copy path:line" : "Copy path:line (before)", onSelect: () => copyText(`${path}:${line}`, "path and line") }] : []),
     ],
     [
-      ...(ctx.worktree && b ? [{ type: "item" as const, value: "main-code", label: "Open in Code at this line", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, b) }] : []),
+      ...(ctx.worktree && b && !isOutside(path) ? [{ type: "item" as const, value: "main-code", label: "Open in Code at this line", icon: <IconCode size={I} />, onSelect: () => openInMainCode(path, b) }] : []),
       ...(fold ? [{ type: "item" as const, value: "whole", label: "Show every line", onSelect: () => fold.click() }] : []),
       ...(rest ? [{ type: "item" as const, value: "rest", label: "Show all of this file's diff", onSelect: () => rest.click() }] : []),
       ...lineCoverageEntries(ctx, row, path),

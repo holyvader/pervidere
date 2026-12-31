@@ -132,10 +132,10 @@ tickets: #297
 Bart (2026-12-31): "add 3px space between the top of the tab and the container so it is not sticky - apply to all themes and shapes"
 tickets: #297
 
-## LOOK-R45 the buttons of a dialog are always in view at its bottom, however long what it shows is and however small it is: that scrolls above them
+## LOOK-R47 the buttons of a dialog are always in view at its bottom, however long what it shows is and however small it is: that scrolls above them
 Bart (2026-12-31), of the theme editor, whose buttons were at the end of a long list: they "should be sticky at the bottom so I see them all the time - this should be the rule". A form that comes and goes inside a dialog uses `ModalActions`, anything else the dialog's `footer`: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
-tickets: #302
+tickets: #304
 
-## LOOK-R46 a dialog can be made wider and taller by dragging its sides, its bottom and its bottom corners, never past the window; its size is kept for that dialog and a double-click on the edge gives its own back; only a small question keeps its size
+## LOOK-R48 a dialog can be made wider and taller by dragging its sides, its bottom and its bottom corners, never past the window; its size is kept for that dialog and a double-click on the edge gives its own back; only a small question keeps its size
 Bart (2026-12-31): "to me it is too narrow now", and the height too. The dialog stays in the middle, so its width changes by twice what the edge moves: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
-tickets: #302
+tickets: #304

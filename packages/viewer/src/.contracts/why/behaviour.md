@@ -329,3 +329,7 @@ tickets: #294
 ## IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
 The editor asked before it removed a group and had no way back from anything else. With several steps removed at once, a way back is worth more than a question: https://claude.ai/artifact/CSLCiw7bfTUtjXds9JTjxD
 tickets: #294
+
+## IDE-205 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
+Bart (2026-12-31): "when From tickets is selected I would like to have grouped this view by ticket". One ticket often spans several repositories, and by project its title was repeated in each. He picked two-line rows over one-line ones, where long project names were cut.
+tickets: #295

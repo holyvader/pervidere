@@ -1,9 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import type { MenuEntry } from "@pervidere/design-system";
 import type { WorktreeList } from "@pervidere/schema";
-import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart } from "../src/lib/projectsPanel.ts";
-import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries } from "../src/components/projects/projectsMenus.tsx";
-import { groupTip, missingTip, rowTip, type Tip } from "../src/components/projects/panelRows.ts";
+import { activityWord, chipCounts, filterModel, knownFolders, type PanelContext, panelModel, reachable, remoteLabel, runningRows, startOf, tellApart, ticketGroups } from "../src/lib/projectsPanel.ts";
+import { areaMenuEntries, badgeMenuEntries, groupMenuEntries, noProjectMenuEntries, type RowMenuActions, rowMenuEntries, rowSummary, switcherMenuEntries, ticketMenuEntries } from "../src/components/projects/projectsMenus.tsx";
+import { groupTip, missingTip, rowTip, ticketTip, type Tip } from "../src/components/projects/panelRows.ts";
 import { byFolder, ranFor, readRunning, type RunningScript, runsLabel, stopRuns, useRunning } from "../src/lib/runningScripts.ts";
 import { branchFromTicket } from "../src/components/projects/projectActions.ts";
 import { needsYouMenuEntries } from "../src/components/projects/needsYou.tsx";
@@ -127,6 +127,45 @@ describe("projects panel model", () => {
     expect(branchFromTicket("ACME-142", "Projects panel in the sidebar!")).toBe("acme-142-projects-panel-in-the-sidebar");
     expect(branchFromTicket("ENG-1", "Café crème")).toBe("eng-1-cafe-creme");
     expect(branchFromTicket("X-1", "a".repeat(200)).length).toBeLessThanOrEqual(60);
+  });
+});
+
+describe("From tickets", () => {
+  const issue = (kicker: string, title: string, plugin = "jira") => ({ plugin, view: "issues", row: kicker, kicker, title });
+  const repo = (name: string, trees: { dir: string; kind?: "main"; branch: string; issue?: ReturnType<typeof issue> }[]) => ({ key: `/w/${name}/.git`, top: `/w/${name}`, defaultBranch: "main", worktrees: trees.map((t) => ({ tree: t.dir, dir: t.dir, kind: t.kind ?? ("worktree" as const), branch: t.branch, head: "abc1234" })).map((w, i) => ({ ...w, ...(trees[i]!.issue ? { issue: trees[i]!.issue } : {}) })) });
+  const nav = issue("SK-4030", "Navigation bar");
+  const mfa = issue("SK-4046", "MFA");
+  const list = {
+    repos: [
+      repo("web", [{ dir: "/w/web", kind: "main", branch: "nav", issue: nav }, { dir: "/t/web-mfa", branch: "mfa", issue: mfa }, { dir: "/t/web-x", branch: "x" }]),
+      repo("skyfall", [{ dir: "/w/skyfall", kind: "main", branch: "main" }, { dir: "/t/sky-nav", branch: "nav", issue: nav }, { dir: "/t/sky-nav-2", branch: "nav-2", issue: nav }, { dir: "/t/sky-old", branch: "old", issue: issue("SK-999", "Old one") }, { dir: "/t/sky-lin", branch: "lin", issue: issue("SK-4030", "Another tracker's", "linear") }]),
+    ],
+    folders: [{ path: "/w/web", repo: "/w/web/.git" }, { path: "/w/skyfall", repo: "/w/skyfall/.git" }],
+  } as WorktreeList;
+  const m = panelModel(list, ctx({ onScreen: undefined, open: new Set(), label: () => undefined }));
+  const shown = (q = "") => ticketGroups(filterModel(m, q, "tickets"));
+  const rows = (t: ReturnType<typeof shown>[number]) => t.rows.map((x) => `${x.group.title}${x.branch ? ` ${x.row.branch}` : ""}`);
+
+  test("IDE-205 by ticket, the newest first, each with its projects; the branch only where a project has it twice", () => {
+    expect(shown().map((t) => [t.key, t.projects, rows(t)])).toEqual([
+      ["ticket:jira:SK-4046", 1, ["web"]],
+      ["ticket:jira:SK-4030", 2, ["skyfall nav", "skyfall nav-2", "web"]],
+      ["ticket:linear:SK-4030", 1, ["skyfall"]],
+      ["ticket:jira:SK-999", 1, ["skyfall"]],
+    ]);
+  });
+
+  test("IDE-205 the search finds a ticket and a project, and never a checkout without a ticket", () => {
+    expect(shown("mfa").map((t) => t.issue.kicker)).toEqual(["SK-4046"]);
+    expect(shown("web").flatMap(rows)).toEqual(["web", "web"]);
+  });
+
+  test("a ticket's menu and tooltip", () => {
+    const t = shown()[1]!;
+    const es = ticketMenuEntries(t, true, { ticket: noop, collapseAll: noop, expandAll: noop });
+    expect(labels(es)).toEqual(["Open ticket SK-4030", "|", "Expand", "Collapse all", "Expand all", "|", "Copy", "|", "Ask Claude about this ticket"]);
+    expect(labels(sub(es, "copy"))).toEqual(["Ticket key", "Title"]);
+    expect(ticketTip(t)).toMatchObject({ title: "Navigation bar", ticket: "SK-4030", facts: [{ label: "Projects", value: "skyfall, web" }] });
   });
 });
 

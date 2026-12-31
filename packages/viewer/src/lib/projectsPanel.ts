@@ -260,17 +260,60 @@ function rowOf(r: { dir: string; tree: string; kind: PanelRow["kind"]; origin: O
   return row;
 }
 
-/** Rows that pass the filter text and chip (a group whose rows all fail goes, unless its own name matches). */
+/** Rows that pass the filter text and chip (a group whose rows all fail goes, unless its own name matches; From tickets lists projects by name, so there a name finds them too). */
 export function filterModel(m: PanelModel, text: string, chip: Chip): PanelModel {
   const q = text.trim().toLowerCase();
   const pass = (r: PanelRow) => (!q || r.haystack.includes(q)) && (chip === "all" || (chip === "running" && !!r.runs) || (chip === "open" && (r.state === "open" || r.state === "screen")) || (chip === "needs" && r.activity === "needs-input") || (chip === "tickets" && !!r.issue));
   const groups = m.groups
     .map((g) => {
-      const named = !!q && chip === "all" && (g.title.toLowerCase().includes(q) || (g.remote ?? "").toLowerCase().includes(q) || g.path.toLowerCase().includes(q));
-      return { ...g, rows: named ? g.rows : g.rows.filter(pass) };
+      const named = !!q && (chip === "all" || chip === "tickets") && (g.title.toLowerCase().includes(q) || (g.remote ?? "").toLowerCase().includes(q) || g.path.toLowerCase().includes(q));
+      return { ...g, rows: named ? g.rows.filter((r) => chip === "all" || !!r.issue) : g.rows.filter(pass) };
     })
     .filter((g) => g.rows.length);
   return { groups, folders: m.folders.filter(pass), missing: chip === "all" && !q ? m.missing : [] };
+}
+
+export interface TicketRow {
+  row: PanelRow;
+  /** The project it is a checkout of: its name is the row's title. */
+  group: PanelGroup;
+  /** The ticket has more than one checkout of this project: the branch tells them apart. */
+  branch: boolean;
+}
+/** A ticket with its checkouts in every project (From tickets). */
+export interface TicketGroup {
+  /** Its own among the fold keys, which repositories share. */
+  key: string;
+  issue: BranchIssue;
+  origin: Origin;
+  rows: TicketRow[];
+  /** How many projects the rows are in. */
+  projects: number;
+}
+
+const ticketNumber = (key: string) => {
+  const m = /^(.*?)(\d+)$/.exec(key);
+  return { prefix: m ? m[1]! : key, n: m ? Number(m[2]) : 0 };
+};
+/** The model's ticket rows by ticket: a tracker project's newest first, each with its projects by name. */
+export function ticketGroups(m: PanelModel): TicketGroup[] {
+  const by = new Map<string, TicketGroup>();
+  for (const group of m.groups) {
+    for (const row of group.rows) {
+      if (!row.issue) continue;
+      const key = `ticket:${row.issue.plugin}:${row.issue.kicker}`;
+      const t = by.get(key) ?? { key, issue: row.issue, origin: row.origin, rows: [], projects: 0 };
+      by.set(key, t);
+      const same = t.rows.filter((x) => x.group === group);
+      if (!same.length) t.projects++;
+      same.forEach((x) => (x.branch = true));
+      t.rows.push({ row, group, branch: same.length > 0 });
+    }
+  }
+  return [...by.values()].sort((a, b) => {
+    const [x, y] = [ticketNumber(a.issue.kicker), ticketNumber(b.issue.kicker)];
+    return x.prefix.localeCompare(y.prefix) || y.n - x.n || a.key.localeCompare(b.key);
+  });
 }
 
 /** The chips' counts. */

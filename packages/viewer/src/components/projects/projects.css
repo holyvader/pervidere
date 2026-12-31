@@ -12,6 +12,10 @@
 .pv-proj__repo { display: flex; gap: 8px; }
 .pv-proj__repo, .pv-proj__row { margin: 0 6px; border-radius: 5px; cursor: pointer; outline: none; }
 .pv-proj__repo { min-height: var(--pv-row-h); align-items: center; padding: 0 8px 0 6px; color: var(--chakra-colors-fg-subtle); }
+.pv-proj__repo--ticket { min-height: var(--pv-row2-h); }
+.pv-proj__sum { display: inline-flex; align-items: center; gap: 8px; }
+/* the project's name stays whole, its place gives way first */
+.pv-proj__hint { flex: 1 100 0; font-size: var(--pv-text-note); }
 .pv-proj__repo > svg { flex-shrink: 0; }
 .pv-proj__repo .pv-proj__name { font-weight: 700; color: var(--chakra-colors-fg); }
 .pv-proj__row.pv-item { padding-left: 22px; }

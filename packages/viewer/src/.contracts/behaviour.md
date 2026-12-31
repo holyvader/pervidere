@@ -275,3 +275,5 @@ IDE-203 only what can run in parallel becomes a group: 2 to 4 agent steps outsid
   tags: flows, menus
 IDE-204 every change in the flow editor can be undone and redone, each flow by itself; removing steps asks nothing, says what went and offers Undo
   tags: flows
+IDE-205 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
+  tags: projects

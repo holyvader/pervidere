@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.170
+- Better: From tickets in Projects groups the list by ticket (#295)
+  Each ticket has its title and number once, with the projects it is checked out in under it, newest ticket first.
+  Right-click a ticket to open it, copy its key or title, or ask about it; a folded one says what runs and needs you.
+- Fixed: A stray "0" in Projects on a worktree with no commits ahead or behind (#295)
+
 ## 0.8.169
 - New: Select several steps in the flow editor, and move, line up, group or remove them together (#294)
   ⇧ or ⌘ and a click, or ⇧ and a drag for a box; right-click one of them for the menu, which says why when they can't run in parallel.

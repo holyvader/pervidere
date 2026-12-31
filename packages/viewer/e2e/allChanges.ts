@@ -1,7 +1,7 @@
 /**
  * The All changes window: only the changed files are listed (no All files), Add files draws one the
  * change didn't touch on the diagram and takes it off again (IDE-172); Code starts a long file with
- * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174); Hide whitespace changes (IDE-205). Right-clicks
+ * 300 lines and Show all (IDE-173), collapses files, a lock file from the start (IDE-174); Hide whitespace changes (IDE-205); a project in a folder of its repository (IDE-207). Right-clicks
  * the new places (CLAUDE.md). Fails on any console error. KEEP=1 leaves the server and folder.
  * Run: PW_CHROMIUM_PATH=<chromium binary> bun packages/viewer/e2e/allChanges.ts [outDir]
  */
@@ -21,7 +21,9 @@ const ENV = { GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_AUTH
 
 // ── Setup: the app at its first commit, then the working tree's change ───────────────────────────
 const tmp = realpathSync(mkdtempSync(join(tmpdir(), "pv-allch-e2e-")));
-const root = join(tmp, "app");
+// the project is a folder of its repository (IDE-207)
+const repository = join(tmp, "mono");
+const root = join(repository, "app");
 const put = (path: string, text: string) => (mkdirSync(dirname(join(root, path)), { recursive: true }), writeFileSync(join(root, path), text));
 put("package.json", JSON.stringify({ name: "allch-e2e", private: true, dependencies: { react: "^19.0.0", "react-dom": "^19.0.0" } }, null, 2));
 put("tsconfig.json", JSON.stringify({ compilerOptions: { jsx: "react-jsx", module: "esnext", moduleResolution: "bundler", strict: true } }, null, 2));
@@ -29,16 +31,20 @@ put("src/main.tsx", `import { createRoot } from "react-dom/client";\nimport { Ap
 put("src/Header.tsx", `export function Header() {\n  return <h1>Shop</h1>;\n}\n`);
 put("src/App.tsx", `import { Header } from "./Header";\n\nexport function App() {\n  return <Header />;\n}\n`);
 put("src/spaces.ts", `export function spaces() {\nreturn 1;\n}\n`);
+put("../api/server.ts", "export const port = 1;\n");
+put("../README.md", "# Shop\n");
 put("src/untouched.ts", `export function untouched() {\n  return 1;\n}\n`);
 const lock = (n: number) => JSON.stringify({ name: "allch-e2e", packages: Object.fromEntries(Array.from({ length: n }, (_, i) => [`node_modules/p${i}`, { version: "1.0.0" }])) }, null, 2);
 put("package-lock.json", lock(20));
-const git = (...args: string[]) => execFileSync("git", ["-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], { cwd: root, encoding: "utf8", env: { ...process.env, ...ENV } }).trim();
+const git = (...args: string[]) => execFileSync("git", ["-c", "init.defaultBranch=main", "-c", "commit.gpgsign=false", ...args], { cwd: repository, encoding: "utf8", env: { ...process.env, ...ENV } }).trim();
 git("init", "-q");
 git("add", "-A");
 git("commit", "-q", "-m", "init");
 put("src/Header.tsx", `export function Header() {\n  return <h1>Shop!</h1>;\n}\n`);
 put("src/data.ts", `${Array.from({ length: 700 }, (_, i) => `export const v${i} = ${i};`).join("\n")}\n`);
 put("package-lock.json", lock(200));
+put("../api/server.ts", "export const port = 2;\n");
+put("../README.md", "# The shop\n");
 put("src/spaces.ts", `export function spaces() {\n  return 1;\n}\n`);
 const snapshots = join(tmp, "snapshots");
 execFileSync("bun", [join(repo, "packages/scanner/src/cli.ts"), root, "--no-merge", "--out", snapshots], { cwd: repo, stdio: "ignore" });
@@ -90,7 +96,17 @@ await win.locator('[data-m-file="src/data.ts"]').first().waitFor({ timeout: 60_0
 
 // ── Only the changes ─────────────────────────────────────────────────────────────────────────────
 check((await win.getByText("All files", { exact: true }).count()) === 0, "no All files switch");
-check((await win.locator(".pv-allch__tree").innerText()).includes("4 files"), "4 files listed");
+check((await win.locator(".pv-allch__tree").innerText()).includes("6 files"), "6 files listed");
+
+const tree = win.locator(".pv-allch__tree");
+check((await tree.locator('[data-m-file="../api/server.ts"]').count()) === 1 && (await tree.locator('[data-m-dir=".."]').innerText()).includes("mono"), "files changed above the open folder are listed, their folder by its name");
+await tree.locator('[data-m-file="../api/server.ts"]').click();
+await win.locator('.pv-allch__file[data-path="../api/server.ts"] tr[data-type=add]').first().waitFor();
+ok("and their diff is shown");
+await shot("above");
+await tree.locator('[data-m-dir=".."]').click({ button: "right" });
+check((await menuItems()).items.includes("Copy folder path"), "their folder has its menu");
+await win.locator("[data-m-all]").first().click();
 
 // ── Code ─────────────────────────────────────────────────────────────────────────────────────────
 await win.getByText("Code", { exact: true }).click();
@@ -136,7 +152,7 @@ check((await file("src/spaces.ts").locator("tr[data-type=add], tr[data-type=del]
 await shot("whitespace-shown");
 await win.getByText("Hide whitespace changes", { exact: true }).click();
 await win.getByText("1 file hidden").waitFor();
-check((await treeText()).includes("3 files") && !(await treeText()).includes("spaces.ts") && (await file("src/spaces.ts").count()) === 0, "hidden: its file leaves the list and Code");
+check((await treeText()).includes("5 files") && !(await treeText()).includes("spaces.ts") && (await file("src/spaces.ts").count()) === 0, "hidden: its file leaves the list and Code");
 await shot("whitespace-hidden");
 await win.locator(".pv-allch__bar").click({ button: "right", position: { x: 4, y: 4 } });
 await page.getByRole("menuitem", { name: /Hide whitespace changes/ }).click();
@@ -159,7 +175,7 @@ check((await menuItems()).items.some((t) => /to the diagram/.test(t)), "Add file
 await page.getByRole("button", { name: /^Add \d+ to the diagram$/ }).click();
 await card("untouched").first().waitFor({ timeout: 20_000 });
 ok("an unmodified file is drawn once added");
-check((await win.locator(".pv-allch__tree").innerText()).includes("4 files"), "and isn't counted as changed");
+check((await win.locator(".pv-allch__tree").innerText()).includes("6 files"), "and isn't counted as changed");
 await page.waitForTimeout(600);
 await shot("added");
 await card("untouched").last().click({ button: "right" });
@@ -172,6 +188,21 @@ if (await page.getByRole("menuitem", { name: "Take off the added files" }).isEna
 else await page.keyboard.press("Escape");
 await page.waitForFunction(() => ![...document.querySelectorAll(".pv-allch .react-flow__node")].some((n) => n.textContent?.includes("untouched")), null, { timeout: 20_000 });
 ok("and taken off again");
+
+// ── The Changes list: the project's own files, and how many more changed ─────────────────────────
+await win.locator('.pv-allch__tree [data-m-file="../api/server.ts"]').click({ button: "right" });
+const above = (await menuItems()).items;
+check(above.includes("Show in") && !above.includes("Open in Code"), `a file above the folder has its menu: ${above.join(", ")}`);
+await page.evaluate(() => (window as any).__pvCompare.setState({ open: false }));
+await win.waitFor({ state: "detached" });
+const note = page.locator(".pv-scm__elsewhere");
+await page.evaluate(() => (window as any).__pv.getState().setTreeView("diff"));
+await note.waitFor();
+check((await note.innerText()).startsWith("2 files changed outside this folder"), await note.innerText());
+await shot("changes-list");
+await note.click();
+await win.waitFor();
+ok("it opens All changes");
 
 check(errors.length === 0, `no console errors${errors.length ? `: ${errors.slice(0, 3).join(" | ")}` : ""}`);
 await browser.close();

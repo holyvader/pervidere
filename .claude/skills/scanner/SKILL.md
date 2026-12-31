@@ -209,6 +209,7 @@ the head's snapshot with `snapshot.diff` (`SnapshotDiff` in schema).
 - Changes: ids match (after git's renames map `old#X` → `new#X`); `changed` = different `hash`
   (declaration source; for files and merged nodes the whole file) or kind / boundary / role / route
   rendering. Edges compare by kind + ends + importType. Removed nodes are kept in `diff.removed`.
+- **A project in a folder of its repository** (GIT-8): `GitStatus.files` / `SnapshotDiff.files` are its own (Commit, Revert, badges); the rest of the repository is `outside`, as `../…` (`fromRepo`, repoPath.ts). The viewer joins them with `everyFile` for All changes / Compare only (IDE-207).
 - **Whitespace never changes an element**: hashes are `codeHash` (extract/util.ts: the text without whitespace) so a
   re-indented file is listed (GIT-7: `changedFiles` with `whitespace`, as GitHub / GitLab list it) with nothing in it marked. Assets
   (CSS, images: no hash) are `changed` when git lists their file as modified / renamed.

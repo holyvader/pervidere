@@ -196,7 +196,7 @@ export function parseSuggestions(text: string): LineComment[] {
     const file = typeof c.file === "string" ? c.file : typeof c.path === "string" ? c.path : undefined;
     const line = typeof c.line === "number" && Number.isInteger(c.line) && c.line > 0 ? c.line : undefined;
     const body = typeof c.body === "string" ? c.body.trim() : "";
-    if (!file || file.startsWith("/") || file.split("/").includes("..") || !line || !body) continue;
+    if (!file || file.startsWith("/") || file.replace(/^(\.\.\/)+/, "").split("/").includes("..") || !line || !body) continue;
     const startLine = typeof c.startLine === "number" && Number.isInteger(c.startLine) && c.startLine > 0 && c.startLine < line ? c.startLine : undefined;
     out.push({ file, line, ...(startLine ? { startLine } : {}), side: c.side === "old" ? "old" : "new", body });
   }

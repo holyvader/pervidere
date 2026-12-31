@@ -274,3 +274,21 @@ export function withoutWhitespace(files: GitStatusFile[], lines: ReadonlyMap<str
     return additions === f.additions && deletions === f.deletions ? [f] : [{ ...f, additions, deletions }];
   });
 }
+
+/** Elsewhere in the repository than the project's folder (contract IDE-207). */
+export const isOutside = (path: string): boolean => path.startsWith("../");
+
+/** Every changed file of the repository: the project's, then those elsewhere in it. One that was moved out of the project is listed once, where it is now. */
+export function everyFile<T extends { path: string; from?: string }>(files: T[], outside: T[] | undefined): T[] {
+  if (!outside?.length) return files;
+  const moved = new Set(outside.map((f) => f.from));
+  return [...files.filter((f) => !moved.has(f.path)), ...outside];
+}
+
+/** A path of the project as one on the computer, its `../` followed. */
+export function absolutePath(rootDir: string, path: string): string {
+  const out = rootDir.replace(/\/$/, "").split("/");
+  for (const p of path.split("/")) if (p === "..") out.pop();
+    else if (p) out.push(p);
+  return out.join("/");
+}

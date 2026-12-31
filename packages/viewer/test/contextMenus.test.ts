@@ -173,6 +173,8 @@ describe("All changes window", () => {
     expect(labels(goneEntries(ctx(), g))).toEqual(["Show its diff", "|", "Copy"]);
   });
   test("empty space: all changes, back / forward, views, files listed", () => {
+    const opens = (path: string) => fileEntries(ctx({ worktree: true }), path).some((e) => e.type === "item" && e.value === "main-code");
+    expect([opens("src/a.ts"), opens("../api/server.ts")]).toEqual([true, false]); // Code opens the project's own files
     const ws = (hidden: boolean) => windowEntries(ctx({ whitespace: { hidden, toggle: () => {} } })).find((e) => e.type === "item" && e.value === "whitespace");
     expect([ws(true), ws(false)]).toMatchObject([{ label: "Hide whitespace changes", hint: "✓" }, { hint: undefined }]);
     const es = windowEntries(ctx());

@@ -93,6 +93,8 @@
 .pv-scm__against { display: flex; align-items: center; gap: 4px; box-sizing: border-box; height: var(--pv-bar-h); flex: none; padding: 0 10px 0 12px; border-bottom: 1px solid var(--chakra-colors-border-muted); font-size: var(--pv-text-note); color: var(--chakra-colors-fg-subtle); }
 .pv-scm__against-label { margin-right: 2px; }
 .pv-scm__note { padding: 6px 12px; font-size: var(--pv-text-note); color: var(--chakra-colors-fg-muted); }
+.pv-scm__elsewhere { display: block; width: 100%; text-align: left; background: transparent; border: 0; cursor: pointer; }
+.pv-scm__elsewhere:hover { color: var(--chakra-colors-fg); text-decoration: underline; }
 .pv-scm__group { padding: 6px 10px 2px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-muted); }
 .pv-scm__group-n { font-weight: 400; color: var(--chakra-colors-fg-subtle); margin-left: 2px; }
 .pv-scm__row-wrap { position: relative; }

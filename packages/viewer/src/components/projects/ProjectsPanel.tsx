@@ -183,25 +183,28 @@ export function ProjectsPanel({ onOpenFolder }: { onOpenFolder: () => void }) {
         {shown.missing.length > 0 && (
           <div role="group" aria-label="Missing folders">
             <div className="pv-proj__section">Missing</div>
-            {shown.missing.map((dir) => (
-              <ProjectTip key={dir} tip={missingTip(dir)}>
-                <div
-                  className="pv-proj__row"
-                  data-state="missing"
-                  data-proj-item=""
-                  data-menu=""
-                  tabIndex={-1}
-                  role="treeitem"
-                  aria-label={`${dir.split("/").pop()}, missing`}
-                  onContextMenu={(e) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir)}
-                >
-                  <IconFolder size={14} />
-                  <div className="pv-proj__body">
-                    <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
+            {shown.missing.map((dir) => {
+              const menu = (e: ReactMouseEvent) => openMenu(e, () => [{ type: "item", value: "forget", label: "Remove from list", onSelect: () => void forget([dir]) }], dir);
+              return (
+                <ProjectTip key={dir} tip={missingTip(dir)} onMenu={menu}>
+                  <div
+                    className="pv-proj__row"
+                    data-state="missing"
+                    data-proj-item=""
+                    data-menu=""
+                    tabIndex={-1}
+                    role="treeitem"
+                    aria-label={`${dir.split("/").pop()}, missing`}
+                    onContextMenu={menu}
+                  >
+                    <IconFolder size={14} />
+                    <div className="pv-proj__body">
+                      <div className="pv-proj__l1 pv-proj__gone">{dir.split("/").pop()}</div>
+                    </div>
                   </div>
-                </div>
-              </ProjectTip>
-            ))}
+                </ProjectTip>
+              );
+            })}
           </div>
         )}
       </div>
@@ -222,7 +225,7 @@ export function GroupHeader({ g, collapsed, onMenu, picked }: { g: PanelGroup; c
   // folded, its rows can't say it
   const running = collapsed ? g.rows.filter((r) => r.runs).length : 0;
   return (
-    <ProjectTip tip={groupTip(g)}>
+    <ProjectTip tip={groupTip(g)} onMenu={onMenu}>
       <div
         className="pv-proj__repo"
         {...pickedProps(picked)}
@@ -378,7 +381,7 @@ function RunningNow({ rows }: { rows: { group?: PanelGroup; row: PanelRow }[] })
             const hint = group?.hint ?? row.hint;
             const menu = (e: ReactMouseEvent) => openMenu(e, () => rowMenuEntries(row, actions, group?.title), row.title);
             return (
-              <ProjectTip key={run.id} tip={rowTip(row, group?.title)} onMenu={menu}>
+              <ProjectTip key={run.id} tip={rowTip(row, group?.title, undefined, actions)} onMenu={menu}>
                 <ItemRow
                   className="pv-proj__row"
                   role="listitem"
@@ -447,7 +450,7 @@ export function Row({ row, nested, under, actions, project, remote, picked }: { 
   ];
   const menu = (e: ReactMouseEvent) => openMenu(e, () => rowMenuEntries(row, actions, project, request), row.badge ? `${row.badge} · ${row.title}` : row.title);
   return (
-    <ProjectTip tip={rowTip(row, project, request, () => actions.ticket(false))} still={!!picked} onMenu={menu}>
+    <ProjectTip tip={rowTip(row, project, request, actions)} still={!!picked} onMenu={menu}>
       <ItemRow
         className="pv-proj__row"
         {...pickedProps(picked)}

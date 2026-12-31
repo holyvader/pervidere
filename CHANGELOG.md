@@ -17,6 +17,10 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   Right-click a ticket to open it, copy its key or title, or ask about it; a folded one says what runs and needs you.
 - Fixed: A stray "0" in Projects on a worktree with no commits ahead or behind (#295)
 
+## 0.8.171
+- Fixed: A right-click on a link in a project's card opens its menu over the card, not under it (#296)
+  The merge request, the ticket and a running script's address each have their own menu there; the rest of the card has its row's.
+
 ## 0.8.170
 - Fixed: A merge request shows the files it changed, not the ones its target branch got since (#293)
   It is counted from the branch it goes into as that is on GitLab or GitHub now, not from an older copy on your computer.

@@ -257,7 +257,7 @@ test("LOOK-R26 a worktree's card has what its two lines leave out: its ticket, p
   const row = { ...panelModel(LIST, ctx()).groups[0]!.rows[1]!, ahead: 2 };
   let opened = 0;
   const request = { number: 482, provider: "github", state: "open", title: "Projects panel", ci: "failed", url: "https://github.com/acme/web/pull/482" } as never;
-  const tip = rowTip(row, "web", request, () => void opened++);
+  const tip = rowTip(row, "web", request, { ...actions(), ticket: () => void opened++ });
   expect(tip.ticket).toBe("ACME-142");
   tip.openTicket!();
   expect(opened).toBe(1);
@@ -265,6 +265,17 @@ test("LOOK-R26 a worktree's card has what its two lines leave out: its ticket, p
   expect(tip.facts.find((f) => f.label === "Branch")).toMatchObject({ copy: "ACME-142-projects-panel" });
   expect(tip.facts.find((f) => f.label === "Commits")?.value).toBe("2 ahead");
   expect(tip.facts.find((f) => f.label === "Folder")?.copy).toBe("/data/worktrees/web-1/ACME-142");
+});
+
+test("LOOK-R41 each link in a worktree's card has a menu of its own", () => {
+  const run: RunningScript = { id: "r1", dir: "/w", script: "dev", url: "http://localhost:3000" };
+  const row = { ...panelModel(LIST, ctx()).groups[0]!.rows[1]!, runs: [run] };
+  const request = { number: 103, provider: "gitlab", state: "open", title: "Sign in", url: "https://gitlab.com/acme/web/-/merge_requests/103" } as never;
+  const tip = rowTip(row, "web", request, { ...actions(), output: noop, stop: noop });
+  for (const f of tip.facts) expect(!!f.menu, f.label).toBe(!!f.open);
+  expect(labels(tip.facts.find((f) => f.label === "Merge request")!.menu!())).toEqual(["Open !103 in Compare", "Open !103 in the browser", "Show !103 in Merge requests", "|", "Copy", "|", "Ask Claude to review"]);
+  expect(labels(tip.facts.find((f) => f.label === "Running")!.menu!())).toEqual(["Open in the browser", "Show the output", "|", "Stop", "|", "Copy address"]);
+  expect(labels(tip.ticketMenu!())).toEqual(labels(badgeMenuEntries(row, actions())));
 });
 
 test("IDE-65 a worktree asked for in a chat has the assistant's colour, and its tooltip names the chat", () => {

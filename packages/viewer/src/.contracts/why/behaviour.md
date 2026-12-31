@@ -374,3 +374,15 @@ tickets: #306
 ## IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
 Bart (2026-12-31): "how to add AI generated panel? I would like to do it by also clicking on the rails and see context menu with such option". New panel… was only in Agents & flows and in a panel's own menu. It opens where the click was, because the rail is where an icon's place is seen (IDE-114).
 tickets: #305
+
+## IDE-212 a notification a flow sends shows in every view, under the flow's name, and opens its run; several wait in line, the app's own messages take none away, one that says something is wrong stays until you close it and the time of the others counts only while the window is in front; in the background it is a system notification too, under the setting that covers waiting assistants
+Bart (2026-12-31): "I would like add to Flow new event - Send in-app notification". The app's own message is one slot for 7 seconds, counted also while the window is hidden, so a flow at night would be missed. The flow's name is over the words so that a flow someone shares can't speak as the app. One setting for everything that reaches you in the background, by the standing rule to combine what is alike. Plan: https://claude.ai/artifact/Lfxn7T4CVcFfVGUV1kDCYq
+tickets: #307
+
+## IDE-213 a notification changes nothing else in a flow: the run ends as it would without it, and the next step is told what the step before it said
+An action's result decides which connection is taken and how the run ends. A notification that counted as done would turn "the review failed, tell me" into a run that passed, so three failures in a row would never turn the flow off (IDE-21), and would put its own words in place of the review's findings (IDE-124).
+tickets: #307
+
+## IDE-214 what flows told you is kept behind the bell in the status bar, newest first and across a restart, the last hundred until you clear them; it counts the ones you haven't seen, and isn't there while there are none
+Bart (2026-12-31): "also add a list of past notifications … It is worth adding if they get missed in use". Only what flows send is kept: the app's own short messages are about what you just did. It is in the status bar because it has to be found from every view, and hidden while empty, as LOOK-R33 asks.
+tickets: #307

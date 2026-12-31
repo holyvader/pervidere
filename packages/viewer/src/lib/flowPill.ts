@@ -135,20 +135,23 @@ const asWaiting = (it: Extract<AgentItem, { kind: "permission" | "checkpoint" }>
 
 /** Whether the flow itself is on screen, with what it asks: its run in Agents & flows, or its conversation. */
 export function onScreen(f: PillFlow): boolean {
-  const ex = useExplorer.getState();
-  if (ex.snapshot?.rootDir !== f.root) return false;
-  if (!f.run) {
+  return runInView({ root: f.root, run: f.id, ...(f.run ? {} : { chat: true }) });
+}
+export function runInView(f: { root: string; run: string; chat?: boolean }): boolean {
+  if (useExplorer.getState().snapshot?.rootDir !== f.root) return false;
+  if (f.chat) {
     const a = useAgent.getState();
     const k = screenKey();
-    return a.open && !a.historyOpen && k?.root === f.root && k.thread === f.id;
+    return a.open && !a.historyOpen && k?.root === f.root && k.thread === f.run;
   }
-  return listed(f) && useFlowRuns.getState().shown === f.id;
+  return listsShown(f.root) && useFlowRuns.getState().shown === f.run;
 }
 /** Whether the lists of Agents & flows are on screen, which say that it runs or needs you: the card would only cover them. */
-export function listed(f: PillFlow): boolean {
+export const listed = (f: PillFlow): boolean => !!f.run && listsShown(f.root);
+function listsShown(root: string): boolean {
   const ex = useExplorer.getState();
   const place = usePlace.getState();
-  return !!f.run && ex.snapshot?.rootDir === f.root && ex.pluginSpace?.view === "flows" && !useLoopEditor.getState().open && place.tab === "flow" && !place.page;
+  return ex.snapshot?.rootDir === root && ex.pluginSpace?.view === "flows" && !useLoopEditor.getState().open && place.tab === "flow" && !place.page;
 }
 
 const without = (news: Record<string, number>, key: string) => Object.fromEntries(Object.entries(news).filter(([k]) => k !== key));

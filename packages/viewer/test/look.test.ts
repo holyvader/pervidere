@@ -135,7 +135,7 @@ test("LOOK-R33 the status bar shows what is picked, in words", async () => {
   const { statusBarMenu } = await import("../src/components/statusMenu.tsx");
   expect(STATUS_ITEMS.filter((i) => !i.on).map((i) => i.id)).toEqual(["format"]);
   const shown = () => statusBarMenu().flatMap((e) => (e.type === "item" && e.hint === "shown" ? [e.label] : []));
-  expect(shown()).toEqual(["Scripts", "Problems", "Tests", "Contracts", "Assistants", "Line and column", "Language"]);
+  expect(shown()).toEqual(["Scripts", "Problems", "Tests", "Contracts", "Assistants", "Notifications", "Line and column", "Language"]);
   toggleStatusItem("tests");
   toggleStatusItem("format");
   expect([statusItemShown("tests"), statusItemShown("format")]).toEqual([false, true]);

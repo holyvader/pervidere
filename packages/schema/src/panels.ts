@@ -305,6 +305,7 @@ export const PANEL_COMMANDS: readonly PanelCommand[] = [
   look("panel.toggle", "View: Toggle Panel"),
   look("panel.problems", "View: Problems"),
   look("panel.usages", "View: Usages"),
+  look("notifications.show", "View: Notifications", "a flow that told you something"),
   look("panel.git", "View: Git Log", A_REPO),
   look("panel.scripts", "View: Scripts"),
   look("panel.terminal", "View: Terminal"),

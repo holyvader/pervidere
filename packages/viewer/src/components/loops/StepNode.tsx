@@ -1,7 +1,8 @@
-import type { LoopNode } from "@pervidere/schema";
+import { isNotify, type LoopNode } from "@pervidere/schema";
 import { Handle, type Node, type NodeProps, Position } from "@xyflow/react";
 import { memo } from "react";
 import { CHANGE_WORD, type StepChange } from "../../lib/flowDraft.ts";
+import { TONE_WORDS } from "../../lib/flowActionWords.ts";
 import { isFixed, secondLine } from "../../lib/loopGraph.ts";
 import { StepIcon } from "./StepIcon.tsx";
 
@@ -11,7 +12,7 @@ export type StepFlowNode = Node<{ step: LoopNode; model?: string; role?: string;
 function StepNodeView({ data }: NodeProps<StepFlowNode>) {
   const { step, layout, start, problem, missing, branch, change } = data;
   const lr = layout === "LR";
-  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : step.kind === "event" && (step.every || step.files) ? "Starts the flow" : isFixed(step) ? "Built in" : undefined;
+  const excerpt = step.kind === "agent" || step.kind === "human" ? step.instructions.split("\n").find((l) => l.trim()) : step.kind === "script" ? "Passes on exit 0" : step.kind === "event" && (step.every || step.files) ? "Starts the flow" : isNotify(step) ? `${TONE_WORDS[step.tone]}, shown in the app` : isFixed(step) ? "Built in" : undefined;
   const line2 = step.kind === "agent" && missing ? `missing role: ${step.agent}` : step.kind === "script" && missing ? `missing script: ${step.script}` : secondLine(step, data.model, data.role);
   return (
     <div className="pv-loop-step" data-kind={step.kind} data-change={change}>

@@ -1,4 +1,4 @@
-import { type FlowActionKind, type FlowEventKind, flowStarts, type LibraryScope, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, onlyStarts } from "@pervidere/schema";
+import { type FlowActionKind, type FlowEventKind, flowStarts, isNotify, type LibraryScope, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, onlyStarts } from "@pervidere/schema";
 import { ACTIONS } from "./flowActionWords.ts";
 import { EVENTS } from "./flowEvents.ts";
 import { defaultFiles, isFileKind } from "./flowFiles.ts";
@@ -127,8 +127,15 @@ interface LoopEditorState {
 }
 
 const WHENS: LoopWhen[] = ["always", "pass", "fail"];
-/** The ways out a step can have: an event has no result, so just one. */
-export const whensOf = (n: LoopNode | undefined): LoopWhen[] => (n?.kind === "event" ? ["always"] : WHENS);
+/** A flow often tells more than one thing: "Send notification 2", so its run and its plan tell them apart. */
+const freeLabel = (g: LoopGraph, label: string): string => {
+  const used = new Set(g.nodes.map((n) => n.label));
+  let i = 1;
+  while (used.has(i > 1 ? `${label} ${i}` : label)) i++;
+  return i > 1 ? `${label} ${i}` : label;
+};
+/** The ways out a step can have: an event or a notification has no result, so just one. */
+export const whensOf = (n: LoopNode | undefined): LoopWhen[] => (n?.kind === "event" || isNotify(n) ? ["always"] : WHENS);
 /** The contracts step has nothing to edit, its name neither. */
 export const CONTRACTS_LABEL = "Contracts";
 const PREFIX: Record<Exclude<LoopNode["kind"], "event" | "action">, string> = { agent: "step", script: "check", human: "checkpoint", end: "end", parallel: "parallel", contracts: "contracts" };
@@ -316,7 +323,7 @@ export const useLoopEditor = create<LoopEditorState>((set, get) => {
           const branch = (bid: string): LoopNode => ({ id: bid, kind: "agent", label: bid, agent: "", instructions: "", readOnly: true, group: id!, x: 0, y: 0 });
           return placeBranches({ ...g, nodes: [...g.nodes, { ...base, kind, join: "all" }, branch(a), branch(b)] });
         }
-        const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label, ...(on === "schedule" ? { every: DEFAULT_SCHEDULE } : {}), ...(isFileKind(on) ? { files: defaultFiles(on) } : {}) } : act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
+        const node: LoopNode = on ? { ...base, kind: "event", on, label: EVENTS[on].label, ...(on === "schedule" ? { every: DEFAULT_SCHEDULE } : {}), ...(isFileKind(on) ? { files: defaultFiles(on) } : {}) } : act === "notify" ? { ...base, kind: "action", do: act, label: freeLabel(g, ACTIONS[act].label), text: "", tone: "info" } : act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : kind === "contracts" ? { ...base, kind, label: CONTRACTS_LABEL } : kind === "agent" ? { ...base, kind, agent: "", instructions: "" } : kind === "script" ? { ...base, kind, script: "" } : kind === "human" ? { ...base, kind, instructions: "" } : { ...base, kind: "end" };
         const start = !g.nodes.some((n) => n.id === g.start) && (kind === "agent" || kind === "script" || on || act) ? id : g.start;
         const first = g.nodes.find((n) => n.id === g.start);
         if (on && (starts || onlyStarts(on)) && first) {

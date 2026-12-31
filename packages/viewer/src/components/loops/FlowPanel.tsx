@@ -1,16 +1,17 @@
-import { ActionIconButton, Box, Button, Flex, Input, LineInput, PanelBar, SegmentedControl, Select, SettingLine, Stepper, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
+import { ActionIconButton, Box, Button, Flex, Input, LineInput, NoticeCard, PanelBar, SegmentedControl, Select, SettingLine, Stepper, Text, Textarea, textPx, Tooltip } from "@pervidere/design-system";
 import { IconBack, IconEdit, IconLineUpColumn, IconLineUpRow, IconParallel, IconPlus, IconRemove, IconTrash, IconUngroup, IconWarning } from "@pervidere/design-system/icons";
-import { type FlowActionKind, type FlowEventKind, type FlowFileEventKind, type FlowSchedule, flowStarts, type LibraryScope, type LoopGraph, type LoopNode } from "@pervidere/schema";
+import { type FlowActionKind, type FlowEventKind, type FlowFileEventKind, type FlowSchedule, flowStarts, type FlowTone, FLOW_TONES, isNotify, type LibraryScope, type LoopGraph, type LoopNode, NOTIFY_MAX } from "@pervidere/schema";
 import { useRef, useState, useLayoutEffect } from "react";
 import { useAgent, useAiName, useEngine } from "../../lib/agent.ts";
 import { sayAs } from "../../lib/assistants.ts";
 import { shownName, typedTitle } from "../../lib/shownName.ts";
 import { agentOptions, type FormState, formOf, SCOPE_HINT, SCOPE_OPTIONS, skillOptions, useLibrary } from "../../lib/agentLibrary.ts";
 import { useLoop } from "../../lib/agentLoop.ts";
-import { ACTIONS } from "../../lib/flowActionWords.ts";
+import { ACTIONS, TONE_WORDS } from "../../lib/flowActionWords.ts";
 import type { FlowChange } from "../../lib/flowDraft.ts";
 import { EVENTS } from "../../lib/flowEvents.ts";
 import { isAboutRules, isFileKind } from "../../lib/flowFiles.ts";
+import { fillNotice } from "../../lib/flowNotices.ts";
 import { flowId, type FlowPlace, LIMIT_DEFAULT, setPlace, useFlowRuns } from "../../lib/flowRuns.ts";
 import { capital, DAYS, nextRuns, SCHEDULE_HOURS, timeWords } from "../../lib/flowSchedule.ts";
 import { PLACES } from "../../lib/flowRunView.ts";
@@ -25,6 +26,7 @@ import { FilesStep } from "./FilesStep.tsx";
 import { DrawnInfo } from "./FlowDraw.tsx";
 import { GoesTo } from "./GoesTo.tsx";
 import { paneEntries, stepEntries } from "./loopMenu.tsx";
+import { noticeWords } from "../Notice.tsx";
 import { PanelHeading } from "./PanelHeading.tsx";
 import { focusRow, keepFocus, removeAndFocus } from "./removeStep.ts";
 import { StepIcon } from "./StepIcon.tsx";
@@ -171,7 +173,7 @@ function StepForm({ graph, node, problems, editButton, onEdit, roles }: { graph:
         </Box>
       )}
       {node.kind === "contracts" && <ContractsStep />}
-      {node.kind === "action" && <ActionStep kind={node.do} />}
+      {isNotify(node) ? <NotifyStep node={node} graph={graph} /> : node.kind === "action" && <ActionStep kind={node.do} />}
       {node.kind === "event" && (node.every ? <ScheduleStep id={node.id} every={node.every} /> : node.files && isAboutRules(node.on) ? <ArchitectureStep id={node.id} on={node.on as FlowFileEventKind} files={node.files} /> : node.files && isFileKind(node.on) ? <FilesStep id={node.id} on={node.on} files={node.files} /> : <EventStep on={node.on} start={flowStarts(graph).some((n) => n.id === node.id)} />)}
       {node.kind === "agent" && <AgentFields node={node} graph={graph} editButton={editButton} onEdit={onEdit} />}
       {node.kind === "parallel" && <GroupFields node={node} graph={graph} roles={roles} />}
@@ -366,6 +368,36 @@ function ActionStep({ kind }: { kind: FlowActionKind }) {
       </Text>
       <Text mt="1">{sayAs(ACTIONS[kind].about, engine)}</Text>
       <Text mt="1.5">There is nothing to set here: choose below what follows when it is done, and when it couldn't be or you said no. The next step is told which, and why.</Text>
+    </Box>
+  );
+}
+
+/** A notification: its words and its kind, and the card as it will show. */
+function NotifyStep({ node, graph }: { node: Extract<LoopNode, { do: "notify" }>; graph: LoopGraph }) {
+  const patch = (p: Partial<LoopNode>) => useLoopEditor.getState().patchStep(node.id, p);
+  const before = graph.nodes.find((n) => n.id === graph.edges.find((e) => e.to === node.id)?.from);
+  const text = fillNotice(node.text.trim(), { step: before?.label ?? shownName(graph), branch: "main" });
+  return (
+    <Box data-loop-action="notify">
+      <PanelHeading aside={node.text.length > NOTIFY_MAX * 0.8 ? `${node.text.length} / ${NOTIFY_MAX}` : undefined}>
+        <Tooltip content="{step} becomes the name of the step before this one, {branch} the checked-out branch. `Backticks` put a name in the code font.">
+          <span>Message</span>
+        </Tooltip>
+      </PanelHeading>
+      <Textarea aria-label="Message" size="sm" rows={2} maxLength={NOTIFY_MAX} placeholder="The review is done on {branch}" value={node.text} onChange={(e) => patch({ text: e.target.value.replace(/[\r\n\t]+/g, " ") })} />
+      <Box mt="2">
+        <SettingLine label="Kind" hint="The icon and its colour. Done and Information go by themselves after a few seconds, Warning and Failed stay until you close them.">
+          <Select variant="plain" fit label="Kind" value={node.tone} onValueChange={(v) => patch({ tone: v as FlowTone })} options={FLOW_TONES.map((t) => ({ value: t, label: TONE_WORDS[t] }))} />
+        </SettingLine>
+      </Box>
+      <Box mt="2" aria-label="How it looks" role="group">
+        <NoticeCard kind={node.tone} title={shownName(graph)}>
+          {text ? noticeWords(text) : "Your message"}
+        </NoticeCard>
+      </Box>
+      <Text mt="2" color="fg.muted">
+        {ACTIONS.notify.about}
+      </Text>
     </Box>
   );
 }

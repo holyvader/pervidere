@@ -41,7 +41,9 @@ export function runSteps(items: readonly AgentItem[], live: boolean): { steps: R
       continue;
     }
     const over = ENDS[it.phase];
-    if (at && at.name === it.step && at.round === it.iteration && (over || it.phase === "wait")) {
+    // two notifications of one name in a row are two steps
+    const ended = at?.state === "done" || at?.state === "failed";
+    if (at && at.name === it.step && at.round === it.iteration && (over || it.phase === "wait") && !(over && ended)) {
       if (over) at.state = over;
       at.detail = it.detail;
     } else steps.push({ key: i, name: it.step, round: it.iteration, max: it.max, state: over ?? "working", ...(it.detail ? { detail: it.detail } : {}), items: [] });

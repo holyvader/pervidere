@@ -10,6 +10,7 @@ import { chooseRunToCompare, compareWithPrevious, shownRun } from "./coverageCom
 import { runChangedTests } from "./testsChanged.ts";
 import { checkAll, showContracts, useContracts } from "./contracts.ts";
 import { writeContracts } from "./contractsDraft.ts";
+import { showNotices, useFlowNotices } from "./flowNotices.ts";
 import { runNow } from "./flowRuns.ts";
 import { useLoopFiles } from "./loopFiles.ts";
 import { loadTests, runAll, runFailed, runInContext, showTests, stopTests, toggleWatch, toggleWatchCoverage, useTests } from "./tests.ts";
@@ -374,6 +375,7 @@ export function listCommands(): Command[] {
     { id: "panel.problems", label: "View: Problems", run: () => showProblems() },
     { id: "panel.usages", label: "View: Usages", run: () => showPanel("usages") },
     { id: "panel.git", label: "View: Git Log", keys: keyHint("gitLog"), run: showGitLog },
+    ...(useFlowNotices.getState().list.length ? [{ id: "notifications.show", label: "View: Notifications", detail: "what your flows told you", run: () => showNotices(true) }] : []),
     ...(canWelcome() ? [{ id: "help.welcome", label: "Help: Welcome", run: () => showWelcome() }] : []),
     ...(canWhatsNew() ? [{ id: "help.whatsNew", label: "Help: What's New", run: () => openWhatsNew() }] : []),
     ...(useViewKeys.getState().parts.length ? [{ id: "help.viewKeys", label: "Help: Keys for This View", run: () => openViewKeys() }] : []),

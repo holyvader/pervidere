@@ -1,5 +1,5 @@
-import { type FlowFiles, flowFilesProblem, type FlowSchedule, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, TITLE_MAX } from "@pervidere/schema";
-import { ACTION_KINDS, ACTIONS } from "./flowActionWords.ts";
+import { FLOW_TONES, type FlowFiles, flowFilesProblem, type FlowSchedule, isNotify, type LoopEdge, type LoopGraph, type LoopNode, type LoopWhen, NOTIFY_MAX, TITLE_MAX } from "@pervidere/schema";
+import { ACTION_KINDS, ACTIONS, TONE_WORDS } from "./flowActionWords.ts";
 import { EVENT_KINDS, EVENTS } from "./flowEvents.ts";
 import { filesLine, isAboutRules, isFileKind } from "./flowFiles.ts";
 import { SCHEDULE_HOURS, scheduleWords } from "./flowSchedule.ts";
@@ -70,6 +70,7 @@ function stepOf(v: unknown, i: number, was: (id: string) => LoopNode | undefined
     }
     case "action": {
       const act = ACTION_KINDS.find((k) => k === v.do);
+      if (act === "notify") return { ...base, kind: "action", do: act, text: oneLine(v.text, NOTIFY_MAX), tone: FLOW_TONES.find((t) => t === v.tone) ?? "info" };
       return act ? { ...base, kind: "action", do: act, label: ACTIONS[act].label } : `${who}: there is no action "${String(v.do)}".`;
     }
     case "contracts":
@@ -149,7 +150,7 @@ export function drawnFlow(text: string, { base, name }: { base?: LoopGraph; name
     if (!isObj(e) || typeof e.from !== "string" || typeof e.to !== "string" || !ids.has(e.from) || !ids.has(e.to)) return `Connection ${i + 1} leads from or to a step that isn't there.`;
     if (branch(e.from) || branch(e.to)) return `Connection ${i + 1} leads to a step inside a parallel group: connect the group.`;
     const { from, to } = e;
-    const when: LoopWhen = e.when === "pass" || e.when === "fail" ? e.when : "always";
+    const when: LoopWhen = isNotify(nodes.find((n) => n.id === from)) ? "always" : e.when === "pass" || e.when === "fail" ? e.when : "always";
     if (edges.some((x) => x.from === from && x.when === when)) return `Two connections from "${nodes.find((n) => n.id === from)!.label}" are taken at the same time.`;
     let id = base?.edges.find((x) => x.from === from && x.to === to && x.when === when)?.id;
     for (let k = 1; !id; k++) if (!used.has(`c-${k}`)) id = `c-${k}`;
@@ -245,6 +246,10 @@ function stepWords(a: LoopNode, b: LoopNode): string[] {
   }
   if (a.kind === "script" && b.kind === "script" && a.script !== b.script) out.push(`${a.script || "no script"} → ${b.script || "no script"}`);
   if (a.kind === "human" && b.kind === "human" && a.instructions !== b.instructions) out.push("Another question");
+  if (isNotify(a) && isNotify(b)) {
+    if (a.text !== b.text) out.push("Another message");
+    if (a.tone !== b.tone) out.push(`${TONE_WORDS[a.tone]} → ${TONE_WORDS[b.tone]}`);
+  } else if (a.kind === "action" && b.kind === "action" && a.do !== b.do) out.push(`${ACTIONS[a.do].label} → ${ACTIONS[b.do].label}`);
   if (a.kind === "parallel" && b.kind === "parallel" && a.join !== b.join) out.push(b.join === "any" ? "Any approves" : "All approve");
   if (a.kind === "agent" && b.kind === "agent") {
     if (a.agent !== b.agent) out.push(`Role: ${a.agent || "Default"} → ${b.agent || "Default"}`);

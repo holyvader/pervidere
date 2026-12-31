@@ -239,7 +239,7 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
   });
   test("version 1 can't hold a group; a newer version is invalid", () => {
     expect(err(save(grouped(1)))).toBe(flowNeeds(2, "parallel groups"));
-    expect(err(save({ ...graph(), version: 12 }))).toBe("made by a newer version of the app");
+    expect(err(save({ ...graph(), version: 13 }))).toBe("made by a newer version of the app");
     expect(save({ ...graph(), version: "2" }).status).toBe(400);
   });
   test("a contracts step: version 4, saved without settings, never the start", () => {
@@ -286,11 +286,23 @@ describe("parallel groups and the loop file version (F1, A9)", () => {
     expect(save({ ...sch(undefined), version: 5, name: "two", nodes: [...g.nodes, { id: "s", kind: "event", label: "Push", on: "push", x: 0, y: 0 }] }).status).toBe(200);
     expect(list().loops.find((l) => l.name === "two")!.graph).toMatchObject({ version: 7 });
   });
+  test("a notification: version 12, one line, one of four kinds; an empty text can be saved", () => {
+    const g = graph();
+    const at = `nodes[${g.nodes.length}]`;
+    const tell = (over: object = {}, version = 12) => ({ ...g, version, nodes: [...g.nodes, { id: "t", kind: "action", label: "Tell", do: "notify", text: "Done", tone: "done", rm: 1, x: 0, y: 0, ...over }] });
+    expect(err(save(tell({}, 11)))).toBe(flowNeeds(12, "a notification"));
+    for (const text of [undefined, "a\nb", "x".repeat(201)]) expect(err(save(tell({ text })))).toBe(inFlow(`${at}.text`, "one line, up to 200 characters"));
+    expect(err(save(tell({ tone: "loud" })))).toBe(inFlow(`${at}.tone`, "done, info, warning, failed"));
+    expect(save(tell()).status).toBe(200);
+    expect(list().loops[0]!.graph).toMatchObject({ version: 12 });
+    expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "t", kind: "action", label: "Tell", do: "notify", text: "Done", tone: "done", x: 0, y: 0 });
+    expect(save({ ...tell({ text: "" }), name: "empty" }).status).toBe(200);
+  });
   test("an action step: version 5, one of the three", () => {
     const g = graph();
     const ac = (d: string, version = 5) => ({ ...g, version, nodes: [...g.nodes, { id: "a", kind: "action", label: "Push", do: d, force: true, x: 0, y: 0 }] });
     expect(err(save(ac("push", 4)))).toBe(flowNeeds(5, "an action step"));
-    expect(err(save(ac("force-push")))).toBe(`nodes[${g.nodes.length}].do: commit, push, request`);
+    expect(err(save(ac("force-push")))).toBe(`nodes[${g.nodes.length}].do: commit, push, request, notify`);
     expect(save(ac("push")).status).toBe(200);
     expect(list().loops[0]!.graph!.nodes.at(-1)).toEqual({ id: "a", kind: "action", label: "Push", do: "push", x: 0, y: 0 });
   });

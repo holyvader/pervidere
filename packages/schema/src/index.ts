@@ -858,7 +858,9 @@ export type LoopNode =
   /** Something that happens in the project. As a start it can run the flow by itself; later on the flow waits for it. Nothing to set, but a schedule's times (`every`, only with "schedule"). */
   | { id: string; kind: "event"; label: string; on: FlowEventKind; every?: FlowSchedule; /** A file event's settings (version 9). */ files?: FlowFiles; x: number; y: number }
   /** Something the app does in git itself: done, or not (refused, declined, failed). Nothing to set. */
-  | { id: string; kind: "action"; label: string; do: FlowActionKind; x: number; y: number }
+  | { id: string; kind: "action"; label: string; do: FlowGitAction; x: number; y: number }
+  /** A notification in the app (version 12). It has no result: one connection, always, and what came before it goes on past it. */
+  | { id: string; kind: "action"; label: string; do: "notify"; /** One line; `{step}` and `{branch}` are filled in. */ text: string; tone: FlowTone; x: number; y: number }
   | { id: string; kind: "end"; label: string; x: number; y: number }
   /** A parallel group: its branches (the agent steps naming it) run at once; `join` decides when it has pass / fail connections. */
   | { id: string; kind: "parallel"; label: string; join: "all" | "any"; x: number; y: number };
@@ -871,8 +873,8 @@ export interface LoopEdge {
   max?: number;
 }
 export interface LoopGraph {
-  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill, 9 for an event about files, 10 for one about the architecture, 11 for a manual start (the lowest version that can hold it). */
-  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11;
+  /** 1, 2 when the graph has a parallel group, 3 when a branch edits its own copy, 4 when it checks the contracts, 5 when it has an event or an action, 6 for the events beyond commit, push, request and merged, 7 for a schedule, more than one start or a time limit, 8 when a step names a skill, 9 for an event about files, 10 for one about the architecture, 11 for a manual start, 12 for a notification (the lowest version that can hold it). */
+  version: 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12;
   /** = the file name. */
   name: string;
   /** What the user calls it, in any words; absent: its `name`, which stays what it is saved and found by. */
@@ -1574,7 +1576,14 @@ export interface RemoteMain {
   error?: string;
 }
 /** What a flow's action step does (viewer/src/lib/flowActions.ts). */
-export type FlowActionKind = "commit" | "push" | "request";
+export type FlowActionKind = FlowGitAction | "notify";
+export type FlowGitAction = "commit" | "push" | "request";
+/** What kind of news a flow's notification is: its card's icon and colour. */
+export type FlowTone = "done" | "info" | "warning" | "failed";
+export const FLOW_TONES: readonly FlowTone[] = ["done", "info", "warning", "failed"];
+/** The longest text of a flow's notification. */
+export const NOTIFY_MAX = 200;
+export const isNotify = (n: LoopNode | undefined): n is Extract<LoopNode, { do: "notify" }> => n?.kind === "action" && n.do === "notify";
 /** POST /api/git/open-request {check: true}: the pull / merge request that would be opened. */
 export interface RequestPlan {
   provider: "github" | "gitlab";

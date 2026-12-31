@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.186
+- New: Flows can send you a notification (#307)
+  In a flow: Do › Send notification, with your message and its kind. It shows in every view, opens the run, and never holds the flow up.
+  The bell in the status bar keeps the last hundred, and counts the ones you haven't seen.
+  In the background it is a system notification too: Settings › Assistants › Notify me while Pervidere is in the background.
+
 ## 0.8.185
 - New: Ask an assistant for a theme (#306)
   Settings › Appearance › New theme with Claude, Codex or Gemini: say how it should look, and it shows in the whole app. Save keeps it.

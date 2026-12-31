@@ -292,5 +292,11 @@ IDE-210 a theme can be asked of any assistant that is on, in words: it shows in 
   tags: settings
 IDE-211 of an assistant's answer only a name, a shape and plain colours are used: what can't be read or told apart goes back to it once, then the app moves what still can't be read and says which; it is sent the wish and the theme, nothing of a project, and needs none
   tags: settings, security
+IDE-212 a notification a flow sends shows in every view, under the flow's name, and opens its run; several wait in line, the app's own messages take none away, one that says something is wrong stays until you close it and the time of the others counts only while the window is in front; in the background it is a system notification too, under the setting that covers waiting assistants
+  tags: flows
+IDE-213 a notification changes nothing else in a flow: the run ends as it would without it, and the next step is told what the step before it said
+  tags: flows
+IDE-214 what flows told you is kept behind the bell in the status bar, newest first and across a restart, the last hundred until you clear them; it counts the ones you haven't seen, and isn't there while there are none
+  tags: flows
 IDE-209 a right-click on either rail, on an icon or beside them, offers New panel…: the panel an assistant makes, or a ready-made one, opens in the place that was clicked, the top or the bottom one of that side
   tags: panels, menus

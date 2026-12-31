@@ -11,7 +11,7 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
-## 0.8.181
+## 0.8.182
 - New: Dialogs can be made wider and taller (#304)
   Drag a side, the bottom or a bottom corner. Each dialog keeps its size; a double-click on the edge resets it.
 - Better: A dialog's buttons are always in view at its bottom (#304)

@@ -11,6 +11,11 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.174
+- Fixed: A flow's review no longer asks before each file search in its own worktree (#298)
+  When the project is one folder of a monorepo, Claude reads the rest of that worktree, node_modules too, without asking.
+  Writing outside the project, commands, and reading outside the worktree still ask.
+
 ## 0.8.172
 - Better: From tickets in Projects groups the list by ticket (#295)
   Each ticket has its title and number once, with the projects it is checked out in under it, newest ticket first.

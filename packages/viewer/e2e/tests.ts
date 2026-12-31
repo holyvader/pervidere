@@ -257,7 +257,7 @@ try {
     const before = await colorOf();
     const dialog = () => page.getByRole("dialog");
     await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
-    await dialog().getByRole("button", { name: /New theme/ }).click();
+    await dialog().getByRole("button", { name: /New theme from/ }).click();
     check((await dialog().getByText("Tests & coverage", { exact: true }).count()) === 1 && (await dialog().getByRole("img", { name: "Tests sample" }).count()) === 1, "themes: the editor has a Tests & coverage group and a sample");
     const failedInput = dialog().getByRole("textbox", { name: "Failed", exact: true });
     await failedInput.fill("#ff00aa");

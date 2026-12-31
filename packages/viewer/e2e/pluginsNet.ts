@@ -805,7 +805,7 @@ async function jiraSection() {
     });
     const before = await look();
     await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
-    await dialog().getByRole("button", { name: /New theme/ }).click();
+    await dialog().getByRole("button", { name: /New theme from/ }).click();
     const set = async (label: string, hex: string) => {
       const input = dialog().getByRole("textbox", { name: label, exact: true });
       await input.fill(hex);

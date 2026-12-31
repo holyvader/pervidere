@@ -52,6 +52,7 @@
     "./flow-draft": "./src/flowDraft.ts",
     "./flow-files": "./src/flowFiles.ts",
     "./panels": "./src/panels.ts",
+    "./theme-draft": "./src/themeDraft.ts",
     "./fake-agent": "./src/fakeAgent.ts",
     "./branch-run": "./src/branchRun.ts",
     "./threads": "./src/threads.ts",

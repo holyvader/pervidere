@@ -102,6 +102,7 @@ export {
   type ThemeState,
   useAppThemes,
 } from "./appThemes.ts";
+export { changeTheme, readThemeAnswer, type ThemeAnswer, themeColourList, themePatch, type ThemePatch, undoPatch } from "./themeAnswer.ts";
 export { spinnerElement } from "./components/spinnerElement.ts";
 export { chevronElement } from "./components/chevronElement.ts";
 export { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";

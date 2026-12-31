@@ -13,7 +13,7 @@
  * with `pervidere.themeLight` / `pervidere.themeDark`; custom themes live in `pervidere.customThemes`.
  */
 import { useSyncExternalStore } from "react";
-import { contrast, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
+import { contrast, distance, isDark, isHex, mix, normalizeHex, oklch, toOklch } from "./color.ts";
 import { DEFAULT_DIAGRAM_PALETTE, diagramSelections } from "./diagramPalettes.ts";
 import { CONTRACT_TONES, type ContractTone, DEBUG_TONES, type DebugTone, FIND_COLORS, FIND_CONTRAST, NOTICE_TONES, type NoticeKind, COVERAGE_DELTA_TONES, COVERAGE_NONE, COVERAGE_TONES, type CoverageTones, DIFF_TONES, GRAPHITE_CARD_BG, type Oklch, HTTP_TONES, type HttpTone, PREVIEW_TONES, PROJECT_TONES, type PreviewTone, type ProjectTone } from "./statusTones.ts";
 import { inTokenScopes } from "./tokens.ts";
@@ -822,7 +822,7 @@ export function optionalDefaults(theme: Pick<AppTheme, "mode" | "colors" | "exac
 export const THEME_SHAPES = ["simple", "round", "cut"] as const;
 export type ThemeShape = (typeof THEME_SHAPES)[number];
 export const DEFAULT_SHAPE: ThemeShape = "cut";
-const isShape = (v: unknown): v is ThemeShape => (THEME_SHAPES as readonly unknown[]).includes(v);
+export const isShape = (v: unknown): v is ThemeShape => (THEME_SHAPES as readonly unknown[]).includes(v);
 
 export interface AppTheme {
   id: string;
@@ -1027,20 +1027,45 @@ export function themeVariables(theme: AppTheme): Record<string, string> {
   return Object.fromEntries(Object.entries({ ...themeTokens(theme), ...accentTokens(theme), ...shapeTokens(theme), ...issueTokens(theme), ...testTokens(theme), ...coverageTokens(theme), ...deltaTokens(theme), ...previewTokens(theme), ...projectTokens(theme), ...httpTokens(theme), ...contractTokens(theme), ...debugTokens(theme), ...noticeTokens(theme), ...findTokens(theme) }).map(([k, v]) => [cssVar(k), v]));
 }
 
-/** What a theme does badly, worst first: text that doesn't read on its ground. */
+/** A colour that has to be read on another, and how well: WCAG contrast. */
+export interface ReadCheck {
+  fg: keyof ThemeColors;
+  bg: keyof ThemeColors;
+  min: number;
+  what: string;
+}
+const fieldLabel = (key: keyof ThemeColors) => THEME_COLOR_FIELDS.find((f) => f.key === key)!.label;
+
+/** What must read on what, for the colours that are set. */
+export function readChecks(colors: ThemeColors): ReadCheck[] {
+  const onCode = (fg: keyof ThemeColors): ReadCheck => ({ fg, bg: "code", min: 4.5, what: `${fieldLabel(fg)} on code` });
+  return [
+    { fg: "text", bg: "background", min: 4.5, what: "Text on panels" },
+    { fg: "text", bg: "sidebar", min: 4.5, what: "Text on the toolbar" },
+    ...(["keyword", "type", "name", "string"] as const).map(onCode),
+    ...CODE_COLOR_KEYS.filter((k) => colors[k]).map(onCode),
+    { fg: "comment", bg: "code", min: 3, what: "Comments on code" },
+    // a pill's text is moved until it reads, but a band too close to the text can't be fixed for it
+    ...(colors.issueHeader ? [{ fg: "text", bg: "issueHeader", min: 4.5, what: "Text on the ticket header" } as const] : []),
+  ];
+}
+
+/** Nearer than this in OKLab, two code colours look the same (the closest pair of a built-in theme is 0.07). */
+const ALIKE = 0.05;
+/** The main code colours that can't be told apart, by pairs. */
+export function alikeCodeColors(colors: ThemeColors): [keyof ThemeColors, keyof ThemeColors][] {
+  const keys = ["keyword", "type", "name", "string"] as const;
+  return keys.flatMap((a, i) => keys.slice(i + 1).filter((b) => distance(colors[a], colors[b]) < ALIKE).map((b): [keyof ThemeColors, keyof ThemeColors] => [a, b]));
+}
+
+/** What a theme does badly, worst first: text that doesn't read on its ground, code colours that look the same. */
 export function themeWarnings(colors: ThemeColors): string[] {
   const out: string[] = [];
-  const check = (fgKey: keyof ThemeColors, bgKey: keyof ThemeColors, min: number, what: string) => {
-    const r = contrast(colors[fgKey]!, colors[bgKey]!);
-    if (r < min) out.push(`${what}: ${r.toFixed(1)} : 1 (needs ${min})`);
-  };
-  check("text", "background", 4.5, "Text on panels");
-  check("text", "sidebar", 4.5, "Text on the toolbar");
-  for (const k of ["keyword", "type", "name", "string"] as const) check(k, "code", 4.5, `${THEME_COLOR_FIELDS.find((f) => f.key === k)!.label} on code`);
-  for (const k of CODE_COLOR_KEYS) if (colors[k]) check(k, "code", 4.5, `${THEME_COLOR_FIELDS.find((f) => f.key === k)!.label} on code`);
-  check("comment", "code", 3, "Comments on code");
-  // a pill's text is moved until it reads, but a band too close to the text can't be fixed for it
-  if (colors.issueHeader) check("text", "issueHeader", 4.5, "Text on the ticket header");
+  for (const c of readChecks(colors)) {
+    const r = contrast(colors[c.fg]!, colors[c.bg]!);
+    if (r < c.min) out.push(`${c.what}: ${r.toFixed(1)} : 1 (needs ${c.min})`);
+  }
+  for (const [a, b] of alikeCodeColors(colors)) out.push(`${fieldLabel(a)} and ${fieldLabel(b).toLowerCase()} look the same in code`);
   return out;
 }
 
@@ -1133,7 +1158,7 @@ const over = (ground: string, v: unknown): string | undefined => {
   return m ? mix(ground, `#${m[1]!.toLowerCase()}`, parseInt(m[2]!, 16) / 255) : solidHex(v);
 };
 
-const solidHex = (v: unknown): string | undefined => {
+export const solidHex = (v: unknown): string | undefined => {
   if (!isString(v)) return undefined;
   const m = /^#([0-9a-f]{6})[0-9a-f]{2}$/i.exec(v.trim());
   const hex = m ? `#${m[1]}` : v.trim();

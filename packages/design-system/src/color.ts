@@ -58,6 +58,14 @@ export function mix(a: string, b: string, t: number): string {
   return toHex(fromOklab([p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t, p[2] + (q[2] - p[2]) * t]));
 }
 
+/** How far apart two hex colours look (OKLab: 0 the same, 1 black and white). */
+export function distance(a: string, b: string): number {
+  const [x, y] = [parseHex(a), parseHex(b)];
+  if (!x || !y) return 1;
+  const [p, q] = [toOklab(x), toOklab(y)];
+  return Math.hypot(p[0] - q[0], p[1] - q[1], p[2] - q[2]);
+}
+
 /** WCAG relative luminance (0 black – 1 white). */
 export function luminance(hex: string): number {
   const rgb = parseHex(hex);

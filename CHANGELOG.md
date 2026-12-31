@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.185
+- New: Ask an assistant for a theme (#306)
+  Settings › Appearance › New theme with Claude, Codex or Gemini: say how it should look, and it shows in the whole app. Save keeps it.
+  In the theme editor, say what should change; colours you don't mention stay, and Undo takes the last change back.
+  The app checks that text and code can be read, and says which colours it had to move.
+
 ## 0.8.184
 - New: Right-click a side bar to add a panel an assistant makes for you (#305)
   New panel… is in the menu of every icon and of the empty part, on the left and on the right.

@@ -76,7 +76,7 @@ async function run(mode: "dark" | "light") {
   check(now.w === was.w, `LOOK-R48 ${mode}: a double-click resets the width (${now.w})`);
 
   // the theme editor
-  await dialog.getByRole("button", { name: /^New theme/ }).click();
+  await dialog.getByRole("button", { name: /^New theme from/ }).click();
   const save = dialog.getByRole("button", { name: "Save", exact: true });
   const inView = async () => {
     await settle();

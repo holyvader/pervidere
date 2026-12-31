@@ -27,6 +27,7 @@ import { optimizeImports } from "./contextActions.ts";
 import { editorPrefs, setEditorPrefs } from "./editorPrefs.ts";
 import { showProblems } from "./problems.ts";
 import { foldAll, unfoldAll } from "@codemirror/language";
+import { openAiTheme } from "./aiTheme.ts";
 import { openReplace } from "./findPanel.ts";
 import { isMac, keyHint } from "./keymap.ts";
 import { newTerminal, showTerminal } from "./terminal.ts";
@@ -434,6 +435,7 @@ export function aiCommands(): Command[] {
         useThreads.setState({ creating: true });
       },
     },
+    { id: "theme.new", label: `${name}: New Theme…`, run: () => openAiTheme() },
     { id: "claude.follow", label: `${name}: Follow ${name} edits`, detail: useAgent.getState().follow ? "on" : "off", run: () => useAgent.getState().setFollow(!useAgent.getState().follow) },
   ];
 }

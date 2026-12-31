@@ -33,7 +33,7 @@ async function run(mode: "dark" | "light") {
 
   await page.keyboard.press("Control+,");
   const dialog = page.getByRole("dialog");
-  await dialog.getByRole("button", { name: /^New theme/ }).click();
+  await dialog.getByRole("button", { name: /^New theme from/ }).click();
   const shape = dialog.getByRole("radiogroup", { name: "Shape" });
   const pick = (name: string) => shape.getByRole("radio", { name }).click();
 

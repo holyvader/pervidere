@@ -13,6 +13,7 @@
     "e2e:server-debug": "bun e2e/serverDebug.ts",
     "bench": "bun e2e/bench.ts",
     "e2e:dialogs": "bun e2e/dialogs.ts",
+    "e2e:ai-theme": "bun e2e/aiTheme.ts",
     "e2e:settings-kept": "bun e2e/settingsKept.ts",
     "e2e:plugins": "bun e2e/plugins.ts",
     "e2e:plugins-net": "bun e2e/pluginsNet.ts",

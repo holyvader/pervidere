@@ -285,6 +285,7 @@ try {
     check(has(await menuLabels(), "Copy"), "themes: the Base branch row's menu: Copy");
     await page.keyboard.press("Escape");
     await page.waitForTimeout(400);
+    await dialog().getByRole("button", { name: "Save", exact: true }).click();
     await page.keyboard.press("Escape");
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
     const after = await colorOf();
@@ -292,8 +293,6 @@ try {
     const stored = await page.evaluate(() => JSON.parse(localStorage.getItem("pervidere.customThemes") ?? "[]").at(-1)?.colors ?? {});
     check(stored.testFailed === "#ff00aa" && !("testPassed" in stored), "themes: stored with the theme; unset ones stay unset");
     await page.evaluate(() => (window as any).__pv.getState().setSettingsOpen(true, "Appearance"));
-    const done = dialog().getByRole("button", { name: "Done", exact: true });
-    if (await done.isVisible().catch(() => false)) await done.click();
     await dialog().getByRole("radio", { name: "Graphite", exact: true }).click();
     await page.keyboard.press("Escape");
     await dialog().waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});

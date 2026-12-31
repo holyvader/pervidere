@@ -354,3 +354,7 @@ tickets: #293
 ## IDE-206 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
 Bart (2026-12-31): "when From tickets is selected I would like to have grouped this view by ticket". One ticket often spans several repositories, and by project its title was repeated in each. He picked two-line rows over one-line ones, where long project names were cut.
 tickets: #295
+
+## IDE-207 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
+Bart (2026-12-31): "Changing a setting on the left should ask me if I want to leave the current view without saving". The editor used to store every pick by itself, so there was no way back and nothing to ask about: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
+tickets: #302

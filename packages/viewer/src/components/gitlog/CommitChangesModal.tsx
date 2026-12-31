@@ -69,7 +69,7 @@ export function CommitChangesModal({
     <Modal
       open
       onOpenChange={(o) => !o && onClose()}
-      size="cover"
+      size="cover" resizeId="commit-changes"
       height="min(860px, calc(100dvh - 80px))"
       flush
       title={

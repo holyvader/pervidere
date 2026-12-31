@@ -157,7 +157,7 @@ export function EditPropsModal({ inst, node, live: instance, hooks, shapes, open
     <Modal
       open={open}
       onOpenChange={(o) => !o && close()}
-      size="md"
+      size="md" resizeId="edit-props"
       title={`Edit ${node.name}`}
       description="Applied on Save. Props stay until its parent renders it again."
       footer={

@@ -56,7 +56,7 @@ function Ask({ root, graph, scope, on }: { root: string; graph: LoopGraph; scope
     <Modal
       open
       onOpenChange={(o) => !o && close()}
-      size="md"
+      size="md" resizeId="flow-ask"
       title={on ? `Let ${shownName(graph)} run by itself?` : `Run ${shownName(graph)}`}
       description={on ? "On this computer, while Pervidere runs with this project open." : "In the Flows view, apart from the chat."}
       onContextMenu={(e) => {

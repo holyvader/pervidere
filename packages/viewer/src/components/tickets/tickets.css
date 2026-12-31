@@ -3,7 +3,7 @@
 .pv-ticket__bar { display: flex; align-items: center; gap: 10px; }
 .pv-ticket__bar > :first-child { flex: 1; min-width: 0; }
 .pv-ticket__code { font: var(--pv-text-note) var(--chakra-fonts-mono); }
-.pv-ticket__list { height: min(420px, calc(100dvh - 330px)); min-height: 120px; overflow: auto; outline: none; }
+.pv-ticket__list { height: calc(var(--pv-dialog-h, min(420px, 100dvh - 330px) + 236px) - 236px); min-height: 120px; overflow: auto; outline: none; }
 .pv-ticket__list:focus-visible { outline: 1.5px solid var(--chakra-colors-selection-solid); outline-offset: 2px; }
 .pv-ticket__section { display: flex; align-items: center; gap: 8px; padding: 12px 12px 5px; font-size: var(--pv-text-note); font-weight: 600; color: var(--chakra-colors-fg-muted); }
 .pv-ticket__row, .pv-ticket__message { display: flex; align-items: center; gap: 12px; min-height: 46px; box-sizing: border-box; padding: 7px 12px; }

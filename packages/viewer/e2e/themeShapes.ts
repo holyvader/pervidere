@@ -89,7 +89,7 @@ async function run(mode: "dark" | "light") {
   await page.getByRole("menuitem", { name: "Use Simple" }).click();
   check((await shape.getByRole("radio", { name: "Simple" }).getAttribute("aria-checked")) === "true", `${mode}: the right-click menu picks a shape`);
   await pick("Round");
-  await page.waitForTimeout(600);
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
   await page.reload();
   await page.waitForFunction(() => document.documentElement.getAttribute("data-shape") === "round", null, { timeout: 20_000 });
   check(true, `${mode}: the shape is kept with the theme after a reload`);

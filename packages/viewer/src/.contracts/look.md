@@ -50,3 +50,5 @@ LOOK-R42 with any diagram colours the theme's accent is on the selected tab, the
   tags: settings
 LOOK-R43 the theme's shape, Simple, Round or Cut, is on tabs, switches, buttons, fields, messages and dialogs alike: Simple is square, Round rounds a tab's two top corners only; hexagons and the diagram's cards keep their form
 LOOK-R44 a selected tab never touches the top of its bar: every boxed tab starts 3px under it, in every theme and shape
+LOOK-R45 the buttons of a dialog are always in view at its bottom, however long what it shows is and however small it is: that scrolls above them
+LOOK-R46 a dialog can be made wider and taller by dragging its sides, its bottom and its bottom corners, never past the window; its size is kept for that dialog and a double-click on the edge gives its own back; only a small question keeps its size

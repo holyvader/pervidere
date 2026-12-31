@@ -187,6 +187,8 @@ else fail("no theme tiles in Settings");
 await page.getByRole("dialog").getByRole("button", { name: /^New theme/ }).click();
 await expectMenu("theme editor: Interface sample", page.locator('[data-theme-sample="Interface"]'), ["Reset Interface colours"], { inDialog: true });
 await expectMenu("theme editor: Shape", page.getByRole("dialog").getByRole("radio", { name: "Round" }), ["Use Simple", "Use Round", "Copy", "Reset Shape to the default"], { inDialog: true });
+await expectMenu("theme editor: its bar of buttons", page.locator("[role=dialog] [data-dialog-actions]"), ["Save", "Cancel", "Duplicate", "Export file", "Copy", "Delete"], { inDialog: true });
+await expectMenu("a dialog's edge", page.locator('[role=dialog] .pv-dialog-edge[data-edge="right"]'), ["Reset the width", "Reset the height"], { inDialog: true });
 await page.getByRole("dialog").getByRole("button", { name: "Delete", exact: true }).click();
 await page.getByRole("dialog").getByRole("button", { name: "Delete for good?" }).click();
 const para = page.getByRole("dialog").locator("p, label").filter({ hasText: /\w{4,}/ }).first();

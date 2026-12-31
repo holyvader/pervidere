@@ -284,3 +284,5 @@ IDE-205 All changes and Compare have a switch, Hide whitespace changes, off at f
   tags: git
 IDE-206 From tickets in the Projects list groups by ticket: the ticket's title and key once, a tracker project's newest first, and under it a row for each project it is checked out in, by the project's name, with the branch only when one project has it twice; a folded ticket says how many of its projects run and need you; the other filters stay by project
   tags: projects
+IDE-207 a change in the theme editor shows in the whole app at once and is kept only by Save; with changes, another section, a search in Settings and closing it ask first: Keep editing, Don’t save, which puts the theme back, or Save
+  tags: settings

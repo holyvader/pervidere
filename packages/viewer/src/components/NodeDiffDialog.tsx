@@ -90,9 +90,9 @@ export function NodeDiffDialog({ node, snapshot }: { node: GraphNode; snapshot: 
     </Flex>
   );
   return (
-    <Modal open onOpenChange={(o) => !o && close()} title={title} size="cover">
+    <Modal open onOpenChange={(o) => !o && close()} title={title} size="cover" resizeId="element-diff">
       {/* the window less the dialog's margins and title: the tree and the code scroll each on their own */}
-      <Flex h="calc(100dvh - 190px)" minH="0" gap="3">
+      <Flex h="100%" minH="0" gap="3">
         {treeOpen ? (
           <>
           <Flex direction="column" w={`${shownWidth}px`} flexShrink={0} minH="0" borderWidth="1px" borderColor="border" rounded="lg" overflow="hidden" bg="panel.bg">

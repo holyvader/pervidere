@@ -81,7 +81,7 @@ function Conflict({ root, file }: Target) {
     { type: "item", value: "reload", label: "Reload from disk", disabled, onSelect: () => void resolve("reload") },
     { type: "item", value: "overwrite", label: "Overwrite", disabled, onSelect: () => void resolve("overwrite") },
   ];
-  return <Modal open size="xl" title="File changed on disk" description={file} initialFocusEl={cancel} onOpenChange={(open) => !open && !busy && dismiss()}
+  return <Modal open size="xl" resizeId="file-conflict" title="File changed on disk" description={file} initialFocusEl={cancel} onOpenChange={(open) => !open && !busy && dismiss()}
     footer={<Flex wrap="wrap" gap="2">
       <Button ref={cancel} size="sm" variant="ghost" disabled={busy} onClick={dismiss}>Cancel</Button>
       <Button size="sm" variant="outline" disabled={disabled} onClick={() => void resolve("reload")}>Reload from disk</Button>
@@ -93,8 +93,8 @@ function Conflict({ root, file }: Target) {
       <Text fontSize="sm">Reload replaces your edits. Overwrite saves your original edits. To merge, edit the right side and apply it, then save.</Text>
       <details><summary>Common ancestor</summary><pre style={{ maxHeight: "18vh", overflow: "auto" }}>{local?.base}</pre></details>
       <Flex gap="3" mt="3" fontSize="sm">
-        <Box flex="1" minW="0">On disk<pre style={{ height: "36vh", overflow: "auto", margin: 0 }}>{disk ?? "Loading…"}</pre></Box>
-        <Box flex="1" minW="0">Your edits / merge result<textarea aria-label="Merge result" wrap="off" style={{ width: "100%", height: "36vh", fontFamily: "monospace", border: "1px solid currentColor" }} value={merged} onChange={(e) => setMerged(e.target.value)} /></Box>
+        <Box flex="1" minW="0">On disk<pre style={{ height: "max(120px, calc(var(--pv-dialog-h, 36vh + 280px) - 280px))", overflow: "auto", margin: 0 }}>{disk ?? "Loading…"}</pre></Box>
+        <Box flex="1" minW="0">Your edits / merge result<textarea aria-label="Merge result" wrap="off" style={{ width: "100%", height: "max(120px, calc(var(--pv-dialog-h, 36vh + 280px) - 280px))", fontFamily: "monospace", border: "1px solid currentColor" }} value={merged} onChange={(e) => setMerged(e.target.value)} /></Box>
       </Flex>
     </Box>
   </Modal>;

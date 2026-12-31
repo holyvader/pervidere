@@ -13,8 +13,7 @@ export {
   DEFAULT_THEME,
   deleteCustomTheme,
   duplicateTheme,
-  editCustomTheme,
-  flushThemeEdits,
+  endThemePreview,
   getAppTheme,
   getThemeState,
   onAppThemeChange,
@@ -111,7 +110,8 @@ export { BoundaryChip, CodeChip, KindChip } from "./components/Chip.tsx";
 export { DataTable, type DataTableColumn, type DataTableProps } from "./components/DataTable.tsx";
 export { EmptyState, type EmptyStateProps } from "./components/EmptyState.tsx";
 export { ItemRow, type ItemRowProps } from "./components/ItemRow.tsx";
-export { Modal, type ModalProps } from "./components/Modal.tsx";
+export { Modal, ModalActions, type ModalProps } from "./components/Modal.tsx";
+export { dialogSizeMenu, readDialogSize, resizeDialog, storeDialogSize } from "./components/modalSize.tsx";
 export { PANEL_STRIP, Panel, PanelBar, PanelHeader, PanelSection, type PanelCollapse, type PanelResize, type PanelSectionProps } from "./components/Panel.tsx";
 export { PropertyList, type PropertyItem } from "./components/PropertyList.tsx";
 export { type ActiveFilter, FilterButton, type FilterButtonProps, type FilterChoice, FilterChoices, FilterField, type FilterFieldProps, FilterRow, filterWord } from "./components/FilterRow.tsx";

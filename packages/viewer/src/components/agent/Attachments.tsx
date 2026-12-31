@@ -66,7 +66,7 @@ function FilePreview({ f, list, at }: { f: AgentFile; list: AgentFile[]; at: num
     <Modal
       open
       onOpenChange={(o) => !o && closePreview()}
-      size="cover"
+      size="cover" resizeId="attachment"
       title={f.name}
       description={`${f.type || "Unknown type"} · ${sizeText(f.size)}${list.length > 1 ? ` · ${at + 1} of ${list.length}` : ""}`}
       flush

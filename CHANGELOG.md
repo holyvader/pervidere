@@ -11,6 +11,14 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.180
+- New: Dialogs can be made wider and taller (#302)
+  Drag a side, the bottom or a bottom corner. Each dialog keeps its size; a double-click on the edge resets it.
+- Better: A dialog's buttons are always in view at its bottom (#302)
+- Better: The theme editor has Save and Cancel (#302)
+  Colours still change in the whole app at once, but are kept only when you save.
+  Going to another setting or closing Settings with unsaved changes asks first.
+
 ## 0.8.179
 - Fixed: A new worktree of a trusted project no longer asks if you trust it (#301)
   It follows its project from New worktree, from a ticket and from a chat, also when their assistant files differ.

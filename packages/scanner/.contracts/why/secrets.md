@@ -4,9 +4,9 @@
 Bart (2026-12-29): "once trusted - it should stay like that". Before, trust ended with the app and with every change of a flow, agent or skill, also one saved in the app. The price: assistant files that come with a pull run without another question. Trust is kept in the app's data folder, never in the project, and only for the same folder: another one put at its path is asked about
 tickets: #235, #236
 
-## SEC-7 a worktree the app makes from a chat with the same assistant files as its project is trusted while the project is; restricting either one restricts it
-Bart (2026-12-29) chose this over a review for each worktree: the work asked for in a trusted project goes on without another click. Nothing is copied: the project's approval is looked up each time, so it ends with the project's. Their files are compared when it is made; later changes don't matter, as in the project (SEC-4). Worktrees made in the Projects list, or by git, are reviewed like any folder
-tickets: #234
+## SEC-7 a worktree the app makes from a project, in the Projects list, for a ticket or from a chat, is trusted while the project is, whatever their assistant files; restricting either one restricts it
+Bart (2026-12-29) chose this over a review for each worktree: the work asked for in a trusted project goes on without another click. Nothing is copied: the project's approval is looked up each time, so it ends with the project's. At first only a chat's worktree with the same assistant files followed its project. Bart (2026-12-31) still got the question for New worktree in a trusted project: "this trust is inherited". The files aren't compared any more: git-ignored ones, such as .claude/settings.local.json, are never in a new worktree, so they differed in most projects. The price, as in SEC-4: a worktree started from someone else's branch brings that branch's files without a question. One made from another worktree follows the project, so removing the first doesn't restrict the second. Worktrees made by git outside the app are reviewed like any folder
+tickets: #234, #301
 
 ## SEC-8 every project can be reviewed and trusted: linked, large or unreadable assistant files are named in the review, and followed as far as they go
 A project whose CLAUDE.md is a link, or whose skills are a shared folder, could not be trusted at all: the review was refused, so nothing in it ran. Links are common there. The user decides, told what is unusual. Past 2048 entries or 16 MiB a file is only named

@@ -372,6 +372,9 @@ try {
   await until(async () => (await t.getAttribute("data-state")) === "closed", 5000);
 
   // ── New worktree… opens it ───────────────────────────────────────────────────────────────────
+  const trustDialog = page.locator("[role=dialog]", { has: page.locator("[data-trust]") });
+  const trustState = (dir: string) => page.evaluate(async (path) => ((await (await fetch(`/api/workspace/trust?${new URLSearchParams({ path })}`)).json()) as { trusted?: boolean }).trusted === true, dir);
+  await letMeAnswer(); // from here a question about trust stays on screen
   await panel.getByRole("button", { name: "New worktree…" }).click();
   const dlg = page.getByRole("dialog", { name: "New worktree" });
   await dlg.waitFor({ timeout: 3000 });
@@ -383,6 +386,8 @@ try {
   const made = (await root()) ?? "";
   check(made.startsWith(worktrees) && existsSync(made) && gitIn(web)("worktree", "list").includes("feature-x"), `New worktree made feature-x in the app's worktrees folder and opened it (${made})`);
   await until(async () => (await row(made).getAttribute("data-state")) === "screen", 15000);
+  await page.waitForTimeout(1000);
+  check((await trustState(made)) && (await trustDialog.count()) === 0, "SEC-7 it is trusted like its project: nothing asks");
   check((await row(made).getAttribute("data-state")) === "screen" && (await panel.isVisible()), "…the panel stays on screen with the new row selected");
   check((await row(web).getAttribute("data-state")) === "open", "…and the main checkout is still open");
 
@@ -430,10 +435,6 @@ try {
     await box.fill(text);
     await page.keyboard.press("Enter");
   };
-  const trust = async () => {
-    await waits.getByRole("button", { name: "Review trust" }).click();
-    await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Trust project" }).click();
-  };
   const agent = <T,>(read: string) => page.evaluate((r) => new Function("a", `return ${r}`)((window as any).__pvAgent.getState()), read) as Promise<T>;
   await page.evaluate(() => (window as any).__pvAgent.getState().setOpen(true));
   await page.getByRole("button", { name: "New thread" }).waitFor({ timeout: 10000 });
@@ -474,23 +475,17 @@ try {
   check(cm.includes("Open worktree") && cm.includes("Copy branch name") && cm.includes("Copy task"), `the card's menu (${cm})`);
   await shot("worktree-card");
 
-  // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: not trusted like it
+  // a waiting message done in a worktree of its own; the project has an assistant file its branch hasn't: trusted like it all the same
   writeFileSync(join(web, "CLAUDE.md"), "Local notes\n");
   await say("[[sleep 4000]]");
   await until(() => agent<boolean>("a.running"), 5000);
   await page.getByRole("tablist", { name: "Claude threads" }).getByRole("tab", { name: /^Main/ }).click();
   await say("Tidy the footer");
-  await letMeAnswer();
   await waits.getByRole("button", { name: "Do it in a new worktree" }).click({ timeout: 5000 });
   await until(async () => ((await root()) ?? "").includes("tidy-the-footer"), 30000);
-  await page.locator("[role=dialog]", { has: page.locator("[data-trust]") }).getByRole("button", { name: "Stay in Restricted mode" }).click();
   const own = (await root()) ?? "";
-  check(await until(async () => (await waits.innerText()).includes("Waits until you trust this worktree"), 10000), "IDE-66 with other assistant files than its project, it is restricted and the message waits");
-  await shot("restricted-worktree");
-  const um = await menuText(waits.getByRole("listitem"));
-  check(um.includes("Review trust") && !um.includes("Send now"), `the waiting task's menu (${um})`);
-  await trust();
   check(own.includes("tidy-the-footer") && (await until(async () => (await agent<string>("JSON.stringify(a.items)")).includes("Tidy the footer"), 10000)), `IDE-64 a waiting message goes to a worktree of its own (${own})`);
+  check((await trustState(own)) && (await trustDialog.count()) === 0, "SEC-7 IDE-66 with other assistant files than its project, it is trusted like it and asks nothing");
   await until(async () => !(await agent<boolean>("a.running")), 10000);
   for (const dir of [own, chatTree]) {
     await row(dir).click({ button: "right" });

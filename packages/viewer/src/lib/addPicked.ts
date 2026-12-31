@@ -14,7 +14,7 @@ export function addPicked(keys: Iterable<string>, at?: { x: number; y: number })
   const picks = topPicks(s, keys);
   const drawn = drawable(s, picks);
   const left = picks.length - drawn.length;
-  if (left) st.notify(`${left === 1 ? "1 item isn't" : `${left} items aren't`} on the diagram: it draws only the code files the app reads`);
+  if (left) st.notify(`${left === 1 ? "1 item isn't" : `${left} items aren't`} on the diagram: it draws only the code files the app reads`, "warning");
   if (!drawn.length) return;
   if (!diagramOpen(st)) st.setPanel("diagram", true);
   const ids = drawnWith(s, drawn, relationFilterOf(st).libraries);

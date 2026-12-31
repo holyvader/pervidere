@@ -162,7 +162,7 @@ const row = (name: string) => dialog().getByRole("listitem", { name });
 const toggle = (name: string) => row(name).getByRole("switch", { name: `Turn ${name} on` }).or(row(name).getByRole("checkbox", { name: `Turn ${name} on` }));
 const theme = () => page.evaluate(() => document.documentElement.getAttribute("data-theme"));
 const cssVar = (name: string) => page.evaluate((n) => getComputedStyle(document.documentElement).getPropertyValue(n).trim(), name);
-const notice = () => page.locator(".chakra-alert__title").allInnerTexts();
+const notice = () => page.locator(".pv-notice__text").allInnerTexts();
 
 async function palette(text: string) {
   await page.keyboard.press("Escape");

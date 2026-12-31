@@ -113,7 +113,7 @@ export async function openChatRequest(r: ChatRequest): Promise<void> {
     if (!base) return openInBrowser(r.url);
     await openCompare(dir, { base, request: requestRef(r), against: "merge-base", requestInfo: { url: r.url, ...(known?.title ? { title: known.title } : {}), ...(known?.author ? { author: known.author } : {}) } });
   } catch (e) {
-    useExplorer.getState().notify(`Couldn't open ${requestMark(r)}: ${(e as Error).message}`);
+    useExplorer.getState().notify(`Couldn't open ${requestMark(r)}: ${(e as Error).message}`, "failed");
   }
 }
 

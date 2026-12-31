@@ -199,17 +199,17 @@ function ChangeActions({ word, commit, canCommit }: { word: string; commit: (pus
 async function revertSome(rootDir: string, files: GitStatusFile[]): Promise<boolean> {
   const dirty = files.filter((f) => useCodeEditor.getState().dirty[f.path]);
   if (dirty.length) {
-    useExplorer.getState().notify(`${dirty.length === 1 ? baseName(dirty[0]!.path) : `${dirty.length} files`} ${dirty.length === 1 ? "has" : "have"} unsaved changes in the editor: save or close ${dirty.length === 1 ? "it" : "them"} first`);
+    useExplorer.getState().notify(`${dirty.length === 1 ? baseName(dirty[0]!.path) : `${dirty.length} files`} ${dirty.length === 1 ? "has" : "have"} unsaved changes in the editor: save or close ${dirty.length === 1 ? "it" : "them"} first`, "warning");
     return false;
   }
   try {
     const r = files.length === 1 ? await revertFile(rootDir, files[0]!.path, files[0]!.status === "renamed" ? files[0]!.from : undefined) : await revertFiles(rootDir, files.map((f) => ({ file: f.path, ...(f.status === "renamed" && f.from ? { from: f.from } : {}) })));
     const what = files.length === 1 ? baseName(files[0]!.path) : `${files.length} files`;
-    useExplorer.getState().notify(`${what} reverted${r.backup ? ` (backup commit ${r.backup.slice(0, 7)})` : ""}`);
+    useExplorer.getState().notify(`${what} reverted${r.backup ? ` (backup commit ${r.backup.slice(0, 7)})` : ""}`, "done");
     useCodeEditor.setState((s) => ({ written: s.written + 1 }));
     return true;
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
     return false;
   } finally {
     void refreshGitStatus();

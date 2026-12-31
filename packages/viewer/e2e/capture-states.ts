@@ -178,7 +178,7 @@ await step("23-confirm-large-expansion", async () => {
 await step("24-notice", async () => {
   await draw(["components/Header.tsx#Header"]);
   await wait(800);
-  await st((s) => s.getState().notify("Couldn't open the editor: IntelliJ IDEA isn't installed, or doesn't handle idea:// links."));
+  await st((s) => s.getState().notify("Couldn't open the editor: IntelliJ IDEA isn't installed, or doesn't handle idea:// links.", "failed"));
   await wait(500);
   await shot("24-notice");
 });

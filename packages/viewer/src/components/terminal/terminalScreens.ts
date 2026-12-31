@@ -37,7 +37,7 @@ export function openLink(id: string, l: TerminalLink) {
   if ("url" in l) return openInBrowser(l.url);
   const cwd = useTerminals.getState().terminals.find((t) => t.id === id)?.cwd;
   const rel = scriptLinkFile(l.file, cwd, currentRoot());
-  if (!rel) return useExplorer.getState().notify(`${l.file} is outside the project: the Code view opens the project's own files`);
+  if (!rel) return useExplorer.getState().notify(`${l.file} is outside the project: the Code view opens the project's own files`, "warning");
   showCode();
   openCode({ file: rel, line: l.line, ...(l.col ? { col: l.col } : {}) });
   // the work goes on in the file, not at the shell's prompt (once its editor is there)
@@ -64,7 +64,7 @@ export async function pasteInto(id: string) {
     const text = await navigator.clipboard.readText();
     if (text) s?.term.paste(text);
   } catch {
-    useExplorer.getState().notify(`The clipboard can't be read from a menu here: press ${isMac ? "⌘V" : "Ctrl+Shift+V"} in the terminal`);
+    useExplorer.getState().notify(`The clipboard can't be read from a menu here: press ${isMac ? "⌘V" : "Ctrl+Shift+V"} in the terminal`, "warning");
   }
   s?.term.focus();
 }

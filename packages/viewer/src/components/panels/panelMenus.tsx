@@ -208,10 +208,10 @@ const pasteEntry = (at?: Place) =>
         try {
           text = await navigator.clipboard.readText();
         } catch {
-          return useExplorer.getState().notify("The app couldn't read the clipboard. Allow it for this window, then paste again.");
+          return useExplorer.getState().notify("The app couldn't read the clipboard. Allow it for this window, then paste again.", "warning");
         }
         const wrong = await pastePanel(text, "user", at);
-        if (wrong) useExplorer.getState().notify(wrong);
+        if (wrong) useExplorer.getState().notify(wrong, "failed");
       })(),
     { disabled: !usePanels.getState().root },
   );

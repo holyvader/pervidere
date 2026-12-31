@@ -267,14 +267,14 @@ async function discardThread(root: string, id: string): Promise<boolean> {
     // its workspace stays open behind, with its unsaved files, until the thread is really gone
     if (dir && useExplorer.getState().snapshot?.rootDir === dir) await (await import("./openProjects.ts")).switchTo(root);
     const r = await finish(root, id, "discard");
-    if (!r.ok) useExplorer.getState().notify(`The thread wasn't discarded: ${r.error}`);
+    if (!r.ok) useExplorer.getState().notify(`The thread wasn't discarded: ${r.error}`, "failed");
     // gone: the mark stays, so no list read before that shows it as a thread once more
     if (!r.ok || r.note) unmark();
-    if (r.ok && r.note) useExplorer.getState().notify(r.note);
+    if (r.ok && r.note) useExplorer.getState().notify(r.note, "warning");
     return r.ok;
   } catch (e) {
     unmark();
-    useExplorer.getState().notify(`The thread wasn't discarded: ${(e as Error).message}`);
+    useExplorer.getState().notify(`The thread wasn't discarded: ${(e as Error).message}`, "failed");
     return false;
   } finally {
     const { refreshProjects, useProjectsPanel } = await import("./projectsPanel.ts");
@@ -300,7 +300,7 @@ export async function closeThread(root: string, id: string): Promise<boolean> {
   }
   if (rec.isolated) return false;
   const refused = (why: string) => {
-    useExplorer.getState().notify(`The chat wasn't closed: ${why}`);
+    useExplorer.getState().notify(`The chat wasn't closed: ${why}`, "failed");
     return false;
   };
   try {

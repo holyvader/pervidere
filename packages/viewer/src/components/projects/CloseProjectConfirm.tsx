@@ -26,7 +26,7 @@ export function CloseProjectConfirm() {
       for (const f of unsavedTexts(root)) {
         const r = await saveCode(root, f.file, f.text, textHash(f.base));
         if (!r.saved) {
-          useExplorer.getState().notify(`Couldn't save ${f.file.split("/").pop()}: ${r.conflict ? "it changed on disk" : (r.error ?? "unknown error")}`);
+          useExplorer.getState().notify(`Couldn't save ${f.file.split("/").pop()}: ${r.conflict ? "it changed on disk" : (r.error ?? "unknown error")}`, "failed");
           return;
         }
       }

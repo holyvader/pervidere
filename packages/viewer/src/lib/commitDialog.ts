@@ -250,7 +250,7 @@ async function pushOnly(dir: string, committed: { sha: string; subject: string }
 /** Closes the dialog and says it's done: the app's notice (Show in Git log), and the system's while the window is in the background. */
 function finish(dir: string, text: string, sha: string) {
   set({ ...closed(), n: get().n });
-  useExplorer.getState().notify(text, { label: "Show in Git log", run: () => void showCommitInLog(dir, sha) });
+  useExplorer.getState().notify(text, "done", { label: "Show in Git log", run: () => void showCommitInLog(dir, sha) });
   systemNotice("Commit done", text);
 }
 

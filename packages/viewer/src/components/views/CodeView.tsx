@@ -526,7 +526,7 @@ function pathMenuEntries(snapshot: Snapshot, file: string): MenuEntry[] {
   return [
     copy,
     ...(showIn ? [showIn] : []),
-    ...(canRevealFiles() ? [{ type: "item" as const, value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={14} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message)) }] : []),
+    ...(canRevealFiles() ? [{ type: "item" as const, value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={14} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message, "failed")) }] : []),
   ];
 }
 

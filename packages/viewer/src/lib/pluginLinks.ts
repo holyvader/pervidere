@@ -7,7 +7,7 @@ import { openRequestPage } from "./openPage.ts";
  * A plugin's link (already checked against its sites, A1) through `openPage` (review A1): a new
  * browser tab (`noopener,noreferrer`); in the desktop app the server hands it to the system browser.
  */
-export const openInBrowser = (url: string) => void openRequestPage(url).catch((e: Error) => useExplorer.getState().notify(e.message));
+export const openInBrowser = (url: string) => void openRequestPage(url).catch((e: Error) => useExplorer.getState().notify(e.message, "failed"));
 
 /** Moves focus to the shown ticket's title once it is drawn. */
 export function focusTicketTitle() {

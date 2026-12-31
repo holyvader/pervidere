@@ -58,7 +58,7 @@ export async function compareWithPrevious(): Promise<boolean> {
   await refreshSnapshots();
   const b = baselines();
   if (!b.head || !b.previous) {
-    useExplorer.getState().notify(b.head ? "No earlier run of the same tests to compare with" : "No coverage run to compare yet");
+    useExplorer.getState().notify(b.head ? "No earlier run of the same tests to compare with" : "No coverage run to compare yet", "info");
     return false;
   }
   compareRuns(b.previous, b.head);
@@ -69,7 +69,7 @@ export async function compareWithPrevious(): Promise<boolean> {
 export function chooseRunToCompare() {
   const b = baselines();
   const base = b.previous ?? b.others[0];
-  if (!b.head || !base) return useExplorer.getState().notify("No other coverage run of this package to compare with");
+  if (!b.head || !base) return useExplorer.getState().notify("No other coverage run of this package to compare with", "info");
   compareRuns(base, b.head);
   useRunChooser.setState({ side: "base", seq: useRunChooser.getState().seq + 1 });
 }

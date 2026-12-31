@@ -1,6 +1,6 @@
 import type { ProposedEdit, TerminalEvent, TerminalInfo } from "@pervidere/schema";
 import { create } from "zustand";
-import { useExplorer } from "../store.ts";
+import { useExplorer, type NoticeKind } from "../store.ts";
 import { readNdjson } from "./api.ts";
 import { hidePanel, showPanel, usePanel } from "./panel.ts";
 import { onServerBack } from "./serverLink.ts";
@@ -107,7 +107,7 @@ export async function post<T>(op: string, body: object): Promise<T> {
   if (!res.ok) throw new Error(data.error ?? `The terminal didn't answer (${res.status})`);
   return data as T;
 }
-const notify = (text: string) => useExplorer.getState().notify(text);
+const notify = (text: string, kind: NoticeKind) => useExplorer.getState().notify(text, kind);
 
 export function onTerminalEvent(e: TerminalEvent) {
   const { terminals } = useTerminals.getState();
@@ -237,7 +237,7 @@ export async function newTerminal(cwd?: string): Promise<void> {
     showPanel("terminal");
     wishFocus();
   } catch (e) {
-    notify((e as Error).message);
+    notify((e as Error).message, "failed");
   } finally {
     opening = false;
   }
@@ -278,7 +278,7 @@ export async function closeTerminal(id: string, force = false): Promise<void> {
     const r = await post<{ ok?: true; busy?: string }>("close", { id, force });
     useTerminals.setState({ closing: r.busy ? { id, program: r.busy } : undefined });
   } catch (e) {
-    notify((e as Error).message);
+    notify((e as Error).message, "failed");
   }
 }
 

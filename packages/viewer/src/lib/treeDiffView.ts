@@ -37,7 +37,7 @@ export function useFileTreeDiff(snapshot: Snapshot | undefined, file: string | u
     Promise.all([against.isNew ? undefined : fetchSource(root, against.sha, against.from), fetchSource(root, "worktree", file)])
       .then(([then, now]) => live && setTexts({ key, before: then && !then.missing ? then.text : undefined, after: now.missing ? "" : now.text }))
       .catch((e: Error) => {
-        if (live) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`);
+        if (live) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`, "failed");
       });
     return () => {
       live = false;

@@ -16,6 +16,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
   New panel… is in the menu of every icon and of the empty part, on the left and on the right.
   The panel opens where you clicked: that side, in its top or its bottom place.
 
+## 0.8.183
+- Better: Messages at the bottom of the window follow your theme's colours and shape (#303)
+  The icon says whether something was done, is worth knowing, needs care or failed; a failure's whole card is red.
+  The four colours are yours to set in the theme editor, under Notifications. Right-click a message to copy it.
+  Copying something no longer shows a message, unless it didn't work.
+
 ## 0.8.182
 - New: Dialogs can be made wider and taller (#304)
   Drag a side, the bottom or a bottom corner. Each dialog keeps its size; a double-click on the edge resets it.

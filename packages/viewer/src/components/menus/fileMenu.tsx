@@ -32,5 +32,5 @@ export function pathCopySubmenu(path: string, opts: { line?: number; root?: stri
 export function revealEntries(path: string, root?: string): MenuEntry[] {
   if (!canRevealFiles()) return [];
   const abs = absolutePath(path, root);
-  return [{ type: "item", value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={I} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message)) }];
+  return [{ type: "item", value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={I} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message, "failed")) }];
 }

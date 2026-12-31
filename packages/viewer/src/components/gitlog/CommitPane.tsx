@@ -310,7 +310,7 @@ function HostLine({ sha }: { sha: string }) {
             Show its changes
           </Button>
           {r.url && (
-            <Button size="2xs" variant="ghost" onClick={() => void openRequestPage(r.url!).catch((er: Error) => useExplorer.getState().notify(er.message))}>
+            <Button size="2xs" variant="ghost" onClick={() => void openRequestPage(r.url!).catch((er: Error) => useExplorer.getState().notify(er.message, "failed"))}>
               Open on {host}
             </Button>
           )}
@@ -333,7 +333,7 @@ function Linked({ text, provider, remote }: { text: string; provider?: "github" 
     <>
       {segs.map((s, i) =>
         "url" in s ? (
-          <a key={i} href={s.url} onClick={(e) => (e.preventDefault(), void openRequestPage(s.url).catch((er: Error) => useExplorer.getState().notify(er.message)))} rel="noreferrer">
+          <a key={i} href={s.url} onClick={(e) => (e.preventDefault(), void openRequestPage(s.url).catch((er: Error) => useExplorer.getState().notify(er.message, "failed")))} rel="noreferrer">
             {s.text}
           </a>
         ) : "request" in s ? (
@@ -351,7 +351,7 @@ function RequestLink({ n, text, provider, remote }: { n: number; text: string; p
   const r = textRequest(n, provider, remote);
   if (!url || !r) return <>{text}</>;
   return (
-    <a href={url} data-request-link={n} onClick={(e) => (e.preventDefault(), void openRequestPage(url).catch((er: Error) => useExplorer.getState().notify(er.message)))} onContextMenu={(e) => openMenu(e, requestChipMenu(r))}>
+    <a href={url} data-request-link={n} onClick={(e) => (e.preventDefault(), void openRequestPage(url).catch((er: Error) => useExplorer.getState().notify(er.message, "failed")))} onContextMenu={(e) => openMenu(e, requestChipMenu(r))}>
       {text}
     </a>
   );

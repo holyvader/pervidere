@@ -8,7 +8,7 @@ import { type AddressMenuContext, addressChipMenu, addressFieldMenu, type FrameM
 import { openMenu } from "../../lib/menuHost.ts";
 import { loginMenu } from "../menus/previewLoginMenu.tsx";
 import { deleteLogin, type Filled, filledNotice, loginTicket, onlyLogin, useLogins } from "../../lib/previewLogins.ts";
-import { useExplorer } from "../../store.ts";
+import { useExplorer, type NoticeKind } from "../../store.ts";
 import { PreviewLoginDialog } from "./PreviewLoginDialog.tsx";
 import {
   displayParts,
@@ -107,12 +107,12 @@ export function PreviewAddressBar(p: AddressBarProps) {
     return { x: r?.right ?? 0, y: r?.bottom ?? 0 };
   };
   const canFill = state === "connected" && !!p.proxy;
-  const say = (text: string | undefined) => text && useExplorer.getState().notify(text);
+  const say = (text: string | undefined, kind: NoticeKind) => text && useExplorer.getState().notify(text, kind);
   const fill = (l: PreviewLogin) => {
     if (!p.proxy) return;
     void loginTicket(l.id, p.proxy)
       .then(p.fill)
-      .then((r) => say(filledNotice(r)), (e: Error) => say(e.message));
+      .then((r) => say(filledNotice(r), !r || r.error ? "failed" : r.password || r.username ? "info" : "warning"), (e: Error) => say(e.message, "failed"));
   };
   const logins = () =>
     loginMenu({
@@ -123,7 +123,7 @@ export function PreviewAddressBar(p: AddressBarProps) {
       edit: (login) => later(() => setLoginAt({ ...underKey(), login }))(),
       remove: removeLogin,
     });
-  const removeLogin = (l: PreviewLogin) => void deleteLogin(l.id, snapshot.rootDir, origin).then(saved.refresh, (e: Error) => say(e.message));
+  const removeLogin = (l: PreviewLogin) => void deleteLogin(l.id, snapshot.rootDir, origin).then(saved.refresh, (e: Error) => say(e.message, "failed"));
   const only = onlyLogin(saved.logins);
 
   const ctx: AddressMenuContext = {

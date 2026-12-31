@@ -1,7 +1,7 @@
 import type { AgentEngine, LibraryScope } from "@pervidere/schema";
 import { type Panel, type PanelEntry, type PanelFiles, PANEL_LIMITS, panelAnswer, panelNameOf, panelText, READY_PANELS, type ReadyPanel, readyPanel } from "@pervidere/schema/panels";
 import { create } from "zustand";
-import { useExplorer, type TreeView } from "../store.ts";
+import { useExplorer, type TreeView, type NoticeKind } from "../store.ts";
 import { threadHooks } from "./agent.ts";
 import { nameOf, useAssistants } from "./assistants.ts";
 import { catalogue, sourcesOn } from "./panelCatalogue.ts";
@@ -105,7 +105,7 @@ function tellOnce(root: string, list: readonly PanelEntry[]) {
   if (!waiting.length) return;
   const names = titles(waiting);
   const words = waiting.length === 1 ? `This project has a panel: ${names[0]}.` : `This project has ${waiting.length} panels: ${names.slice(0, 3).join(", ")}${names.length > 3 ? ` and ${names.length - 3} more` : ""}.`;
-  useExplorer.getState().notify(`${words} They are listed in Agents & flows.`, { label: waiting.length === 1 ? "Show it" : "Show them", run: () => showProjectPanels(waiting.map(panelKey)) });
+  useExplorer.getState().notify(`${words} They are listed in Agents & flows.`, "info", { label: waiting.length === 1 ? "Show it" : "Show them", run: () => showProjectPanels(waiting.map(panelKey)) });
 }
 
 /** Gives the project's panels their place in the side bar and brings the first on screen. */
@@ -264,7 +264,7 @@ export async function changePanel(key: PanelKey, ask: string, engine: AgentEngin
   }
 }
 
-const notify = (text: string) => useExplorer.getState().notify(text);
+const notify = (text: string, kind: NoticeKind) => useExplorer.getState().notify(text, kind);
 
 /** Another title; the file keeps its name, so the panel stays where it was put. */
 export async function renamePanel(key: PanelKey, title: string): Promise<string | undefined> {
@@ -294,7 +294,7 @@ export async function duplicatePanel(key: PanelKey): Promise<void> {
     mine(root, e.scope, name);
     showPanelView(panelKey({ scope: e.scope, name }));
   } catch (err) {
-    notify((err as Error).message);
+    notify((err as Error).message, "failed");
   }
 }
 
@@ -325,7 +325,7 @@ export function showPanelView(key: PanelKey) {
     touchViews();
   }
   if (viewSources.panels().some((v) => v.id === id)) revealView(id);
-  else notify(`Only the first ${BAR_PANELS} panels have a place in the side bar. Delete one you don't use to show this one.`);
+  else notify(`Only the first ${BAR_PANELS} panels have a place in the side bar. Delete one you don't use to show this one.`, "warning");
 }
 
 /**
@@ -346,9 +346,9 @@ async function copyTo(key: PanelKey, scope: LibraryScope, move: boolean): Promis
     await loadPanels(root);
     mine(root, scope, name);
     showPanelView(panelKey({ scope, name }));
-    notify(scope === "project" ? `${e.panel.title} is now in the project, in .claude/panels/${name}.json. Commit that file to share it.` : move ? `${e.panel.title} is now yours only. Commit the removed file to stop sharing it.` : `You have your own copy of ${e.panel.title}.`);
+    notify(scope === "project" ? `${e.panel.title} is now in the project, in .claude/panels/${name}.json. Commit that file to share it.` : move ? `${e.panel.title} is now yours only. Commit the removed file to stop sharing it.` : `You have your own copy of ${e.panel.title}.`, "done");
   } catch (err) {
-    notify((err as Error).message);
+    notify((err as Error).message, "failed");
   }
 }
 export const sharePanel = (key: PanelKey) => copyTo(key, "project", true);

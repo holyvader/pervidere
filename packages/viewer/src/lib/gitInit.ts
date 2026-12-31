@@ -48,10 +48,10 @@ export async function initRepository(): Promise<boolean> {
   useGitInit.setState({ busy: true });
   try {
     const r = await gitInit(dir);
-    notify(`Initialized a git repository in ${dir.split(/[\\/]/).filter(Boolean).pop() ?? dir}${r.branch ? ` (branch ${r.branch})` : ""}`);
+    notify(`Initialized a git repository in ${dir.split(/[\\/]/).filter(Boolean).pop() ?? dir}${r.branch ? ` (branch ${r.branch})` : ""}`, "done");
     return true;
   } catch (e) {
-    notify(`Couldn't initialize a git repository: ${(e as Error).message}`);
+    notify(`Couldn't initialize a git repository: ${(e as Error).message}`, "failed");
     return false;
   } finally {
     useGitInit.setState({ busy: false });

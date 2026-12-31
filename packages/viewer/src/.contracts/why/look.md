@@ -132,6 +132,14 @@ tickets: #297
 Bart (2026-12-31): "add 3px space between the top of the tab and the container so it is not sticky - apply to all themes and shapes"
 tickets: #297
 
+## LOOK-R45 the app's messages are one card at the bottom middle of the main area in every view, in the theme's own colours and shape: an icon in the kind's colour says done, information, warning or failed, a failure's whole card is tinted with a line on top and its button is red, and those colours are the theme's to set
+Bart (2026-12-31): notifications "should follow selected theme". Every message, a success too, was drawn as the same orange warning. Of three drawings he picked A, the panel card, "but error should get a background and border from B to be visible", and then its button red too: https://claude.ai/artifact/WpNFm538DLzSpS8QvGCvEk
+tickets: #303
+
+## LOOK-R46 a copy that worked says nothing; one that didn't says so
+Bart (2026-12-31), asked what a copied path looks like: "drop Copy".
+tickets: #303
+
 ## LOOK-R47 the buttons of a dialog are always in view at its bottom, however long what it shows is and however small it is: that scrolls above them
 Bart (2026-12-31), of the theme editor, whose buttons were at the end of a long list: they "should be sticky at the bottom so I see them all the time - this should be the rule". A form that comes and goes inside a dialog uses `ModalActions`, anything else the dialog's `footer`: https://claude.ai/artifact/GNjGRAnnhA6md1RtdwkHgg
 tickets: #304

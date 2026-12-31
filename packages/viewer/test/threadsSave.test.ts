@@ -222,7 +222,7 @@ describe("conversations are saved in every path (B1)", () => {
     expect(finishes).toHaveLength(1);
     const notices: string[] = [];
     const notify = useExplorer.getState().notify;
-    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as typeof notify });
+    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as unknown as typeof notify });
     answer(new Response(JSON.stringify({ error: "An assistant is working in this thread: stop it first" }), { status: 409 }));
     expect(await done).toBe(false);
     useExplorer.setState({ notify });
@@ -278,7 +278,7 @@ describe("conversations are saved in every path (B1)", () => {
     await wait(50);
     const notices: string[] = [];
     const notify = useExplorer.getState().notify;
-    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as typeof notify });
+    useExplorer.setState({ notify: ((m: string) => void notices.push(m)) as unknown as typeof notify });
     finishAnswer = async () => new Response(JSON.stringify({ error: "no" }), { status: 409 });
     expect(await closeThread("/p", rec.id)).toBe(false);
     useExplorer.setState({ notify });

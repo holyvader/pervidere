@@ -148,7 +148,7 @@ export function copyRevealGroup(id: string): MenuEntry[] {
   const showIn = showInSubmenu(id);
   if (showIn) out.push(showIn);
   const abs = absPathOf(s, id);
-  if (abs && canRevealFiles()) out.push({ type: "item", value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={I} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message)) });
+  if (abs && canRevealFiles()) out.push({ type: "item", value: "reveal-os", label: REVEAL_LABEL, icon: <IconRevealFile size={I} />, onSelect: () => void revealFile(abs).catch((e: Error) => useExplorer.getState().notify(e.message, "failed")) });
   return out;
 }
 

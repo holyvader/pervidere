@@ -219,7 +219,7 @@ export function runLines(lines: readonly LineView[]) {
     const { info } = useTests.getState();
     const file = info?.files.find((f) => lines.some((l) => l.line.tests.some((t) => t.file === f.file)));
     const p = file && packageOfFile(info, file);
-    return void useExplorer.getState().notify(p?.why ?? "These tests can't be run from here: see Tests for the reason", p?.state === "notInstalled" ? { label: "Install packages", run: installRunner } : undefined);
+    return void useExplorer.getState().notify(p?.why ?? "These tests can't be run from here: see Tests for the reason", "warning", p?.state === "notInstalled" ? { label: "Install packages", run: installRunner } : undefined);
   }
   return runScopes(scopes);
 }
@@ -227,7 +227,7 @@ export function runLines(lines: readonly LineView[]) {
 /** Every import check again, then every linked test. */
 export async function checkAll() {
   if (useContracts.getState().checking) return;
-  if (useTests.getState().run?.status === "running") return void useExplorer.getState().notify("A run is in progress: stop it in Tests first");
+  if (useTests.getState().run?.status === "running") return void useExplorer.getState().notify("A run is in progress: stop it in Tests first", "warning");
   useContracts.setState({ checking: true });
   try {
     if (!(await loadContracts())) return;
@@ -247,7 +247,7 @@ export async function recordKnown(v: LineView) {
     asked++;
     useContracts.setState({ info, loading: false });
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 
@@ -261,7 +261,7 @@ export async function moveReasons(files: readonly string[]) {
       useContracts.setState({ info, loading: false });
     }
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 
@@ -274,7 +274,7 @@ export async function saveTags(t: Tagging, tags: readonly string[]): Promise<boo
     useContracts.setState({ info, loading: false });
     return true;
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
     return false;
   }
 }
@@ -287,7 +287,7 @@ export async function createContract(dir: string): Promise<string | undefined> {
     void loadContracts();
     return file;
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
     return undefined;
   }
 }

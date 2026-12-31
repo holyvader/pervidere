@@ -50,8 +50,8 @@ export const refreshNow = () => void refreshProjects(useOpenProjects.getState().
 
 /** Opens a row: its kept slot at once, else read (a thread's copy as that thread's workspace). */
 export async function openRow(row: Pick<PanelRow, "dir" | "state" | "thread">) {
-  if (isDiscardingDir(row.dir)) return useExplorer.getState().notify("This thread is being discarded");
-  if (row.state === "missing") return useExplorer.getState().notify("This folder is gone: prune it from the list");
+  if (isDiscardingDir(row.dir)) return useExplorer.getState().notify("This thread is being discarded", "warning");
+  if (row.state === "missing") return useExplorer.getState().notify("This folder is gone: prune it from the list", "warning");
   if (row.thread) {
     const { rootDir, id } = row.thread;
     if (!useThreads.getState().byProject[rootDir]?.list.some((t) => t.id === id)) await loadThreads(rootDir);
@@ -103,7 +103,7 @@ export async function openRowTicket(row: Pick<PanelRow, "dir" | "state" | "threa
   const on = !!sideViewItem(key)?.decl.tabs;
   if (browser || !on) {
     if (url) openInBrowser(url);
-    else useExplorer.getState().notify(`Turn on the ${issue.plugin} plugin in Settings to open ${issue.kicker}`);
+    else useExplorer.getState().notify(`Turn on the ${issue.plugin} plugin in Settings to open ${issue.kicker}`, "warning");
     return;
   }
   if (useExplorer.getState().snapshot?.rootDir !== row.dir) await openRow(row);
@@ -123,14 +123,14 @@ export async function doRemove(ask: RemoveAsk, force: boolean): Promise<{ error?
   // its snapshots go too: a removed folder isn't listed as missing
   await removeProjects([ask.row.dir]).catch(() => undefined);
   await fetchSnapshotList().catch(() => undefined);
-  useExplorer.getState().notify(r.note ? `Removed the worktree. ${r.note}` : ask.withBranch ? `Removed the worktree and ${ask.row.branch}` : "Removed the worktree");
+  useExplorer.getState().notify(r.note ? `Removed the worktree. ${r.note}` : ask.withBranch ? `Removed the worktree and ${ask.row.branch}` : "Removed the worktree", "done");
   refreshNow();
   return {};
 }
 
 export async function doPrune(via: string) {
   const r = await pruneWorktrees(via);
-  if (r.status !== 200) useExplorer.getState().notify(typeof r.body.error === "string" ? r.body.error : "Couldn't prune");
+  if (r.status !== 200) useExplorer.getState().notify(typeof r.body.error === "string" ? r.body.error : "Couldn't prune", "failed");
   refreshNow();
 }
 

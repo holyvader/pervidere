@@ -152,7 +152,7 @@ await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", fa
 await row("file:one.md").click();
 await row("file:two.md").click({ modifiers: [cmd] });
 await page.keyboard.press(`${cmd}+c`);
-check((await store<string>("s.notice ?? ''")) === "Copied 2 items", "⌘C copies both");
+check(!(await store<string>("s.notice ?? ''")).startsWith("Copied"), "⌘C copies both, without a message (LOOK-R46)");
 check(await open(hotfix), "the other worktree opens");
 await row("dir:lib").waitFor({ timeout: 15000 });
 check((await picked()).length === 0, "nothing is picked in the other worktree");

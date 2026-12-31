@@ -80,6 +80,11 @@ async function expectMenu(what: string, target: Locator, items: (string | RegExp
   });
 }
 
+// a message of the app (it goes by itself after 7 s)
+await page.evaluate(() => (window as any).__pv.getState().notify("Attached `ENG-107` to `main`", "done", { label: "Undo", run: () => {} }));
+await expectMenu("a message", page.locator(".pv-notice"), ["Undo", "Copy message", "Close"]);
+await page.evaluate(() => (window as any).__pv.getState().notify(undefined));
+
 // an element on the diagram, so the details and the breadcrumb show it
 // (the Diagram is a right panel: open, whatever an earlier run left)
 await page.evaluate(() => (window as any).__pv.getState().setPanel("diagram", true));

@@ -1,0 +1,6 @@
+/* Where the app's messages are (Notice.tsx): the main area's bottom, in the middle; only the card takes clicks. */
+.pv-noticeplace { position: absolute; left: 0; right: 0; bottom: 16px; z-index: 1300; display: flex; justify-content: center; padding: 0 16px; pointer-events: none; }
+.pv-noticeplace > * { max-width: 520px; pointer-events: auto; animation: pv-notice-in var(--pv-dur-popover) var(--pv-ease); }
+/* over the message box, which itself stands on the bottom panel */
+[data-lite-mode] > .pv-noticeplace { bottom: calc(82px + var(--under)); }
+@keyframes pv-notice-in { from { opacity: 0; transform: translateY(6px); } }

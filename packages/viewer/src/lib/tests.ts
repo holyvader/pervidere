@@ -205,7 +205,7 @@ export function applyEvents(events: readonly TestRunEvent[]) {
       calloutFromRun(e.run, s.info?.packages.find((p) => p.dir === e.run.package && !isE2eRunner(p.runner)));
       // Playwright said a browser is missing (F2, AC2.7): the exact command, copied on request, never run
       const hint = e.run.installHint;
-      if (hint) useExplorer.getState().notify(`${hint.why}. Run: ${hint.command}`, { label: "Copy command", run: () => void navigator.clipboard?.writeText(hint.command).catch(() => {}) });
+      if (hint) useExplorer.getState().notify(`${hint.why}. Run: ${hint.command}`, "warning", { label: "Copy command", run: () => void navigator.clipboard?.writeText(hint.command).catch(() => {}) });
     }
   }
   useTests.setState({ results, fileResults, done, output, run, runs });
@@ -297,9 +297,9 @@ export async function runTests(scope: TestScope, mode: TestRunMode = "run", chan
     const err = e as RunError;
     // coverage can't run: the callout says why and what to type (F8), no toast
     if (providerMissing(err, scope.package)) return undefined;
-    if (changed && err.status === 400 && err.message === NO_LINKED) return void useExplorer.getState().notify(NO_LINKED, { label: "Run all", run: () => void runAll(mode) });
+    if (changed && err.status === 400 && err.message === NO_LINKED) return void useExplorer.getState().notify(NO_LINKED, "info", { label: "Run all", run: () => void runAll(mode) });
     followBusy(err);
-    useExplorer.getState().notify(err.message);
+    useExplorer.getState().notify(err.message, "failed");
     return undefined;
   }
 }
@@ -334,7 +334,7 @@ export async function stopTests(id?: string) {
   try {
     await post("/stop", { id: id ?? run!.id });
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 
@@ -360,7 +360,7 @@ export async function clearTestResults() {
     await post("/clear", {});
     useTests.setState({ results: {}, fileResults: {}, runs: [], run: undefined, output: "", done: {} });
   } catch (e) {
-    useExplorer.getState().notify((e as Error).message);
+    useExplorer.getState().notify((e as Error).message, "failed");
   }
 }
 
@@ -589,7 +589,7 @@ function e2eScope(dir: string): Pick<TestScope, "e2e" | "projects"> {
 
 export function runAll(mode: TestRunMode = "run", pkg = defaultPackage(), e2e = false) {
   if (pkg !== undefined) return runTests({ package: pkg, ...(e2e ? e2eScope(pkg) : {}) }, mode);
-  useExplorer.getState().notify("No tests here can be run");
+  useExplorer.getState().notify("No tests here can be run", "warning");
   return Promise.resolve(undefined);
 }
 export function runFailed(pkg = defaultPackage()) {
@@ -619,20 +619,20 @@ export function runNodes(ids: readonly string[], mode: TestRunMode = "run") {
 export function runInContext(mode: "run" | "debug") {
   const ex = useExplorer.getState();
   const st = useTests.getState();
-  if (st.run?.status === "running") return void ex.notify("A run is in progress: Stop it in Tests");
+  if (st.run?.status === "running") return void ex.notify("A run is in progress: Stop it in Tests", "warning");
   if (ex.pluginSpace?.view === "tests" && st.picked) {
     const p = st.picked;
     if (p.startsWith("pkg:")) {
       const { dir, e2e } = parsePkgKey(p);
       const entry = st.info?.packages.find((x) => pkgRowKey(x) === p);
-      if (e2e && (entry?.state !== "ready" || mode === "debug")) return void ex.notify((mode === "debug" ? entry?.debugNote?.why : entry?.why) ?? "End-to-end tests can't run from here");
+      if (e2e && (entry?.state !== "ready" || mode === "debug")) return void ex.notify((mode === "debug" ? entry?.debugNote?.why : entry?.why) ?? "End-to-end tests can't run from here", "warning");
       return void runAll(mode, dir, e2e);
     }
     if (p.startsWith("file:")) return void runFiles([p.slice(5)], mode);
     return void runNodes([p], mode);
   }
   // in Tests with nothing picked: not the Code file hidden under the workspace (N9)
-  if (ex.pluginSpace?.view === "tests") return void ex.notify("Pick a test, a file or a package in Tests first");
+  if (ex.pluginSpace?.view === "tests") return void ex.notify("Pick a test, a file or a package in Tests first", "warning");
   const { active: file, caret } = useCodeEditor.getState();
   const inCode = !!file && codeShown(ex);
   // a test file: the test around the caret (M1), else the file; a source file: its tests.
@@ -642,7 +642,7 @@ export function runInContext(mode: "run" | "debug") {
   const scope = target ? codeScope(st.info, target, inCode ? caret[target]?.line : undefined) : undefined;
   if (scope && "tests" in scope) return void runNodes(scope.tests, mode);
   if (scope?.files.length) return void runFiles(scope.files, mode);
-  ex.notify(inCode ? "No tests for this file: open a test file or one with tests, or pick a test in Tests" : "No tests for the element shown: select one whose file has tests, or pick a test in Tests");
+  ex.notify(inCode ? "No tests for this file: open a test file or one with tests, or pick a test in Tests" : "No tests for the element shown: select one whose file has tests, or pick a test in Tests", "warning");
 }
 
 /** The store's run context, for the pure helpers (lib/testsView.ts). */

@@ -11,6 +11,12 @@ updates. Every PR bumps the app version (packages/desktop/package.json) and adds
 
 `New:`, `Better:` and `Fixed:` are optional tags; `(#123)` names the PR.
 
+## 0.8.178
+- Fixed: Show diff is there for every file marked as changed, and only for those (#300)
+  A file an assistant changed and committed had an M and no Show diff. Now the diff is there, against the chat's start.
+  A diff left open goes back to plain code once its changes are committed or reverted, instead of saying "no changes".
+  Files you changed yourself have their letter on the tab too.
+
 ## 0.8.177
 - New: Pick the shape of a theme: Simple, Round or Cut (#297)
   Simple is square, Round is rounded, Cut is what you have now. Tabs, switches, buttons, fields, messages and dialogs follow it.

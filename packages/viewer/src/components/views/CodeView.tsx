@@ -7,7 +7,7 @@ import { ActionIconButton, BrandMark, ContextMenu, FilterField, FilterRow, type 
 import { pluginLanguageFor, useLanguagesVersion } from "../../lib/pluginLanguages.ts";
 import { IconMore, IconBack, IconChevronDown, IconChevronUp, IconClose, IconCodeDiff, IconCopy, IconFile, IconFolder, IconForward, IconPin, IconRevealFile, IconSplit } from "@pervidere/design-system/icons";
 import { goToNextChunk, goToPreviousChunk } from "../../lib/codeMirror.ts";
-import { useGitStatus } from "../../lib/gitStatus.ts";
+import { fileChangeOf, useFileChange, useGitStatus } from "../../lib/gitStatus.ts";
 import { useDiffChanges } from "../../lib/diffChanges.ts";
 import { useTreeWalk } from "../../lib/treeDiffView.ts";
 import { type Keymap, keyHint, useKeymap } from "../../lib/keymap.ts";
@@ -253,7 +253,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
   const dirty = useCodeEditor((s) => s.dirty);
   const pinned = useCodeEditor((s) => s.pinned);
   const diffTabs = useCodeEditor((s) => s.diff);
-  const diffRef = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.ref : undefined));
+  const git = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status : undefined));
   const [tabMenu, setTabMenu] = useState<{ at: { x: number; y: number }; file: string }>();
   const [pathMenu, setPathMenu] = useState<{ x: number; y: number }>();
   // acting on a tab of the other group: it's focused first (every action works on the focused one)
@@ -340,7 +340,10 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
           {welcome.open && <WelcomeTab root={snapshot.rootDir} shown={welcome.shown} files={tabs.length} here={here} />}
           {tabs.map((file) => {
             const id = fileIds.get(file);
-            const change = id ? changeOf(snapshot, id) : undefined;
+            // the working tree: the same answer as Show diff's (contract IDE-135)
+            const changed = fileChangeOf(snapshot, git?.compared, git?.files.find((f) => f.path === file), file);
+            const change = isComparison(snapshot) ? (id ? changeOf(snapshot, id) : undefined) : changed?.change;
+            const ref = changed?.diff?.ref ?? git?.compared?.ref ?? "HEAD";
             return (
               <div
                 key={file}
@@ -358,7 +361,7 @@ function Group({ snapshot, side, focused, split }: { snapshot: Snapshot; side: G
                   <span className="pv-codev__tab-name">{baseName(file)}</span>
                   {labels.get(file) && <span className="pv-codev__tab-dir">{labels.get(file)}</span>}
                   {change && <span className="pv-codev__tab-change">{LETTER[change]}</span>}
-                  {diffTabs[file] && !isComparison(snapshot) && <span className="pv-codev__tab-diff" title={`Shown as a diff against ${diffRef ?? "HEAD"}`}>↔ {diffRef ?? "HEAD"}</span>}
+                  {diffTabs[file] && !isComparison(snapshot) && <span className="pv-codev__tab-diff" title={`Shown as a diff against ${ref}`}>↔ {ref}</span>}
                 </button>
                 <button
                   type="button"
@@ -626,20 +629,22 @@ function ProblemsCount({ file }: { file: string }) {
 }
 
 /**
- * A changed file's diff against HEAD (or the base branch: the Changes view's choice): the toggle,
+ * A changed file's diff against HEAD (or the base branch: the Changes view's choice; or an assistant's
+ * start, for what was committed since: `fileChangeOf`, contract IDE-135): the toggle,
  * and while it's on, which change the caret is in with the previous / next arrows (F7 / ⇧F7).
  * It stands at the row's right end, the toggle last, so nothing on the row moves it (contract IDE-133).
  * In a tree (not `inCode`) the diff is in the tree, and the arrows walk its changes (contract IDE-134).
  */
 function DiffTools({ snapshot, file, side, inCode }: { snapshot: Snapshot; file: string; side: GroupSide; inCode: boolean }) {
-  const listed = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.files.some((f) => f.path === file) : false));
-  const ref = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.ref : undefined));
+  const compared = useGitStatus((s) => (s.dir === snapshot.rootDir ? s.status?.compared?.ref : undefined));
+  const against = useFileChange(snapshot, file)?.diff;
+  const ref = against?.ref ?? compared ?? "HEAD";
   const on = useCodeEditor((s) => !!s.diff[file]);
   // (in a tree: its own changes, and its own walk between them: lib/treeDiffView.ts)
   const inText = useDiffChanges((s) => (s.file === file ? s : undefined));
   const walk = useTreeWalk((s) => (s[side]?.file === file ? s[side] : undefined));
   const changes = inCode ? inText : walk;
-  if (isComparison(snapshot) || (!listed && !on)) return null;
+  if (isComparison(snapshot) || (!against && !on)) return null;
   const step = (next: boolean) => {
     if (!inCode) return walk?.go(next ? 1 : -1);
     const view = session.current?.view;
@@ -656,9 +661,9 @@ function DiffTools({ snapshot, file, side, inCode }: { snapshot: Snapshot; file:
           <ActionIconButton label="Next change (F7)" icon={<IconChevronDown />} size="2xs" disabled={!changes.count} onClick={() => step(true)} />
         </>
       )}
-      {on && <span className="pv-codev__diff-count" data-ref="">Diff vs {ref ?? "HEAD"}</span>}
+      {on && <span className="pv-codev__diff-count" data-ref="">Diff vs {ref}</span>}
       {/* while the diff is on, the button leads back to the file's current code (AC3; Esc in the code too) */}
-      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? (inCode ? "Leave the diff: the file's current code (Esc)" : "Leave the diff: the tree as the file is now (Esc)") : `Show what changed since ${ref ?? "HEAD"}`} onClick={() => (on ? setTabDiff(file, false) : showDiffHere(file, side))}>
+      <button type="button" className="pv-codev__diff-toggle" data-on={on || undefined} title={on ? (inCode ? "Leave the diff: the file's current code (Esc)" : "Leave the diff: the tree as the file is now (Esc)") : `Show what changed since ${ref}`} onClick={() => (on ? setTabDiff(file, false) : showDiffHere(file, side))}>
         <IconCodeDiff size={12} aria-hidden /> {on ? "Show file" : "Show diff"}
       </button>
     </span>

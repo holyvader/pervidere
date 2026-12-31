@@ -233,6 +233,8 @@ IDE-133 the row over a file names the file's path, not the declaration the caret
   tags: editor
 IDE-134 Show diff in a file's Call tree or Render tree shows the diff in that tree: a new or changed call or element marked on its row, a gone one where it was, a changed declaration with its lines added and removed, and how many changed lines the tree has no row for, with the way to them in Code; Show file leaves the tree as it was
   tags: git, editor
+IDE-135 a file's tab has its change letter exactly while Show diff is offered for it: when it differs from what Changes compares with, or changed since an assistant's chat started and was committed since; a diff whose changes are committed or reverted ends, and the file is plain code again
+  tags: git, editor
 IDE-150 what you set in the app, the plugins you turned on too, is there again each time it opens, also after an update
   tags: saving, plugins
 IDE-151 a plugin that comes with the app stays on when an update brings new files of it, as long as it asks for nothing more than you allowed

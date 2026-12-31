@@ -5,7 +5,7 @@ import { fetchSource } from "./api.ts";
 import type { RowMark } from "./changeStrip.ts";
 import { type GroupSide, setTabDiff, useCodeEditor } from "./codeEditor.ts";
 import { isComparison } from "./diff.ts";
-import { useGitStatus } from "./gitStatus.ts";
+import { useFileChange } from "./gitStatus.ts";
 import { type FileTreeDiff, fileTreeDiff, type TreeMark } from "./treeDiff.ts";
 import { useExplorer } from "../store.ts";
 
@@ -28,15 +28,13 @@ export const useTreeWalk = create<Partial<Record<GroupSide, Walk>>>(() => ({}));
 export function useFileTreeDiff(snapshot: Snapshot | undefined, file: string | undefined): FileTreeDiff | undefined {
   const on = useCodeEditor((s) => !!file && !!s.diff[file]) && !!snapshot && !isComparison(snapshot);
   const root = snapshot?.rootDir;
-  const sha = useGitStatus((s) => (s.dir === root ? s.status?.compared?.sha : undefined));
-  const listed = useGitStatus((s) => (s.dir === root ? s.status?.files.find((f) => f.path === file) : undefined));
-  const key = on && sha && listed ? `${root}|${sha}|${file}|${listed.from ?? ""}|${listed.status}${listed.additions}/${listed.deletions}|${snapshot.createdAt}` : undefined;
+  const against = useFileChange(snapshot, file)?.diff;
+  const key = on && against ? `${against.key}|${snapshot.createdAt}` : undefined;
   const [texts, setTexts] = useState<{ key: string; before?: string; after: string }>();
   useEffect(() => {
-    if (!key || !root || !sha || !file || !listed) return;
+    if (!key || !root || !file || !against) return;
     let live = true;
-    const isNew = listed.status === "added" || listed.status === "untracked";
-    Promise.all([isNew ? undefined : fetchSource(root, sha, listed.from ?? file), fetchSource(root, "worktree", file)])
+    Promise.all([against.isNew ? undefined : fetchSource(root, against.sha, against.from), fetchSource(root, "worktree", file)])
       .then(([then, now]) => live && setTexts({ key, before: then && !then.missing ? then.text : undefined, after: now.missing ? "" : now.text }))
       .catch((e: Error) => {
         if (live) useExplorer.getState().notify(`Can't show the diff of ${file}: its earlier version couldn't be read from git (${e.message}). Press Show file, then Show diff to try again.`);
